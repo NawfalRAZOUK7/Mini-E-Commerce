@@ -1,0 +1,14 @@
+# 4. Business rules
+
+| ID | Rule | Enforced by |
+|---|---|---|
+| BR1 | The cart is **local only**: it lives in the browser (Pinia + localStorage), not in the database. | Frontend |
+| BR2 | **Checkout requires login.** A visitor is redirected to login, then back to checkout. | Frontend (route guard) + Backend (JWT guard) |
+| BR3 | **The server is the source of truth for prices.** On checkout, prices are read from the database; prices sent by the client are ignored. | Backend |
+| BR4 | **Stock is checked and decreased in one transaction.** If any product lacks stock, the whole order is rejected (409). | Backend + DB transaction |
+| BR5 | **Payment is simulated.** No card data is sent to or stored by the backend. The order goes straight to `CONFIRMED`. | Frontend + Backend |
+| BR6 | **Deleting a product deactivates it** (`is_active = false`), so past orders keep their items. Inactive products are hidden from the catalog. | Backend |
+| BR7 | `order_items.unit_price` is a **snapshot** of the price at purchase time; later price changes don't affect past orders. | Backend |
+| BR8 | Order quantity must be ≥ 1. Price and stock must be ≥ 0. | Backend (DTO validation) + DB constraints |
+| BR9 | Only **admins** can manage products and see all orders. Admin accounts are created by seed, never by public sign-up. | Backend (roles guard) |
+| BR10 | A customer can only see **their own** orders. | Backend |

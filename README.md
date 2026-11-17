@@ -13,6 +13,7 @@ E-commerce app for university associations (DevOps project, UPPA).
 - `backend/` NestJS API
 - `db/` migrations and seeds
 - `docker/` Docker configuration
+- `docs/` documentation ([conception](docs/conception/README.md))
 
 ## Getting started
 TODO

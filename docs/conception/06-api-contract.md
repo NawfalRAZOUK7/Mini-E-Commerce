@@ -1,0 +1,81 @@
+# 6. API contract
+
+Base URL: `/api` · Format: JSON · Auth: `Authorization: Bearer <JWT>`
+
+The interactive documentation will be generated with Swagger (`/api/docs`) during implementation.
+
+## Endpoints
+
+| Method | Endpoint | Access | Description | Success |
+|---|---|---|---|---|
+| POST | `/auth/register` | Public | Create a customer account | 201 |
+| POST | `/auth/login` | Public | Log in, returns a JWT | 200 |
+| GET | `/auth/me` | Logged in | Current user | 200 |
+| GET | `/products` | Public | List active products | 200 |
+| GET | `/products/:id` | Public | Product details | 200 |
+| POST | `/products` | Admin | Create a product | 201 |
+| PATCH | `/products/:id` | Admin | Update a product | 200 |
+| DELETE | `/products/:id` | Admin | Deactivate a product | 204 |
+| POST | `/orders` | Customer | Simulated checkout | 201 |
+| GET | `/orders/me` | Customer | My orders | 200 |
+| GET | `/orders` | Admin | All orders | 200 |
+| GET | `/health` | Public | Health check (Docker, CI) | 200 |
+| GET | `/metrics` | Internal | Prometheus metrics | 200 |
+
+## Examples
+
+### `POST /auth/login`
+
+```json
+// request
+{ "email": "alice@univ-pau.fr", "password": "secret123" }
+
+// 200 response
+{
+  "accessToken": "eyJhbGciOi...",
+  "user": { "id": 3, "email": "alice@univ-pau.fr", "firstName": "Alice", "role": "CUSTOMER" }
+}
+```
+
+### `GET /products`
+
+```json
+[
+  { "id": 1, "name": "BDE Hoodie", "price": 35.00, "stock": 12, "imageUrl": "/img/hoodie.png" }
+]
+```
+
+### `POST /orders`
+
+```json
+// request (prices are NOT sent, see BR3)
+{ "items": [ { "productId": 1, "quantity": 2 }, { "productId": 4, "quantity": 1 } ] }
+
+// 201 response
+{
+  "id": 42,
+  "status": "CONFIRMED",
+  "totalAmount": 78.00,
+  "createdAt": "2026-11-20T14:05:00Z",
+  "items": [
+    { "productId": 1, "name": "BDE Hoodie", "quantity": 2, "unitPrice": 35.00 },
+    { "productId": 4, "name": "Mug", "quantity": 1, "unitPrice": 8.00 }
+  ]
+}
+```
+
+## Error format
+
+All errors use the same shape:
+
+```json
+{ "statusCode": 409, "error": "Conflict", "message": "Not enough stock for product 1 (requested 3, available 2)" }
+```
+
+| Code | When |
+|---|---|
+| 400 | Invalid body (validation failed) |
+| 401 | Missing or invalid JWT, wrong credentials |
+| 403 | Logged in but wrong role |
+| 404 | Resource not found or inactive |
+| 409 | Email already used, not enough stock |

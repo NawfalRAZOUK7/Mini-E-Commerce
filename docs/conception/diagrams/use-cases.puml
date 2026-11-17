@@ -1,0 +1,52 @@
+@startuml use-cases
+left to right direction
+skinparam shadowing false
+skinparam dpi 160
+skinparam defaultFontName Arial
+skinparam actorStyle default
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #EEF2FF
+  BorderColor #4F46E5
+}
+skinparam rectangle {
+  BorderColor #333333
+  BackgroundColor #FFFFFF
+}
+
+actor "Visitor" as V
+actor "Customer" as C
+actor "Admin" as A
+
+C -up-|> V
+
+rectangle "Mini E-Commerce" {
+  usecase "UC1\nBrowse catalog" as UC1
+  usecase "UC2\nView product details" as UC2
+  usecase "UC3\nManage local cart" as UC3
+  usecase "UC4\nRegister" as UC4
+  usecase "UC5\nLog in" as UC5
+  usecase "UC6\nSimulated checkout" as UC6
+  usecase "UC7\nView my orders" as UC7
+  usecase "UC8\nManage products" as UC8
+  usecase "UC9\nView all orders" as UC9
+}
+
+V -- UC1
+V -- UC2
+V -- UC3
+V -- UC4
+V -- UC5
+
+C -- UC6
+C -- UC7
+
+UC5 -- A
+UC8 -- A
+UC9 -- A
+
+note bottom of UC6
+  Precondition: logged in
+  (UC6, UC7, UC8, UC9)
+end note
+@enduml

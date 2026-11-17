@@ -1,0 +1,18 @@
+flowchart LR
+    U[Browser]
+
+    subgraph DC["Docker Compose"]
+        F["Frontend<br/>Vue.js + Nginx<br/>:80"]
+        B["Backend<br/>NestJS<br/>:3000"]
+        D[("MySQL<br/>:3306")]
+        P["Prometheus<br/>:9090"]
+        G["Grafana<br/>:3001"]
+    end
+
+    U -->|HTTP| F
+    F -->|REST /api| B
+    B -->|TypeORM| D
+    P -->|scrape /metrics| B
+    G -->|query| P
+
+    GH[GitHub repo] -->|push / PR| CI["CI/CD pipeline<br/>lint, test, build, images"]
