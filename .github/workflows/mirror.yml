@@ -1,0 +1,69 @@
+# Mirror GitHub -> GitLab
+# GitHub is the source of truth. Every push (branch or tag) and every branch
+# deletion on GitHub is replicated to GitLab. Anything pushed directly to
+# GitLab is OVERWRITTEN or DELETED on the next run.
+#
+# Required repository settings (Settings > Secrets and variables > Actions):
+#   - Secret   MIRROR_GITHUB_ECOMMERCE  GitLab project access token (role Maintainer, scope write_repository)
+#                                       (same name as the token on GitLab)
+#   - Variable GITLAB_HOST          e.g. git.univ-pau.fr   (defaults to gitlab.com)
+#   - Variable GITLAB_PROJECT_PATH  e.g. nrazouk/mini.e-commerce
+
+name: Mirror to GitLab
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  delete:
+  workflow_dispatch:
+
+# One mirror at a time, in order
+concurrency:
+  group: gitlab-mirror
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check configuration
+        env:
+          GITLAB_TOKEN: ${{ secrets.MIRROR_GITHUB_ECOMMERCE }}
+          GITLAB_PROJECT_PATH: ${{ vars.GITLAB_PROJECT_PATH }}
+        run: |
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "::error::Secret MIRROR_GITHUB_ECOMMERCE is not set"; exit 1
+          fi
+          if [ -z "$GITLAB_PROJECT_PATH" ]; then
+            echo "::error::Variable GITLAB_PROJECT_PATH is not set (e.g. nrazouk/mini.e-commerce)"; exit 1
+          fi
+
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Make every GitHub branch a local branch
+        run: |
+          # checkout only creates the current branch locally; the others are
+          # remote-tracking refs (refs/remotes/origin/*). Turn them all into
+          # refs/heads/* so --mirror pushes every branch.
+          git fetch --prune --tags --update-head-ok origin '+refs/heads/*:refs/heads/*'
+          # Remove remote-tracking refs so they are not pushed to GitLab.
+          git for-each-ref --format='%(refname)' refs/remotes | xargs -r -n1 git update-ref -d
+          echo "Branches to mirror:"; git branch --format='  %(refname:short)'
+          echo "Tags to mirror:";     git tag --list | sed 's/^/  /'
+
+      - name: Push mirror to GitLab
+        env:
+          GITLAB_TOKEN: ${{ secrets.MIRROR_GITHUB_ECOMMERCE }}
+          GITLAB_HOST: ${{ vars.GITLAB_HOST || 'gitlab.com' }}
+          GITLAB_PROJECT_PATH: ${{ vars.GITLAB_PROJECT_PATH }}
+        run: |
+          # The token only lives in this step's environment; GitHub masks it in logs.
+          git push --mirror "https://oauth2:${GITLAB_TOKEN}@${GITLAB_HOST}/${GITLAB_PROJECT_PATH}.git"
