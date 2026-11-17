@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor C as Customer
+    participant F as Frontend (Vue)
+    participant B as Backend (NestJS)
+    participant D as MySQL
+
+    C->>F: Click "Checkout"
+    alt not logged in
+        F-->>C: Redirect to /login
+        C->>F: Log in
+    end
+    C->>F: Fill fake payment form, confirm
+    F->>B: POST /orders { items } + JWT
+    B->>B: Validate JWT and DTO
+    B->>D: BEGIN TRANSACTION
+    B->>D: SELECT products (price, stock) FOR UPDATE
+    alt stock insufficient
+        B->>D: ROLLBACK
+        B-->>F: 409 Conflict
+        F-->>C: Show error, keep cart
+    else stock OK
+        B->>D: INSERT order + order_items
+        B->>D: UPDATE products SET stock = stock - qty
+        B->>D: COMMIT
+        B-->>F: 201 Created { orderId, total }
+        F->>F: Clear local cart
+        F-->>C: Confirmation page
+    end
