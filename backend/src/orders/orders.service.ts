@@ -68,7 +68,14 @@ export class OrdersService {
         product.stock -= quantity;
         // BR3: the price comes from the database. BR7: it is frozen in the order line.
         totalCents += toCents(product.price) * quantity;
-        items.push(manager.create(OrderItem, { product, quantity, unitPrice: product.price }));
+        items.push(
+          manager.create(OrderItem, {
+            productId: product.id,
+            product,
+            quantity,
+            unitPrice: product.price,
+          }),
+        );
       }
 
       await manager.save(products);
