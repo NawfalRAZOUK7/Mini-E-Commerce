@@ -25,7 +25,12 @@ export class User {
   email: string;
 
   /** bcrypt hash. Never returned by default queries (select: false). */
-  @Column({ name: 'password_hash', type: 'varchar', length: 255, select: false })
+  @Column({
+    name: 'password_hash',
+    type: 'varchar',
+    length: 255,
+    select: false,
+  })
   passwordHash: string;
 
   @Column({ name: 'first_name', type: 'varchar', length: 100 })

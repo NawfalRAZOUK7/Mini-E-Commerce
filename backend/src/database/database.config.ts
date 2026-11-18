@@ -15,12 +15,25 @@ const fromProcessEnv: EnvGetter = (key) => process.env[key];
  * into dist/db/migrations, next to dist/database.
  * Forward slashes: the glob library does not accept Windows backslashes.
  */
-const MIGRATIONS_GLOB = join(__dirname, '..', 'db', 'migrations', '*.js').replace(/\\/g, '/');
+const MIGRATIONS_GLOB = join(
+  __dirname,
+  '..',
+  'db',
+  'migrations',
+  '*.js',
+).replace(/\\/g, '/');
 
 /** Every entity is listed explicitly (no path globs). */
-export const ENTITIES: NonNullable<DataSourceOptions['entities']> = [User, Product, Order, OrderItem];
+export const ENTITIES: NonNullable<DataSourceOptions['entities']> = [
+  User,
+  Product,
+  Order,
+  OrderItem,
+];
 
-export function buildDataSourceOptions(get: EnvGetter = fromProcessEnv): DataSourceOptions {
+export function buildDataSourceOptions(
+  get: EnvGetter = fromProcessEnv,
+): DataSourceOptions {
   const password = get('DB_PASSWORD');
   if (!password) {
     throw new Error('DB_PASSWORD is not set (see .env.example)');

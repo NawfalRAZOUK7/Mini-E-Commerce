@@ -22,7 +22,9 @@ export const adminSeed: Seed = {
     }
 
     if (password === DEFAULT_PASSWORD) {
-      console.warn('  ! SEED_ADMIN_PASSWORD is not set: using the default dev password');
+      console.warn(
+        '  ! SEED_ADMIN_PASSWORD is not set: using the default dev password',
+      );
     }
 
     await users.insert({

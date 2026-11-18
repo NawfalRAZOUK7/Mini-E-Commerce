@@ -53,21 +53,33 @@ describe('OrdersService', () => {
       aProduct({ id: 3, name: 'Mug UPPA', price: 8, stock: 60 }),
       aProduct({ id: 7, name: 'Sticker', price: 0.1, stock: 100 }),
       aProduct({ id: 8, name: 'Badge', price: 0.2, stock: 100 }),
-      aProduct({ id: 9, name: 'Old poster', price: 5, stock: 10, isActive: false }),
+      aProduct({
+        id: 9,
+        name: 'Old poster',
+        price: 5,
+        stock: 10,
+        isActive: false,
+      }),
     ];
     // Like the real query: inactive products are never returned
-    find = jest.fn(() => Promise.resolve(productsInDb.filter((product) => product.isActive)));
+    find = jest.fn(() =>
+      Promise.resolve(productsInDb.filter((product) => product.isActive)),
+    );
     manager = {
       getRepository: jest.fn(() => ({ find })),
       create: jest.fn((_entity: unknown, data: object) => ({ ...data })),
       save: jest.fn((entity: object) =>
         Promise.resolve(
-          Array.isArray(entity) ? entity : { id: 42, createdAt: new Date('2026-11-18'), ...entity },
+          Array.isArray(entity)
+            ? entity
+            : { id: 42, createdAt: new Date('2026-11-18'), ...entity },
         ),
       ),
     };
     const dataSource = {
-      transaction: jest.fn((work: (m: typeof manager) => Promise<unknown>) => work(manager)),
+      transaction: jest.fn((work: (m: typeof manager) => Promise<unknown>) =>
+        work(manager),
+      ),
     };
     ordersRepository = { find: jest.fn() };
     service = new OrdersService(
@@ -96,7 +108,10 @@ describe('OrdersService', () => {
       await service.checkout(2, { items: [{ productId: 3, quantity: 1 }] });
 
       const savedOrder = manager.save.mock.calls[1][0];
-      expect(savedOrder).toMatchObject({ userId: 2, status: OrderStatus.CONFIRMED });
+      expect(savedOrder).toMatchObject({
+        userId: 2,
+        status: OrderStatus.CONFIRMED,
+      });
     });
 
     it('decreases the stock of every product and saves it (BR4)', async () => {

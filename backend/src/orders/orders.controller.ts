@@ -18,7 +18,10 @@ export class OrdersController {
    */
   @Roles(UserRole.CUSTOMER)
   @Post()
-  checkout(@CurrentUser() user: JwtPayload, @Body() dto: CreateOrderDto): Promise<OrderResponse> {
+  checkout(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateOrderDto,
+  ): Promise<OrderResponse> {
     return this.orders.checkout(user.sub, dto);
   }
 
