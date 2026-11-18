@@ -287,3 +287,74 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
+
+  report-to-gitlab:
+    name: Report results to GitLab
+    # Runs even when a job failed: that is exactly when the report matters.
+    # Dependabot runs get no repository secrets, so they are skipped.
+    needs: [backend, db-migrations, frontend, dependencies-audit, docker]
+    if: always() && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLAB_TOKEN: ${{ secrets.CISTATUS_GITHUB_ECOMMERCE }}
+      GITLAB_HOST: ${{ vars.GITLAB_HOST || 'gitlab.com' }}
+      GITLAB_PROJECT_PATH: ${{ vars.GITLAB_PROJECT_PATH }}
+      # On a PR, github.sha is a temporary merge commit that is not mirrored:
+      # report on the head commit of the branch instead
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      REF: ${{ github.head_ref || github.ref_name }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULT_BACKEND: ${{ needs.backend.result }}
+      RESULT_DB_MIGRATIONS: ${{ needs.db-migrations.result }}
+      RESULT_FRONTEND: ${{ needs.frontend.result }}
+      RESULT_DEPENDENCIES_AUDIT: ${{ needs.dependencies-audit.result }}
+      RESULT_DOCKER: ${{ needs.docker.result }}
+    steps:
+      - name: Send one commit status per job
+        run: |
+          set -euo pipefail
+          if [ -z "$GITLAB_TOKEN" ] || [ -z "$GITLAB_PROJECT_PATH" ]; then
+            echo "::notice::CISTATUS_GITHUB_ECOMMERCE or GITLAB_PROJECT_PATH is not set: nothing reported"
+            exit 0
+          fi
+
+          project=$(jq -rn --arg path "$GITLAB_PROJECT_PATH" '$path | @uri')
+          api="https://$GITLAB_HOST/api/v4/projects/$project"
+          auth="PRIVATE-TOKEN: $GITLAB_TOKEN"
+
+          # The mirror workflow runs at the same time: wait until the commit exists on GitLab
+          code=000
+          for attempt in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" "$api/repository/commits/$SHA")
+            [ "$code" = 200 ] && break
+            echo "Commit $SHA not on GitLab yet (HTTP $code), retrying in 10 s ($attempt/30)"
+            sleep 10
+          done
+          if [ "$code" != 200 ]; then
+            echo "::warning::Commit $SHA never reached GitLab (HTTP $code): results not reported"
+            exit 0
+          fi
+
+          report() {
+            local job=$1 result=$2 state
+            case "$result" in
+              success) state=success ;;
+              failure) state=failed ;;
+              cancelled) state=canceled ;;
+              *) state=skipped ;;
+            esac
+            curl -fsS -o /dev/null -X POST -H "$auth" "$api/statuses/$SHA" \
+              --data-urlencode "state=$state" \
+              --data-urlencode "name=github/$job" \
+              --data-urlencode "ref=$REF" \
+              --data-urlencode "target_url=$RUN_URL" \
+              --data-urlencode "description=GitHub Actions: $result"
+            echo "github/$job: $result -> $state"
+          }
+
+          report backend "$RESULT_BACKEND"
+          report db-migrations "$RESULT_DB_MIGRATIONS"
+          report frontend "$RESULT_FRONTEND"
+          report dependencies-audit "$RESULT_DEPENDENCIES_AUDIT"
+          report docker "$RESULT_DOCKER"
