@@ -14,7 +14,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | GET | `/products` | Public | List active products | 200 |
 | GET | `/products/:id` | Public | Product details | 200 |
 | POST | `/products` | Admin | Create a product | 201 |
-| PATCH | `/products/:id` | Admin | Update a product | 200 |
+| PATCH | `/products/:id` | Admin | Update a product (only the fields sent; `isActive: true` reactivates it) | 200 |
 | DELETE | `/products/:id` | Admin | Deactivate a product | 204 |
 | POST | `/orders` | Customer | Simulated checkout | 201 |
 | GET | `/orders/me` | Customer | My orders | 200 |
