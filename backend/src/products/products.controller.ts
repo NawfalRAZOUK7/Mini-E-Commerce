@@ -1,5 +1,10 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
 import { Public } from '../auth/decorators/public.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRole } from '../users/user.entity';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+import type { Product } from './product.entity';
 import { type PublicProduct, toPublicProduct } from './product.response';
 import { ProductsService } from './products.service';
 
@@ -24,5 +29,22 @@ export class ProductsController {
   @Get(':id')
   async findOne(@Param('id', ParseIntPipe) id: number): Promise<PublicProduct> {
     return toPublicProduct(await this.products.findActiveById(id));
+  }
+
+  /** POST /api/products -> 201 product | 400 invalid body | 401 no token | 403 not admin */
+  @Roles(UserRole.ADMIN)
+  @Post()
+  create(@Body() dto: CreateProductDto): Promise<Product> {
+    return this.products.create(dto);
+  }
+
+  /** PATCH /api/products/:id -> 200 product | 400 | 401 | 403 | 404 unknown product */
+  @Roles(UserRole.ADMIN)
+  @Patch(':id')
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateProductDto,
+  ): Promise<Product> {
+    return this.products.update(id, dto);
   }
 }

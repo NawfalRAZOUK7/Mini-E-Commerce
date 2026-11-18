@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
 import { Product } from './product.entity';
 
 @Injectable()
@@ -19,5 +21,32 @@ export class ProductsService {
       throw new NotFoundException(`Product ${id} not found`);
     }
     return product;
+  }
+
+  /** Admin: any product, active or not. */
+  async findById(id: number): Promise<Product> {
+    const product = await this.products.findOneBy({ id });
+    if (!product) {
+      throw new NotFoundException(`Product ${id} not found`);
+    }
+    return product;
+  }
+
+  /** US5: a new product is active straight away. */
+  create(dto: CreateProductDto): Promise<Product> {
+    const product = this.products.create({
+      ...dto,
+      description: dto.description ?? null,
+      imageUrl: dto.imageUrl ?? null,
+      isActive: true,
+    });
+    return this.products.save(product);
+  }
+
+  /** Only the fields sent by the client change. */
+  async update(id: number, dto: UpdateProductDto): Promise<Product> {
+    const product = await this.findById(id);
+    this.products.merge(product, dto);
+    return this.products.save(product);
   }
 }
