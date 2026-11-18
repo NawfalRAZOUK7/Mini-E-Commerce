@@ -4,7 +4,7 @@ import { compare, hash } from 'bcryptjs';
 import { QueryFailedError } from 'typeorm';
 import type { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
-import { type AuthResponse, type JwtPayload, toPublicUser } from './auth.types';
+import { type AuthResponse, type JwtPayload, type PublicUser, toPublicUser } from './auth.types';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
@@ -50,6 +50,15 @@ export class AuthService {
     }
 
     return this.buildResponse(user);
+  }
+
+  /** Reloads the user from the database, so a deleted account is rejected even with a valid token. */
+  async me(userId: number): Promise<PublicUser> {
+    const user = await this.users.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException('User no longer exists');
+    }
+    return toPublicUser(user);
   }
 
   private async buildResponse(user: User): Promise<AuthResponse> {
