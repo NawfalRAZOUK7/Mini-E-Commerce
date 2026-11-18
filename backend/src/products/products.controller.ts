@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user.entity';
@@ -46,5 +57,13 @@ export class ProductsController {
     @Body() dto: UpdateProductDto,
   ): Promise<Product> {
     return this.products.update(id, dto);
+  }
+
+  /** DELETE /api/products/:id -> 204 deactivated (soft delete, BR6) | 401 | 403 | 404 */
+  @Roles(UserRole.ADMIN)
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    await this.products.deactivate(id);
   }
 }

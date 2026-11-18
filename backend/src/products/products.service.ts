@@ -49,4 +49,18 @@ export class ProductsService {
     this.products.merge(product, dto);
     return this.products.save(product);
   }
+
+  /**
+   * BR6: "deleting" a product deactivates it, so past orders keep their items.
+   * It disappears from the catalog; PATCH { isActive: true } brings it back.
+   * Idempotent: deleting an already inactive product changes nothing.
+   */
+  async deactivate(id: number): Promise<void> {
+    const product = await this.findById(id);
+    if (!product.isActive) {
+      return;
+    }
+    product.isActive = false;
+    await this.products.save(product);
+  }
 }
