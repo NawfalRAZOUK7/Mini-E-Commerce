@@ -120,6 +120,32 @@ Invoke-RestMethod -Uri http://localhost:3000/api/auth/me -Headers @{ Authorizati
   admin responses also include `isActive`, `createdAt` and `updatedAt`.
 
 
+## Orders API
+
+| Method | Endpoint | Access | Result |
+|---|---|---|---|
+| POST | `/api/orders` | Customer | Simulated checkout → `201` order |
+| GET | `/api/orders/me` | Customer | My orders, newest first |
+| GET | `/api/orders` | Admin | All orders with their customer, newest first |
+
+Body of `POST /api/orders` — the content of the local cart, nothing else:
+
+```json
+{ "items": [ { "productId": 1, "quantity": 2 }, { "productId": 3, "quantity": 1 } ] }
+```
+
+How the checkout works (one database transaction, all or nothing):
+
+1. The product rows are locked (`SELECT ... FOR UPDATE`), so two customers can't buy the last item at once.
+2. Prices are read from the database; a `price` sent by the client is rejected with `400`.
+3. Not enough stock → `409`; unknown or deactivated product → `404`. The whole order is refused and nothing changes.
+4. Otherwise the stock is decreased, each line keeps the price paid, and the order is `CONFIRMED`
+   straight away (simulated payment: no card data is ever sent).
+
+The same product sent twice is merged into one line. Totals are computed in cents.
+
+## Tests
+
 ```bash
 cd backend
 npm test          # unit tests (Jest)
