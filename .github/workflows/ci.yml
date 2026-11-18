@@ -182,3 +182,66 @@ jobs:
 
       - name: Build
         run: npm run build-only
+
+  docker:
+    name: Docker (build images and smoke-test the stack)
+    # Only build images from code that passed every check
+    needs: [backend, db-migrations, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create the .env for Docker Compose (throwaway values)
+        run: |
+          cat > .env <<'ENV'
+          DB_PASSWORD=ci-password
+          DB_ROOT_PASSWORD=ci-root-password
+          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
+          SEED_ADMIN_PASSWORD=ci-admin-password
+          ENV
+
+      - name: Build the images
+        run: docker compose build
+
+      - name: Start the stack and wait until every service is healthy
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Smoke tests
+        run: |
+          set -euo pipefail
+          api=http://localhost:3000/api
+          web=http://localhost:8081
+
+          echo "1. The backend answers"
+          curl -fsS "$api" | grep -q "Hello World"
+
+          echo "2. Nginx serves the Vue app"
+          curl -fsS "$web/" | grep -q '<div id="app">'
+
+          echo "3. Nginx proxies /api to the backend"
+          curl -fsS "$web/api" | grep -q "Hello World"
+
+          echo "4. Migrations and seeds ran: 10 products in the catalog"
+          test "$(curl -fsS "$api/products" | jq length)" -eq 10
+
+          echo "5. The seeded admin can log in"
+          token=$(curl -fsS -X POST "$api/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"admin@mini-ecommerce.local","password":"ci-admin-password"}' \
+            | jq -r .accessToken)
+          test "$(curl -fsS "$api/auth/me" -H "Authorization: Bearer $token" | jq -r .role)" = "ADMIN"
+
+          echo "6. Protected routes refuse anonymous requests"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products")" = "401"
+
+          echo "All smoke tests passed"
+
+      - name: Show the container logs (on failure)
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
