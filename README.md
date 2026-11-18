@@ -43,6 +43,8 @@ Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the databa
 
 ### Run in development mode (hot reload)
 
+Requirements: Node.js **24.9 or later** (the backend tests need it, see D10).
+
 ```bash
 docker compose up -d db     # only MySQL, on localhost:3307
 
@@ -74,3 +76,35 @@ Migrations and seeds live in [`db/`](db/) and are compiled with the backend
 Workflow to change the schema: edit an entity in `backend/src/**/*.entity.ts`, then
 `migration:generate`, review the generated file, `migration:run`, and commit both.
 `synchronize` is disabled: the schema only changes through migrations.
+
+## Authentication
+
+The API uses **JWT** (JSON Web Tokens). Log in to get a token, then send it in the
+`Authorization: Bearer <token>` header. Tokens expire after `JWT_EXPIRES_IN` seconds (1 hour by default).
+
+| Method | Endpoint | Access | Result |
+|---|---|---|---|
+| POST | `/api/auth/register` | Public | Creates a `CUSTOMER` account, returns `{ accessToken, user }` |
+| POST | `/api/auth/login` | Public | Returns `{ accessToken, user }` |
+| GET | `/api/auth/me` | Logged in | The current user |
+
+- **Every route requires a valid token by default**; public routes are marked `@Public()`.
+- Admin-only routes are marked `@Roles(UserRole.ADMIN)`: a logged-in customer gets `403`.
+- Admins are never created through `register`: the seeded admin account is the way in.
+- `JWT_SECRET` must be a long random string (`.env` / `backend/.env`), for example:
+  `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`
+
+Quick test (PowerShell):
+
+```powershell
+$login = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/auth/login `
+  -ContentType 'application/json' -Body '{"email":"admin@mini-ecommerce.local","password":"<SEED_ADMIN_PASSWORD>"}'
+Invoke-RestMethod -Uri http://localhost:3000/api/auth/me -Headers @{ Authorization = "Bearer $($login.accessToken)" }
+```
+
+## Tests
+
+```bash
+cd backend
+npm test          # unit tests (Jest)
+```
