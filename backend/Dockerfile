@@ -1,20 +1,23 @@
-# syntax=docker/dockerfile:1
+# Build context: repository root (see docker-compose.yml),
+# because the image also needs /db (migrations + seeds).
+# Files excluded from the context: backend/Dockerfile.dockerignore
 
 # ---------- 1. Install all dependencies (needed to build) ----------
 FROM node:24-alpine AS deps
-WORKDIR /app
-COPY package.json package-lock.json ./
+WORKDIR /app/backend
+COPY backend/package.json backend/package-lock.json ./
 RUN npm ci
 
-# ---------- 2. Build the NestJS app ----------
+# ---------- 2. Build the NestJS app and /db ----------
 FROM deps AS build
-COPY . .
+COPY backend/ ./
+COPY db/ ../db/
 RUN npm run build
 
 # ---------- 3. Production dependencies only ----------
 FROM node:24-alpine AS prod-deps
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # ---------- 4. Runtime image ----------
@@ -22,8 +25,8 @@ FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
-COPY --chown=node:node package.json ./
+COPY --from=build --chown=node:node /app/backend/dist ./dist
+COPY --chown=node:node backend/package.json ./
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \

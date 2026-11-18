@@ -1,4 +1,4 @@
-# Used by the frontend image (build context = repository root)
+# Build context of the frontend image = repository root
 **/node_modules
 **/dist
 **/coverage
