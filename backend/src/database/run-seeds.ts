@@ -14,11 +14,15 @@ interface Seed {
 }
 
 async function main(): Promise<void> {
-  const dataSource = await new DataSource(buildDataSourceOptions()).initialize();
+  const dataSource = await new DataSource(
+    buildDataSourceOptions(),
+  ).initialize();
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { seeds } = require(join(__dirname, '..', 'db', 'seeds')) as { seeds: Seed[] };
+    const { seeds } = require(join(__dirname, '..', 'db', 'seeds')) as {
+      seeds: Seed[];
+    };
 
     for (const seed of seeds) {
       console.log(`Seeding ${seed.name}...`);

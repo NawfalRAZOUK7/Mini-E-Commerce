@@ -60,5 +60,18 @@ Short records of the main choices, so they can be explained during the defense.
 ### D10 — Node.js 24.9 or later
 
 - **Context**: NestJS 12 packages are ESM only. Jest 30 loads them from CommonJS tests with `require(esm)`, which it only supports natively from Node 24.9.
-- **Decision**: `"engines": { "node": ">=24.9.0" }` in `backend/package.json`; the Docker images and the CI use Node 24+.
+- **Decision**: `"engines": { "node": ">=24.9.0" }` in `backend/package.json`. Local development, the CI and the Docker images all use **Node 26** (current LTS), so the three environments match.
 - **Consequence**: on Node 22 the app builds and runs, but `npm test` fails with *"Must use import to load ES Module"*.
+
+### D11 — CI on GitHub Actions, results reported to GitLab
+
+- **Context**: the course stack mentions GitLab CI, but the only runner of `git.univ-pau.fr` is *stale* (last contact July 2025), so a `.gitlab-ci.yml` pipeline would stay pending forever.
+- **Decision**: the pipeline runs on **GitHub Actions**, where the pull requests are. Its last job publishes every job result to GitLab through the **commit status API**, so each mirrored commit shows an *external* pipeline on GitLab, without any runner.
+- **Why**: the code is checked where it is reviewed, and the results stay visible on both platforms.
+- **Follow-up**: if a GitLab runner becomes available (or one is registered on a local machine), the same steps can be ported to `.gitlab-ci.yml`.
+
+### D12 — What makes the CI fail
+
+- **Coverage**: threshold set just below the current level (45 % of lines), so it can only go up; raised as tests are added.
+- **Vulnerabilities**: only **critical** findings fail the build (`npm audit`) and only **fixable** critical ones in the images (Trivy). High findings are reported on every run but do not block: the known `picomatch` one is analysed and accepted (D8), and a pipeline that is always red ends up ignored.
+- **Formatting and lint**: any error fails the build; the checks never modify files (`--check`, no `--fix`).

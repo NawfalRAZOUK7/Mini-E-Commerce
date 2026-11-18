@@ -3,7 +3,7 @@
 # Files excluded from the context: backend/Dockerfile.dockerignore
 
 # ---------- 1. Install all dependencies (needed to build) ----------
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci
@@ -15,13 +15,13 @@ COPY db/ ../db/
 RUN npm run build
 
 # ---------- 3. Production dependencies only ----------
-FROM node:24-alpine AS prod-deps
+FROM node:26-alpine AS prod-deps
 WORKDIR /app
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # ---------- 4. Runtime image ----------
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules

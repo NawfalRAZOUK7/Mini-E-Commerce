@@ -19,7 +19,10 @@ export class OrderItem {
   orderId: number;
 
   /** Deleting an order deletes its lines. */
-  @ManyToOne(() => Order, (order) => order.items, { nullable: false, onDelete: 'CASCADE' })
+  @ManyToOne(() => Order, (order) => order.items, {
+    nullable: false,
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'order_id' })
   order: Relation<Order>;
 

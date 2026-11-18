@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { Product } from '../products/product.entity';
@@ -46,7 +50,9 @@ export class OrdersService {
         where: { id: In(productIds), isActive: true },
         lock: { mode: 'pessimistic_write' },
       });
-      const productsById = new Map(products.map((product) => [product.id, product]));
+      const productsById = new Map(
+        products.map((product) => [product.id, product]),
+      );
 
       let totalCents = 0;
       const items: OrderItem[] = [];

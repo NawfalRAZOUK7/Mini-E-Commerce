@@ -1,0 +1,360 @@
+# Continuous integration: runs on every pull request to main and every push to main.
+# The pipeline grows with the project (see README, "Continuous integration").
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push on the same branch or PR cancels the run that became useless
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Same major version as local development (backend requires >= 24.9, see D10)
+  NODE_VERSION: '26'
+
+jobs:
+  backend:
+    name: Backend (lint, format, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Unit tests with coverage
+        run: npm run test:cov -- --ci
+
+      - name: Build (NestJS + /db)
+        run: npm run build
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage
+          retention-days: 7
+
+  db-migrations:
+    name: Database (migrations and seeds on a fresh MySQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A real MySQL, started next to the job and thrown away at the end
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: mini_ecommerce
+          MYSQL_USER: app
+          MYSQL_PASSWORD: ci-password
+          MYSQL_ROOT_PASSWORD: ci-root-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-password --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    # Throwaway credentials: this database only lives for the duration of the job
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: mini_ecommerce
+      DB_USER: app
+      DB_PASSWORD: ci-password
+      SEED_ADMIN_PASSWORD: ci-admin-password
+
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (NestJS + /db)
+        run: npm run build
+
+      - name: Apply the migrations to an empty database
+        run: npm run migration:run:prod
+
+      - name: Check that the entities match the schema (no missing migration)
+        run: >-
+          node ./node_modules/typeorm/cli.js migration:generate ../db/migrations/Check
+          -d dist/database/data-source.js --check
+
+      - name: Revert the last migration and apply it again (down() works)
+        run: |
+          node ./node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js
+          npm run migration:run:prod
+
+      - name: Run the seeds twice (they must be idempotent)
+        run: |
+          npm run seed:prod
+          npm run seed:prod
+
+      - name: Check the seeded data
+        run: |
+          query() {
+            mysql -h 127.0.0.1 -u app -pci-password mini_ecommerce -N -s -e "$1"
+          }
+          admins=$(query "SELECT COUNT(*) FROM users WHERE role = 'ADMIN'")
+          products=$(query "SELECT COUNT(*) FROM products")
+          echo "admins=$admins products=$products"
+          test "$admins" -eq 1 || { echo "::error::expected 1 admin, got $admins"; exit 1; }
+          test "$products" -eq 10 || { echo "::error::expected 10 products, got $products"; exit 1; }
+
+  frontend:
+    name: Frontend (lint, format, type-check, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Cypress is only needed for the e2e tests (added in v0.4): skip its 500 MB binary
+      CYPRESS_INSTALL_BINARY: '0'
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (oxlint + ESLint, no auto-fix)
+        run: npm run lint:check
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Type-check
+        run: npm run type-check
+
+      - name: Unit tests (Vitest)
+        run: npm run test:unit -- --run
+
+      - name: Build
+        run: npm run build-only
+
+  dependencies-audit:
+    name: Dependencies audit (npm audit, production)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Full report, never blocking: accepted findings stay visible (see D8)
+      - name: Report all known vulnerabilities
+        run: npm audit --omit=dev || true
+
+      - name: Fail on CRITICAL vulnerabilities
+        run: npm audit --omit=dev --audit-level=critical
+
+  docker:
+    name: Docker (build images and smoke-test the stack)
+    # Only build images from code that passed every check
+    needs: [backend, db-migrations, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create the .env for Docker Compose (throwaway values)
+        run: |
+          cat > .env <<'ENV'
+          DB_PASSWORD=ci-password
+          DB_ROOT_PASSWORD=ci-root-password
+          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
+          SEED_ADMIN_PASSWORD=ci-admin-password
+          ENV
+
+      - name: Build the images
+        run: docker compose build
+
+      # Trivy runs in a container and reads the freshly built images through the Docker socket
+      - name: Scan the images with Trivy (report HIGH and CRITICAL)
+        run: |
+          for image in mini-ecommerce-backend mini-ecommerce-frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+              image --scanners vuln --severity HIGH,CRITICAL --no-progress "$image"
+          done
+
+      - name: Fail on fixable CRITICAL vulnerabilities in the images
+        run: |
+          for image in mini-ecommerce-backend mini-ecommerce-frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
+          done
+
+      - name: Start the stack and wait until every service is healthy
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Smoke tests
+        run: |
+          set -euo pipefail
+          api=http://localhost:3000/api
+          web=http://localhost:8081
+
+          echo "1. The backend answers"
+          curl -fsS "$api" | grep -q "Hello World"
+
+          echo "2. Nginx serves the Vue app"
+          curl -fsS "$web/" | grep -q '<div id="app">'
+
+          echo "3. Nginx proxies /api to the backend"
+          curl -fsS "$web/api" | grep -q "Hello World"
+
+          echo "4. Migrations and seeds ran: 10 products in the catalog"
+          test "$(curl -fsS "$api/products" | jq length)" -eq 10
+
+          echo "5. The seeded admin can log in"
+          token=$(curl -fsS -X POST "$api/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"admin@mini-ecommerce.local","password":"ci-admin-password"}' \
+            | jq -r .accessToken)
+          test "$(curl -fsS "$api/auth/me" -H "Authorization: Bearer $token" | jq -r .role)" = "ADMIN"
+
+          echo "6. Protected routes refuse anonymous requests"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products")" = "401"
+
+          echo "All smoke tests passed"
+
+      - name: Show the container logs (on failure)
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  report-to-gitlab:
+    name: Report results to GitLab
+    # Runs even when a job failed: that is exactly when the report matters.
+    # Dependabot runs get no repository secrets, so they are skipped.
+    needs: [backend, db-migrations, frontend, dependencies-audit, docker]
+    if: always() && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLAB_TOKEN: ${{ secrets.CISTATUS_GITHUB_ECOMMERCE }}
+      GITLAB_HOST: ${{ vars.GITLAB_HOST || 'gitlab.com' }}
+      GITLAB_PROJECT_PATH: ${{ vars.GITLAB_PROJECT_PATH }}
+      # On a PR, github.sha is a temporary merge commit that is not mirrored:
+      # report on the head commit of the branch instead
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      REF: ${{ github.head_ref || github.ref_name }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULT_BACKEND: ${{ needs.backend.result }}
+      RESULT_DB_MIGRATIONS: ${{ needs.db-migrations.result }}
+      RESULT_FRONTEND: ${{ needs.frontend.result }}
+      RESULT_DEPENDENCIES_AUDIT: ${{ needs.dependencies-audit.result }}
+      RESULT_DOCKER: ${{ needs.docker.result }}
+    steps:
+      - name: Send one commit status per job
+        run: |
+          set -euo pipefail
+          if [ -z "$GITLAB_TOKEN" ] || [ -z "$GITLAB_PROJECT_PATH" ]; then
+            echo "::notice::CISTATUS_GITHUB_ECOMMERCE or GITLAB_PROJECT_PATH is not set: nothing reported"
+            exit 0
+          fi
+
+          project=$(jq -rn --arg path "$GITLAB_PROJECT_PATH" '$path | @uri')
+          api="https://$GITLAB_HOST/api/v4/projects/$project"
+          auth="PRIVATE-TOKEN: $GITLAB_TOKEN"
+
+          # The mirror workflow runs at the same time: wait until the commit exists on GitLab
+          code=000
+          for attempt in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" "$api/repository/commits/$SHA")
+            [ "$code" = 200 ] && break
+            echo "Commit $SHA not on GitLab yet (HTTP $code), retrying in 10 s ($attempt/30)"
+            sleep 10
+          done
+          if [ "$code" != 200 ]; then
+            echo "::warning::Commit $SHA never reached GitLab (HTTP $code): results not reported"
+            exit 0
+          fi
+
+          report() {
+            local job=$1 result=$2 state
+            case "$result" in
+              success) state=success ;;
+              failure) state=failed ;;
+              cancelled) state=canceled ;;
+              *) state=skipped ;;
+            esac
+            curl -fsS -o /dev/null -X POST -H "$auth" "$api/statuses/$SHA" \
+              --data-urlencode "state=$state" \
+              --data-urlencode "name=github/$job" \
+              --data-urlencode "ref=$REF" \
+              --data-urlencode "target_url=$RUN_URL" \
+              --data-urlencode "description=GitHub Actions: $result"
+            echo "github/$job: $result -> $state"
+          }
+
+          report backend "$RESULT_BACKEND"
+          report db-migrations "$RESULT_DB_MIGRATIONS"
+          report frontend "$RESULT_FRONTEND"
+          report dependencies-audit "$RESULT_DEPENDENCIES_AUDIT"
+          report docker "$RESULT_DOCKER"

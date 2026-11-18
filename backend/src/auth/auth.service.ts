@@ -1,10 +1,19 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
 import { QueryFailedError } from 'typeorm';
 import type { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
-import { type AuthResponse, type JwtPayload, type PublicUser, toPublicUser } from './auth.types';
+import {
+  type AuthResponse,
+  type JwtPayload,
+  type PublicUser,
+  toPublicUser,
+} from './auth.types';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
@@ -34,7 +43,10 @@ export class AuthService {
       return this.buildResponse(user);
     } catch (error) {
       // Two sign-ups with the same email at the same time: the unique index catches it
-      if (error instanceof QueryFailedError && error.driverError?.code === 'ER_DUP_ENTRY') {
+      if (
+        error instanceof QueryFailedError &&
+        error.driverError?.code === 'ER_DUP_ENTRY'
+      ) {
         throw new ConflictException('Email already in use');
       }
       throw error;
@@ -62,7 +74,11 @@ export class AuthService {
   }
 
   private async buildResponse(user: User): Promise<AuthResponse> {
-    const payload: JwtPayload = { sub: user.id, email: user.email, role: user.role };
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    };
     return {
       accessToken: await this.jwt.signAsync(payload),
       user: toPublicUser(user),

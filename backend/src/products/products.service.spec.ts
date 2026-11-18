@@ -8,7 +8,10 @@ import { ProductsService } from './products.service';
  * They check the business rules of the service, not SQL.
  */
 
-type FakeRepository = Record<'find' | 'findOneBy' | 'create' | 'save' | 'merge', jest.Mock>;
+type FakeRepository = Record<
+  'find' | 'findOneBy' | 'create' | 'save' | 'merge',
+  jest.Mock
+>;
 
 function aProduct(overrides: Partial<Product> = {}): Product {
   return {
@@ -62,19 +65,28 @@ describe('ProductsService', () => {
       repository.findOneBy.mockResolvedValue(aProduct({ id: 3 }));
 
       await expect(service.findActiveById(3)).resolves.toMatchObject({ id: 3 });
-      expect(repository.findOneBy).toHaveBeenCalledWith({ id: 3, isActive: true });
+      expect(repository.findOneBy).toHaveBeenCalledWith({
+        id: 3,
+        isActive: true,
+      });
     });
 
     it('throws 404 for an unknown or inactive product', async () => {
       repository.findOneBy.mockResolvedValue(null);
 
-      await expect(service.findActiveById(99)).rejects.toThrow(NotFoundException);
+      await expect(service.findActiveById(99)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
   describe('create (US5)', () => {
     it('creates an active product, with null optional fields when omitted', async () => {
-      const created = await service.create({ name: 'Tote bag', price: 10, stock: 50 });
+      const created = await service.create({
+        name: 'Tote bag',
+        price: 10,
+        stock: 50,
+      });
 
       expect(created).toMatchObject({
         name: 'Tote bag',
@@ -90,7 +102,9 @@ describe('ProductsService', () => {
 
   describe('update', () => {
     it('only changes the fields that were sent', async () => {
-      repository.findOneBy.mockResolvedValue(aProduct({ name: 'Mug UPPA', price: 8 }));
+      repository.findOneBy.mockResolvedValue(
+        aProduct({ name: 'Mug UPPA', price: 8 }),
+      );
 
       const updated = await service.update(1, { price: 9.5 });
 
@@ -110,7 +124,9 @@ describe('ProductsService', () => {
     it('throws 404 and saves nothing for an unknown product', async () => {
       repository.findOneBy.mockResolvedValue(null);
 
-      await expect(service.update(99, { price: 1 })).rejects.toThrow(NotFoundException);
+      await expect(service.update(99, { price: 1 })).rejects.toThrow(
+        NotFoundException,
+      );
       expect(repository.save).not.toHaveBeenCalled();
     });
   });

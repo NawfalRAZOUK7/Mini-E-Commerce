@@ -1,5 +1,7 @@
 # Mini E-Commerce
 
+[![CI](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/actions/workflows/ci.yml/badge.svg)](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/actions/workflows/ci.yml)
+
 E-commerce app for university associations (DevOps project, UPPA).
 
 ## Stack
@@ -150,3 +152,37 @@ The same product sent twice is merged into one line. Totals are computed in cent
 cd backend
 npm test          # unit tests (Jest)
 ```
+
+Same checks as the CI, to run before pushing:
+
+```bash
+cd backend  && npm run lint && npm run format:check && npm run test:cov && npm run build
+cd frontend && npm run lint:check && npm run format:check && npm run type-check && npm run test:unit -- --run
+```
+
+## Continuous integration
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every pull request
+to `main` and every push to `main`:
+
+```
+backend ────────┐
+db-migrations ──┼──► docker ──► report-to-gitlab
+frontend ───────┘
+dependencies-audit (in parallel)
+```
+
+| Job | Checks |
+|---|---|
+| `backend` | Lint, formatting, unit tests with a coverage threshold, build (NestJS + `/db`) |
+| `db-migrations` | On a fresh MySQL: migrations apply, entities match the schema, `down()` works, seeds are idempotent |
+| `frontend` | Lint, formatting, type-check, unit tests (Vitest), build |
+| `dependencies-audit` | `npm audit` on production dependencies (fails on critical vulnerabilities) |
+| `docker` | Builds both images, scans them with Trivy, starts the whole stack and runs smoke tests |
+| `report-to-gitlab` | Publishes every job result as a commit status on the GitLab mirror |
+
+Other automation:
+- **Mirror** ([`mirror.yml`](.github/workflows/mirror.yml)): every push to GitHub is replicated to GitLab.
+  GitHub is the source of truth: never push to GitLab directly.
+- **Dependabot** ([`dependabot.yml`](.github/dependabot.yml)): weekly update PRs for npm packages,
+  Docker base images and GitHub Actions.

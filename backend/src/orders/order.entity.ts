@@ -25,7 +25,10 @@ export class Order {
   @Column({ name: 'user_id', type: 'int' })
   userId: number;
 
-  @ManyToOne(() => User, (user) => user.orders, { nullable: false, onDelete: 'RESTRICT' })
+  @ManyToOne(() => User, (user) => user.orders, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'user_id' })
   user: Relation<User>;
 

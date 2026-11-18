@@ -2,7 +2,7 @@
 # so the Nginx config can live in /docker.
 
 # ---------- 1. Build the Vue app ----------
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 # Cypress is only for e2e tests: don't download its binary in the image
 ENV CYPRESS_INSTALL_BINARY=0
