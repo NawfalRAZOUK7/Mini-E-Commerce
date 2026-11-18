@@ -30,3 +30,26 @@ export function toOrderResponse(order: Order): OrderResponse {
     })),
   };
 }
+
+/** US9: in the admin list, each order also shows who placed it. */
+export interface AdminOrderResponse extends OrderResponse {
+  customer: {
+    id: number;
+    email: string;
+    firstName: string;
+    lastName: string;
+  };
+}
+
+/** Requires order.user and order.items[].product to be loaded. */
+export function toAdminOrderResponse(order: Order): AdminOrderResponse {
+  return {
+    ...toOrderResponse(order),
+    customer: {
+      id: order.user.id,
+      email: order.user.email,
+      firstName: order.user.firstName,
+      lastName: order.user.lastName,
+    },
+  };
+}

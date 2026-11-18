@@ -1,10 +1,16 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Product } from '../products/product.entity';
 import type { CreateOrderDto, OrderItemDto } from './dto/create-order.dto';
 import { OrderItem } from './order-item.entity';
 import { Order, OrderStatus } from './order.entity';
-import { type OrderResponse, toOrderResponse } from './order.response';
+import {
+  type AdminOrderResponse,
+  type OrderResponse,
+  toAdminOrderResponse,
+  toOrderResponse,
+} from './order.response';
 
 /** The same product twice in the cart counts as one line with the summed quantity. */
 export function mergeCartItems(items: OrderItemDto[]): Map<number, number> {
@@ -20,7 +26,10 @@ const toCents = (euros: number) => Math.round(euros * 100);
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectRepository(Order) private readonly orders: Repository<Order>,
+  ) {}
 
   /**
    * US4 - simulated checkout. Everything happens in ONE transaction:
@@ -76,5 +85,24 @@ export class OrdersService {
 
       return toOrderResponse(order);
     });
+  }
+
+  /** US8 + BR10: only the orders of this customer, newest first. */
+  async findForUser(userId: number): Promise<OrderResponse[]> {
+    const orders = await this.orders.find({
+      where: { userId },
+      relations: { items: { product: true } },
+      order: { createdAt: 'DESC', id: 'DESC', items: { id: 'ASC' } },
+    });
+    return orders.map(toOrderResponse);
+  }
+
+  /** US9: every order with its customer, newest first. */
+  async findAll(): Promise<AdminOrderResponse[]> {
+    const orders = await this.orders.find({
+      relations: { user: true, items: { product: true } },
+      order: { createdAt: 'DESC', id: 'DESC', items: { id: 'ASC' } },
+    });
+    return orders.map(toAdminOrderResponse);
   }
 }
