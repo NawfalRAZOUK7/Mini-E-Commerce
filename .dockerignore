@@ -1,0 +1,15 @@
+# Used by the frontend image (build context = repository root)
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+docs
+db
+backend
+frontend/cypress/videos
+frontend/cypress/screenshots
