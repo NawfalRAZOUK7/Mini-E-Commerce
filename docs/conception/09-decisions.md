@@ -29,6 +29,8 @@ Short records of the main choices, so they can be explained during the defense.
 
 - **Decision**: stateless JWT in the `Authorization` header, bcrypt for passwords, role guard for admin routes.
 - **Why**: simple to scale and to test; no server session to store.
+- **Implementation**: `@nestjs/jwt` with our own guards instead of Passport (less code for a single strategy, easier to explain). Passwords are hashed with `bcryptjs` (pure JavaScript, no native build on Windows or Alpine). The token carries `sub` (user id), `email` and `role`; it is signed, not encrypted, so it holds nothing secret.
+- **Trade-off**: the role is read from the token, so a role change only applies after the token expires (1 hour).
 
 ### D6 — Simulated payment
 
@@ -48,3 +50,15 @@ Short records of the main choices, so they can be explained during the defense.
 - **Analysis**: picomatch only matches file-path patterns. TypeORM uses it to find migration files from a pattern written in our configuration; no user input ever reaches it, so the flaw is not exploitable here.
 - **Decision**: keep `typeorm` 1.x. The proposed fix (`npm audit fix --force`) downgrades to `typeorm` 0.3.x, a major version incompatible with `@nestjs/typeorm` 12, which would break the integration.
 - **Follow-up**: update as soon as a `typeorm` release ships a patched `picomatch`; automated dependency scanning in CI will flag it.
+
+### D9 — Routes are protected by default
+
+- **Decision**: `JwtAuthGuard` and `RolesGuard` are registered globally (`APP_GUARD`). Every route needs a valid token unless it is marked `@Public()`; admin routes add `@Roles(UserRole.ADMIN)`.
+- **Why**: *secure by default*. With per-route guards, forgetting a decorator silently exposes a private route; here, forgetting `@Public()` only makes a public route answer 401, which is noticed at once.
+- **Order**: authentication first (who are you? → 401), then authorization (are you allowed? → 403).
+
+### D10 — Node.js 24.9 or later
+
+- **Context**: NestJS 12 packages are ESM only. Jest 30 loads them from CommonJS tests with `require(esm)`, which it only supports natively from Node 24.9.
+- **Decision**: `"engines": { "node": ">=24.9.0" }` in `backend/package.json`; the Docker images and the CI use Node 24+.
+- **Consequence**: on Node 22 the app builds and runs, but `npm test` fails with *"Must use import to load ES Module"*.
