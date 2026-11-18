@@ -63,3 +63,83 @@ jobs:
           name: backend-coverage
           path: backend/coverage
           retention-days: 7
+
+  db-migrations:
+    name: Database (migrations and seeds on a fresh MySQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A real MySQL, started next to the job and thrown away at the end
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: mini_ecommerce
+          MYSQL_USER: app
+          MYSQL_PASSWORD: ci-password
+          MYSQL_ROOT_PASSWORD: ci-root-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-password --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    # Throwaway credentials: this database only lives for the duration of the job
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: mini_ecommerce
+      DB_USER: app
+      DB_PASSWORD: ci-password
+      SEED_ADMIN_PASSWORD: ci-admin-password
+
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (NestJS + /db)
+        run: npm run build
+
+      - name: Apply the migrations to an empty database
+        run: npm run migration:run:prod
+
+      - name: Check that the entities match the schema (no missing migration)
+        run: >-
+          node ./node_modules/typeorm/cli.js migration:generate ../db/migrations/Check
+          -d dist/database/data-source.js --check
+
+      - name: Revert the last migration and apply it again (down() works)
+        run: |
+          node ./node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js
+          npm run migration:run:prod
+
+      - name: Run the seeds twice (they must be idempotent)
+        run: |
+          npm run seed:prod
+          npm run seed:prod
+
+      - name: Check the seeded data
+        run: |
+          query() {
+            mysql -h 127.0.0.1 -u app -pci-password mini_ecommerce -N -s -e "$1"
+          }
+          admins=$(query "SELECT COUNT(*) FROM users WHERE role = 'ADMIN'")
+          products=$(query "SELECT COUNT(*) FROM products")
+          echo "admins=$admins products=$products"
+          test "$admins" -eq 1 || { echo "::error::expected 1 admin, got $admins"; exit 1; }
+          test "$products" -eq 10 || { echo "::error::expected 10 products, got $products"; exit 1; }
