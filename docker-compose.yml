@@ -34,6 +34,7 @@ services:
       DB_NAME: ${DB_NAME:-mini_ecommerce}
       DB_USER: ${DB_USER:-app}
       DB_PASSWORD: ${DB_PASSWORD}
+      SEED_ON_START: ${SEED_ON_START:-true}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
