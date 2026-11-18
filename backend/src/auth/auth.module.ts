@@ -6,6 +6,7 @@ import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
 
 @Module({
   imports: [
@@ -26,8 +27,11 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
   controllers: [AuthController],
   providers: [
     AuthService,
-    // Applies JwtAuthGuard to every route of the app (opt out with @Public())
+    // Global guards, run in this order on every route:
+    // 1. JwtAuthGuard: who are you? (401) - opt out with @Public()
+    // 2. RolesGuard:   are you allowed? (403) - only on routes with @Roles()
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AuthModule {}
