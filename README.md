@@ -102,7 +102,23 @@ $login = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/auth/logi
 Invoke-RestMethod -Uri http://localhost:3000/api/auth/me -Headers @{ Authorization = "Bearer $($login.accessToken)" }
 ```
 
-## Tests
+## Products API
+
+| Method | Endpoint | Access | Result |
+|---|---|---|---|
+| GET | `/api/products` | Public | Active products, sorted by name |
+| GET | `/api/products/:id` | Public | One active product (`404` if unknown or deactivated) |
+| POST | `/api/products` | Admin | Creates a product → `201` |
+| PATCH | `/api/products/:id` | Admin | Updates only the fields sent → `200` |
+| DELETE | `/api/products/:id` | Admin | **Deactivates** the product → `204` |
+
+- Body of `POST`: `name`, `price` (≥ 0, 2 decimals max), `stock` (integer ≥ 0), optional `description` and `imageUrl`.
+  Unknown fields are rejected with `400`.
+- `DELETE` is a **soft delete** (`is_active = false`): the product disappears from the catalog but
+  past orders keep it. `PATCH { "isActive": true }` brings it back.
+- Public responses only contain `id`, `name`, `description`, `price`, `stock`, `imageUrl`;
+  admin responses also include `isActive`, `createdAt` and `updatedAt`.
+
 
 ```bash
 cd backend
