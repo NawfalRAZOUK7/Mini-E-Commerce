@@ -28,6 +28,9 @@ permissions:
 
 jobs:
   mirror:
+    # Dependabot-triggered runs do not receive the repository secrets: skip them.
+    # Its branches are mirrored by the next regular push.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

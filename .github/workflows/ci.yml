@@ -183,6 +183,33 @@ jobs:
       - name: Build
         run: npm run build-only
 
+  dependencies-audit:
+    name: Dependencies audit (npm audit, production)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Full report, never blocking: accepted findings stay visible (see D8)
+      - name: Report all known vulnerabilities
+        run: npm audit --omit=dev || true
+
+      - name: Fail on CRITICAL vulnerabilities
+        run: npm audit --omit=dev --audit-level=critical
+
   docker:
     name: Docker (build images and smoke-test the stack)
     # Only build images from code that passed every check
@@ -204,6 +231,21 @@ jobs:
 
       - name: Build the images
         run: docker compose build
+
+      # Trivy runs in a container and reads the freshly built images through the Docker socket
+      - name: Scan the images with Trivy (report HIGH and CRITICAL)
+        run: |
+          for image in mini-ecommerce-backend mini-ecommerce-frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+              image --scanners vuln --severity HIGH,CRITICAL --no-progress "$image"
+          done
+
+      - name: Fail on fixable CRITICAL vulnerabilities in the images
+        run: |
+          for image in mini-ecommerce-backend mini-ecommerce-frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
+          done
 
       - name: Start the stack and wait until every service is healthy
         run: docker compose up -d --wait --wait-timeout 180
