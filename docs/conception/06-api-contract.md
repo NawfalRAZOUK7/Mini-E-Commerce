@@ -18,7 +18,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | DELETE | `/products/:id` | Admin | Deactivate a product | 204 |
 | POST | `/orders` | Customer | Simulated checkout | 201 |
 | GET | `/orders/me` | Customer | My orders | 200 |
-| GET | `/orders` | Admin | All orders | 200 |
+| GET | `/orders` | Admin | All orders, each with its `customer` (id, email, first and last name) | 200 |
 | GET | `/health` | Public | Health check (Docker, CI) | 200 |
 | GET | `/metrics` | Internal | Prometheus metrics | 200 |
 
@@ -77,5 +77,5 @@ All errors use the same shape:
 | 400 | Invalid body (validation failed) |
 | 401 | Missing or invalid JWT, wrong credentials |
 | 403 | Logged in but wrong role |
-| 404 | Resource not found or inactive |
+| 404 | Resource not found or inactive (also a product in the cart that is no longer available) |
 | 409 | Email already used, not enough stock |
