@@ -34,3 +34,17 @@ Short records of the main choices, so they can be explained during the defense.
 
 - **Decision**: fake payment form, no card data leaves the browser, orders go straight to `CONFIRMED`.
 - **Why**: required by the subject ("simulated checkout") and avoids handling sensitive data.
+
+### D7 — Migrations and seeds in `/db`, compiled with the backend
+
+- **Context**: the expected repository layout puts migrations and seeds in `/db`, but TypeORM migrations are TypeScript that must be compiled and run with the backend's dependencies.
+- **Decision**: keep them in `/db`; `db/tsconfig.json` compiles them into `backend/dist/db`, resolving packages from `backend/node_modules`. The backend image is built from the repository root so it contains both `backend/` and `db/`.
+- **Why**: follows the expected layout while keeping one build and one image. Entities stay in the backend because the application code uses them.
+- **Consequence**: `npm run build` builds both; migrations are applied automatically when the backend container starts.
+
+### D8 — Known vulnerability in a TypeORM dependency (accepted)
+
+- **Context**: `npm audit --omit=dev` reports a high-severity ReDoS in `picomatch` (GHSA-fc5q-39xc-vjpf), pulled in by `typeorm` → `tinyglobby` → `fdir`.
+- **Analysis**: picomatch only matches file-path patterns. TypeORM uses it to find migration files from a pattern written in our configuration; no user input ever reaches it, so the flaw is not exploitable here.
+- **Decision**: keep `typeorm` 1.x. The proposed fix (`npm audit fix --force`) downgrades to `typeorm` 0.3.x, a major version incompatible with `@nestjs/typeorm` 12, which would break the integration.
+- **Follow-up**: update as soon as a `typeorm` release ships a patched `picomatch`; automated dependency scanning in CI will flag it.

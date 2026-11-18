@@ -59,5 +59,15 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 
 ## Migrations and seeds
 
-- Schema changes go through **TypeORM migrations** stored in `db/` (no `synchronize: true`).
-- Seeds: 1 admin account and about 10 sample products.
+| | Location | Content |
+|---|---|---|
+| Entities | `backend/src/{users,products,orders}/*.entity.ts` | The model above, as TypeORM classes |
+| Migrations | `db/migrations/` | Generated from the entities (`npm run migration:generate`), reviewed, then committed |
+| Seeds | `db/seeds/` | 1 admin account (bcrypt-hashed password) and 10 sample products, one of them out of stock |
+
+- `synchronize` is disabled: the schema only changes through migrations (D4).
+- Seeds are **idempotent**: an existing admin (same email) or product (same name) is skipped.
+- In Docker, the backend applies pending migrations and runs the seeds on start-up
+  (`backend/docker-entrypoint.sh`), so `docker compose up` gives a ready database.
+- Consistency check: after `migration:run`, `migration:generate` must answer
+  *"No changes in database schema were found"*.
