@@ -1,0 +1,12 @@
+# Build context of the backend image = repository root
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+docs
+frontend

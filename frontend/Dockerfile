@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Build context: repository root (see docker-compose.yml),
 # so the Nginx config can live in /docker.
 
