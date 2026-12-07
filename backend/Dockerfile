@@ -22,6 +22,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # ---------- 4. Runtime image ----------
 FROM node:26-alpine AS runtime
+# Install the Alpine security fixes released since the base image was built
+# (e.g. brotli-libs CVE-2026-111497, found by Trivy in the CI)
+RUN apk upgrade --no-cache
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules

@@ -236,16 +236,25 @@ jobs:
       - name: Scan the images with Trivy (report HIGH and CRITICAL)
         run: |
           for image in mini-ecommerce-backend mini-ecommerce-frontend; do
+            echo "::group::Trivy report for $image"
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
               image --scanners vuln --severity HIGH,CRITICAL --no-progress "$image"
+            echo "::endgroup::"
           done
 
       - name: Fail on fixable CRITICAL vulnerabilities in the images
         run: |
+          failed=""
           for image in mini-ecommerce-backend mini-ecommerce-frontend; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
-              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
+            echo "Checking $image for fixable CRITICAL vulnerabilities..."
+            if ! docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"; then
+              echo "::error::$image contains fixable CRITICAL vulnerabilities"
+              failed="$failed $image"
+            fi
           done
+          # Both images are always scanned, then the step fails if one of them failed
+          test -z "$failed"
 
       - name: Start the stack and wait until every service is healthy
         run: docker compose up -d --wait --wait-timeout 180
