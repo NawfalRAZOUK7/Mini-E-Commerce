@@ -13,7 +13,7 @@ COPY frontend/ ./
 RUN npm run build-only
 
 # ---------- 2. Serve it with Nginx ----------
-FROM nginx:1.29-alpine AS runtime
+FROM nginx:1.31-alpine AS runtime
 # Install the Alpine security fixes released since the base image was built
 RUN apk upgrade --no-cache
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
