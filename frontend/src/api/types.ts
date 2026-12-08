@@ -1,0 +1,52 @@
+/**
+ * Shapes returned by the backend API (see the backend *.response.ts files and auth.types.ts).
+ * Dates arrive as ISO strings in JSON.
+ */
+
+export type UserRole = 'CUSTOMER' | 'ADMIN'
+
+export interface User {
+  id: number
+  email: string
+  firstName: string
+  lastName: string
+  role: UserRole
+}
+
+export interface AuthResponse {
+  accessToken: string
+  user: User
+}
+
+export interface Product {
+  id: number
+  name: string
+  description: string | null
+  price: number
+  stock: number
+  imageUrl: string | null
+}
+
+export type OrderStatus = 'CONFIRMED' | 'CANCELLED'
+
+export interface OrderItem {
+  productId: number
+  name: string
+  quantity: number
+  unitPrice: number
+}
+
+export interface Order {
+  id: number
+  status: OrderStatus
+  totalAmount: number
+  createdAt: string
+  items: OrderItem[]
+}
+
+/** Error body sent by NestJS (validation errors put one message per field in an array). */
+export interface ApiErrorBody {
+  statusCode: number
+  message: string | string[]
+  error?: string
+}
