@@ -53,5 +53,9 @@ export function buildDataSourceOptions(
     migrationsTableName: 'migrations',
     // The schema only changes through migrations (docs/conception/09-decisions.md, D4)
     synchronize: false,
+    // mysql2 >= 3.26 only fetches the server RSA key without TLS when allowed (D13)
+    extra: {
+      allowPublicKeyRetrieval: get('DB_ALLOW_PUBLIC_KEY_RETRIEVAL') === 'true',
+    },
   };
 }
