@@ -75,3 +75,9 @@ Short records of the main choices, so they can be explained during the defense.
 - **Coverage**: threshold set just below the current level (45 % of lines), so it can only go up; raised as tests are added.
 - **Vulnerabilities**: only **critical** findings fail the build (`npm audit`) and only **fixable** critical ones in the images (Trivy). High findings are reported on every run but do not block: the known `picomatch` one is analysed and accepted (D8), and a pipeline that is always red ends up ignored.
 - **Formatting and lint**: any error fails the build; the checks never modify files (`--check`, no `--fix`).
+
+### D13 — MySQL public key retrieval without TLS
+
+- **Context**: MySQL 8.4 authenticates with `caching_sha2_password`. Without TLS, the first login after a server start needs the server RSA public key. Since 3.26, `mysql2` refuses to fetch it unless `allowPublicKeyRetrieval` is set, because an attacker on the network path could substitute the key.
+- **Decision**: the option is driven by `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` and is **off by default**. It is turned on only where MySQL and the backend talk over a private link: the compose network, `localhost` in development, and the CI service container.
+- **Follow-up**: a deployment over a real network must use TLS (`ssl` option) instead.
