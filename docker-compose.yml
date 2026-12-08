@@ -34,6 +34,8 @@ services:
       DB_NAME: ${DB_NAME:-mini_ecommerce}
       DB_USER: ${DB_USER:-app}
       DB_PASSWORD: ${DB_PASSWORD}
+      # Private compose network, no TLS on MySQL (docs/conception/09-decisions.md, D13)
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-3600}
       SEED_ON_START: ${SEED_ON_START:-true}

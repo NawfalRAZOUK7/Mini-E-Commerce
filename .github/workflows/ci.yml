@@ -93,6 +93,7 @@ jobs:
       DB_NAME: mini_ecommerce
       DB_USER: app
       DB_PASSWORD: ci-password
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
       SEED_ADMIN_PASSWORD: ci-admin-password
 
     defaults:
