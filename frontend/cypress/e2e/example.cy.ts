@@ -1,8 +1,9 @@
 // https://on.cypress.io/api
+// Real end-to-end scenarios come with ticket #21
 
-describe('My First Test', () => {
-  it('visits the app root url', () => {
+describe('Smoke test', () => {
+  it('opens the catalog', () => {
     cy.visit('/')
-    cy.contains('h1', 'You did it!')
+    cy.contains('h1', 'Catalogue')
   })
 })

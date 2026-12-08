@@ -5,10 +5,16 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import router from './router'
+import { useAuthStore } from './stores/auth'
 
 const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
+
+// Created before the first API call, so every request carries the saved token
+const auth = useAuthStore()
+// A token that expired while the tab was closed logs the user out (401 -> logout)
+auth.refreshUser().catch(() => {})
 
 app.mount('#app')

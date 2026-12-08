@@ -1,23 +1,74 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
+
+import { useAuthStore } from '@/stores/auth'
+import CatalogView from '@/views/CatalogView.vue'
+import { checkAccess } from './guards'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
+    // Public pages
+    { path: '/', name: 'catalog', component: CatalogView },
     {
-      path: '/',
-      name: 'home',
-      component: HomeView,
+      path: '/products/:id(\\d+)',
+      name: 'product',
+      component: () => import('@/views/ProductView.vue'),
+      props: (route) => ({ id: Number(route.params.id) }),
+    },
+    { path: '/cart', name: 'cart', component: () => import('@/views/CartView.vue') },
+
+    // Visitors only
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { guestOnly: true },
     },
     {
-      path: '/about',
-      name: 'about',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
-      component: () => import('../views/AboutView.vue'),
+      path: '/register',
+      name: 'register',
+      component: () => import('@/views/RegisterView.vue'),
+      meta: { guestOnly: true },
+    },
+
+    // Customers (the API only lets customers place orders)
+    {
+      path: '/checkout',
+      name: 'checkout',
+      component: () => import('@/views/CheckoutView.vue'),
+      meta: { roles: ['CUSTOMER'] },
+    },
+    {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('@/views/OrdersView.vue'),
+      meta: { roles: ['CUSTOMER'] },
+    },
+
+    // Administrators
+    { path: '/admin', redirect: { name: 'admin-products' } },
+    {
+      path: '/admin/products',
+      name: 'admin-products',
+      component: () => import('@/views/admin/AdminProductsView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
+    {
+      path: '/admin/orders',
+      name: 'admin-orders',
+      component: () => import('@/views/admin/AdminOrdersView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
+
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('@/views/NotFoundView.vue'),
     },
   ],
+  scrollBehavior: () => ({ top: 0 }),
 })
+
+router.beforeEach((to) => checkAccess(to, useAuthStore()))
 
 export default router
