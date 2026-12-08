@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import type { Product } from '@/api/types'
+import ProductCard from '../ProductCard.vue'
+
+const sweat: Product = {
+  id: 3,
+  name: 'Sweat à capuche BDE',
+  description: 'Sweat brodé aux couleurs du BDE.',
+  price: 35,
+  stock: 25,
+  imageUrl: null,
+}
+
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/products/:id', name: 'product', component: { render: () => null } }],
+})
+
+function mountCard(product: Product) {
+  return mount(ProductCard, { props: { product }, global: { plugins: [router] } })
+}
+
+describe('ProductCard', () => {
+  it('shows the name, the description and the price', () => {
+    const wrapper = mountCard(sweat)
+
+    expect(wrapper.get('h2').text()).toBe('Sweat à capuche BDE')
+    expect(wrapper.text()).toContain('Sweat brodé aux couleurs du BDE.')
+    expect(wrapper.text()).toMatch(/35,00\s€/)
+  })
+
+  it('links to the product page', () => {
+    expect(mountCard(sweat).get('a').attributes('href')).toBe('/products/3')
+  })
+
+  it('shows the image when there is one, a placeholder otherwise', () => {
+    expect(mountCard(sweat).find('img').exists()).toBe(false)
+    expect(mountCard(sweat).text()).toContain('S')
+
+    const img = mountCard({ ...sweat, imageUrl: '/img/sweat.jpg' }).get('img')
+    expect(img.attributes('src')).toBe('/img/sweat.jpg')
+    expect(img.attributes('alt')).toBe('Sweat à capuche BDE')
+  })
+
+  it('warns when few items are left', () => {
+    expect(mountCard({ ...sweat, stock: 3 }).text()).toContain('Plus que 3 en stock')
+    expect(mountCard(sweat).text()).not.toContain('en stock')
+  })
+
+  it('marks a sold-out product', () => {
+    const wrapper = mountCard({ ...sweat, stock: 0 })
+
+    expect(wrapper.text()).toContain('Rupture de stock')
+    expect(wrapper.get('article').classes()).toContain('card--soldout')
+  })
+})
