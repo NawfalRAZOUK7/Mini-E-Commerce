@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -16,7 +16,10 @@ const sweat: Product = {
 
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: [{ path: '/products/:id', name: 'product', component: { render: () => null } }],
+  routes: [
+    { path: '/', name: 'catalog', component: { render: () => null } },
+    { path: '/products/:id', name: 'product', component: { render: () => null } },
+  ],
 })
 
 function mountCard(product: Product) {
@@ -24,6 +27,9 @@ function mountCard(product: Product) {
 }
 
 describe('ProductCard', () => {
+  // Start the router on a page, otherwise RouterLink warns about an empty location
+  beforeAll(() => router.push('/'))
+
   it('shows the name, the description and the price', () => {
     const wrapper = mountCard(sweat)
 

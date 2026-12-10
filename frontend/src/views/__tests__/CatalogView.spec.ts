@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -7,7 +7,7 @@ import { fetchProducts } from '@/api/products'
 import type { Product } from '@/api/types'
 import CatalogView from '../CatalogView.vue'
 
-vi.mock('@/api/products', () => ({ fetchProducts: vi.fn() }))
+vi.mock('@/api/products', () => ({ fetchProducts: vi.fn<typeof fetchProducts>() }))
 const fetchProductsMock = vi.mocked(fetchProducts)
 
 const products: Product[] = [
@@ -17,7 +17,10 @@ const products: Product[] = [
 
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: [{ path: '/products/:id', name: 'product', component: { render: () => null } }],
+  routes: [
+    { path: '/', name: 'catalog', component: { render: () => null } },
+    { path: '/products/:id', name: 'product', component: { render: () => null } },
+  ],
 })
 
 function mountCatalog() {
@@ -25,6 +28,9 @@ function mountCatalog() {
 }
 
 describe('CatalogView', () => {
+  // Start the router on a page, otherwise RouterLink warns about an empty location
+  beforeAll(() => router.push('/'))
+
   beforeEach(() => {
     fetchProductsMock.mockReset()
   })
