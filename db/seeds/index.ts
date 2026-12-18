@@ -1,6 +1,13 @@
 import type { Seed } from '../types';
 import { adminSeed } from './admin.seed';
+import { associationsSeed } from './associations.seed';
+import { managerSeed } from './manager.seed';
 import { productsSeed } from './products.seed';
 
-/** Seeds run in this order. */
-export const seeds: Seed[] = [adminSeed, productsSeed];
+/** Seeds run in this order: associations first, everything else points to them. */
+export const seeds: Seed[] = [
+  associationsSeed,
+  adminSeed,
+  managerSeed,
+  productsSeed,
+];

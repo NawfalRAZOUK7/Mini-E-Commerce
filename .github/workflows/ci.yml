@@ -95,6 +95,7 @@ jobs:
       DB_PASSWORD: ci-password
       DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
       SEED_ADMIN_PASSWORD: ci-admin-password
+      SEED_MANAGER_PASSWORD: ci-manager-password
 
     defaults:
       run:
@@ -228,6 +229,7 @@ jobs:
           DB_ROOT_PASSWORD=ci-root-password
           JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
           SEED_ADMIN_PASSWORD=ci-admin-password
+          SEED_MANAGER_PASSWORD=ci-manager-password
           GRAFANA_ADMIN_PASSWORD=ci-grafana-password
           ENV
 
@@ -276,8 +278,10 @@ jobs:
           echo "3. Nginx proxies /api to the backend"
           curl -fsS "$web/api" | grep -q "Hello World"
 
-          echo "4. Migrations and seeds ran: 10 products in the catalog"
+          echo "4. Migrations and seeds ran: 6 associations, 10 products, each sold by an association"
+          test "$(curl -fsS "$api/associations" | jq length)" -eq 6
           test "$(curl -fsS "$api/products" | jq length)" -eq 10
+          test "$(curl -fsS "$api/products" | jq '[.[] | select(.association.slug == null)] | length')" -eq 0
 
           echo "5. The seeded admin can log in"
           token=$(curl -fsS -X POST "$api/auth/login" \
@@ -285,6 +289,14 @@ jobs:
             -d '{"email":"admin@mini-ecommerce.local","password":"ci-admin-password"}' \
             | jq -r .accessToken)
           test "$(curl -fsS "$api/auth/me" -H "Authorization: Bearer $token" | jq -r .role)" = "ADMIN"
+
+          echo "5b. The seeded manager can log in and belongs to an association"
+          manager=$(curl -fsS -X POST "$api/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"manager@mini-ecommerce.local","password":"ci-manager-password"}' \
+            | jq -c .user)
+          test "$(echo "$manager" | jq -r .role)" = "MANAGER"
+          test "$(echo "$manager" | jq -r .associationId)" != "null"
 
           echo "6. Protected routes refuse anonymous requests"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products")" = "401"
