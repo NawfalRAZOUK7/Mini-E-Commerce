@@ -38,6 +38,11 @@ export class CreateProductDto {
   @Max(1_000_000)
   stock: number;
 
+  /** The association that sells the product (it must exist and be active). */
+  @IsInt()
+  @Min(1)
+  associationId: number;
+
   /** URL or path of the image (no upload in this project). */
   @IsOptional()
   @IsString()

@@ -45,6 +45,11 @@ export class UpdateProductDto {
   @Max(1_000_000)
   stock?: number;
 
+  @ifSent
+  @IsInt()
+  @Min(1)
+  associationId?: number;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)

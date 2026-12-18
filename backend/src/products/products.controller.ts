@@ -9,6 +9,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -27,11 +28,13 @@ import { ProductsService } from './products.service';
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
-  /** GET /api/products -> 200 active products */
+  /** GET /api/products[?association=slug] -> 200 active products (of one association) */
   @Public()
   @Get()
-  async findAll(): Promise<PublicProduct[]> {
-    const products = await this.products.findActive();
+  async findAll(
+    @Query('association') association?: string,
+  ): Promise<PublicProduct[]> {
+    const products = await this.products.findActive(association || undefined);
     return products.map(toPublicProduct);
   }
 

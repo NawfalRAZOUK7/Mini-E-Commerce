@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AssociationsModule } from './associations/associations.module';
 import { AuthModule } from './auth/auth.module';
 import { buildDataSourceOptions } from './database/database.config';
 import { MonitoringModule } from './monitoring/monitoring.module';
@@ -26,6 +27,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
     UsersModule,
     AuthModule,
+    AssociationsModule,
     ProductsModule,
     OrdersModule,
     MonitoringModule,
