@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
+import { memoryStorage } from '@/__tests__/memoryStorage'
 import { api } from '@/api/http'
 import type { AuthResponse, User } from '@/api/types'
 import { useAuthStore } from '../auth'
@@ -27,28 +28,6 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function authResponse(user: User, accessToken = 'token-123'): AuthResponse {
   return { accessToken, user }
-}
-
-/**
- * In-memory localStorage. Node 26 defines its own global localStorage, which is
- * undefined without --localstorage-file and hides the jsdom one in tests.
- */
-function memoryStorage(): Storage {
-  const data = new Map<string, string>()
-  return {
-    get length() {
-      return data.size
-    },
-    clear: () => data.clear(),
-    getItem: (key) => data.get(key) ?? null,
-    key: (index) => [...data.keys()][index] ?? null,
-    removeItem: (key) => {
-      data.delete(key)
-    },
-    setItem: (key, value) => {
-      data.set(key, String(value))
-    },
-  }
 }
 
 describe('auth store', () => {
