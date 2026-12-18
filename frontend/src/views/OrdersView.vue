@@ -88,7 +88,7 @@ onMounted(load)
 .success {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius);
-  background: #e7f5ec;
+  background: var(--color-success-soft);
   color: var(--color-success);
   font-weight: 600;
 }
@@ -147,12 +147,12 @@ onMounted(load)
 }
 
 .order__status--confirmed {
-  background: #e7f5ec;
+  background: var(--color-success-soft);
   color: var(--color-success);
 }
 
 .order__status--cancelled {
-  background: #fdecea;
+  background: var(--color-danger-soft);
   color: var(--color-danger);
 }
 

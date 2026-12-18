@@ -2,6 +2,7 @@
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 
+import AppLogo from '@/components/AppLogo.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 
@@ -20,8 +21,11 @@ async function logout(): Promise<void> {
   <header class="header">
     <div class="container header__inner">
       <RouterLink :to="{ name: 'catalog' }" class="brand">
-        <span class="brand__name">Mini E-Commerce</span>
-        <span class="brand__tagline">La boutique des associations</span>
+        <AppLogo :size="40" />
+        <span class="brand__text">
+          <span class="brand__name">Mini E-Commerce</span>
+          <span class="brand__tagline">La boutique des associations</span>
+        </span>
       </RouterLink>
 
       <nav class="nav" aria-label="Navigation principale">
@@ -77,13 +81,20 @@ async function logout(): Promise<void> {
 
 .brand {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text);
   text-decoration: none;
   line-height: 1.2;
 }
 
+.brand__text {
+  display: flex;
+  flex-direction: column;
+}
+
 .brand__name {
+  font-family: var(--font-heading);
   font-weight: 700;
   font-size: 1.15rem;
   color: var(--color-primary);
@@ -124,7 +135,7 @@ async function logout(): Promise<void> {
   padding: 0 var(--space-1);
   border-radius: 999px;
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 0.75rem;
   font-weight: 700;
   text-align: center;

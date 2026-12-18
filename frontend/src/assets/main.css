@@ -1,18 +1,37 @@
-/* Design tokens: every component uses these variables */
+/*
+ * Design tokens: every component uses these variables, never raw colours.
+ * Identity: electric blue (primary), coral (accent) and lime (highlight) on a cool light background.
+ * Dark mode: follows the system, or data-theme="dark" | "light" on <html> (switch: #90).
+ */
 :root {
-  --color-primary: #2f5d50;
-  --color-primary-dark: #234539;
-  --color-accent: #e07a5f;
-  --color-background: #f6f4f0;
-  --color-surface: #ffffff;
-  --color-text: #1f2933;
-  --color-muted: #5f6b76;
-  --color-border: #e2ddd5;
-  --color-danger: #b42318;
-  --color-success: #1e7a46;
+  color-scheme: light;
 
-  --radius: 8px;
+  --color-primary: #2b4bff;
+  --color-primary-dark: #1f38cc;
+  --color-primary-soft: #e6ebff;
+  --color-accent: #ff6b4a;
+  --color-accent-soft: #ffe6e0;
+  --color-lime: #c6f45a;
+  --color-on-primary: #ffffff;
+  --color-ink: #0b1020;
+
+  --color-background: #f5f7fc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ebeff8;
+  --color-text: #0b1020;
+  --color-muted: #4a5470;
+  --color-border: #dde3f0;
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-success: #1e7a46;
+  --color-success-soft: #e7f5ec;
+
+  --radius: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
   --shadow: 0 1px 3px rgb(0 0 0 / 8%);
+  --shadow-lg: 0 6px 20px rgb(0 0 0 / 10%);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -20,8 +39,77 @@
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2.5rem;
+  --space-7: 4rem;
 
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Typography: fonts served by our own build (@fontsource), never by a third party */
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-heading: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-serif: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+}
+
+/* Dark theme: chosen explicitly, or by the system when nothing is chosen */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-primary: #7b90ff;
+  --color-primary-dark: #a3b2ff;
+  --color-primary-soft: #1a2347;
+  --color-accent: #ff8a70;
+  --color-accent-soft: #3a211c;
+  --color-lime: #c6f45a;
+  --color-on-primary: #0a0e1a;
+  --color-ink: #0b1020;
+
+  --color-background: #0a0e1a;
+  --color-surface: #121829;
+  --color-surface-muted: #161d33;
+  --color-text: #eef1fa;
+  --color-muted: #a3acc6;
+  --color-border: #252e4a;
+
+  --color-danger: #f2877b;
+  --color-danger-soft: #3b1f1c;
+  --color-success: #72d39c;
+  --color-success-soft: #1a3325;
+
+  --shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  --shadow-lg: 0 6px 20px rgb(0 0 0 / 45%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --color-primary: #7b90ff;
+    --color-primary-dark: #a3b2ff;
+    --color-primary-soft: #1a2347;
+    --color-accent: #ff8a70;
+    --color-accent-soft: #3a211c;
+    --color-lime: #c6f45a;
+    --color-on-primary: #0a0e1a;
+    --color-ink: #0b1020;
+
+    --color-background: #0a0e1a;
+    --color-surface: #121829;
+    --color-surface-muted: #161d33;
+    --color-text: #eef1fa;
+    --color-muted: #a3acc6;
+    --color-border: #252e4a;
+
+    --color-danger: #f2877b;
+    --color-danger-soft: #3b1f1c;
+    --color-success: #72d39c;
+    --color-success-soft: #1a3325;
+
+    --shadow: 0 1px 3px rgb(0 0 0 / 40%);
+    --shadow-lg: 0 6px 20px rgb(0 0 0 / 45%);
+  }
 }
 
 *,
@@ -49,6 +137,7 @@ body {
 h1,
 h2,
 h3 {
+  font-family: var(--font-heading);
   line-height: 1.25;
   margin: 0 0 var(--space-3);
 }
@@ -81,7 +170,7 @@ img {
   top: -3rem;
   padding: var(--space-2) var(--space-3);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   border-radius: var(--radius);
   z-index: 100;
 }
@@ -100,7 +189,7 @@ img {
   border: 1px solid var(--color-primary);
   border-radius: var(--radius);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -176,7 +265,7 @@ img {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
-  background: #fdecea;
+  background: var(--color-danger-soft);
   color: var(--color-danger);
 }
 
