@@ -26,6 +26,8 @@
   --color-danger-soft: #fdecea;
   --color-success: #1e7a46;
   --color-success-soft: #e7f5ec;
+  --color-warning: #8a4b00;
+  --color-warning-soft: #fff1d6;
 
   --radius: 12px;
   --radius-lg: 20px;
@@ -77,6 +79,8 @@
   --color-danger-soft: #3b1f1c;
   --color-success: #72d39c;
   --color-success-soft: #1a3325;
+  --color-warning: #f5c26b;
+  --color-warning-soft: #3a2c12;
 
   --shadow: 0 1px 3px rgb(0 0 0 / 40%);
   --shadow-lg: 0 6px 20px rgb(0 0 0 / 45%);
@@ -106,6 +110,8 @@
     --color-danger-soft: #3b1f1c;
     --color-success: #72d39c;
     --color-success-soft: #1a3325;
+    --color-warning: #f5c26b;
+    --color-warning-soft: #3a2c12;
 
     --shadow: 0 1px 3px rgb(0 0 0 / 40%);
     --shadow-lg: 0 6px 20px rgb(0 0 0 / 45%);
@@ -179,7 +185,43 @@ img {
   top: var(--space-2);
 }
 
-/* Buttons (also used on links: <RouterLink class="button">) */
+/* Shared look of the kit's form controls (UiInput, UiSelect) */
+.ui-control {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.ui-control::placeholder {
+  color: var(--color-muted);
+}
+
+.ui-control:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.ui-control[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+/* Highlighted word in a title: <h1>Le <em class="serif">catalogue</em></h1> */
+.serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--color-primary);
+}
+
+/* Legacy buttons: views move to <UiButton> during the redesign (#72, #97) */
 .button {
   display: inline-flex;
   align-items: center;
@@ -187,7 +229,7 @@ img {
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-primary);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
