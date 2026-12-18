@@ -228,6 +228,7 @@ jobs:
           DB_ROOT_PASSWORD=ci-root-password
           JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
           SEED_ADMIN_PASSWORD=ci-admin-password
+          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
           ENV
 
       - name: Build the images
@@ -287,6 +288,30 @@ jobs:
 
           echo "6. Protected routes refuse anonymous requests"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products")" = "401"
+
+          echo "7. The health check sees the database"
+          test "$(curl -fsS "$api/health" | jq -r .database)" = "up"
+
+          echo "8. The backend exposes Prometheus metrics, but not through Nginx"
+          curl -fsS "$api/metrics" | grep -q "http_request_duration_seconds"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$web/api/metrics")" = "404"
+
+          echo "9. Prometheus scrapes the backend (up == 1)"
+          for i in $(seq 1 12); do
+            up=$(curl -fsS 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22backend%22%7D' \
+              | jq -r '.data.result[0].value[1] // "0"')
+            [ "$up" = "1" ] && break
+            sleep 5
+          done
+          test "$up" = "1"
+
+          echo "10. Grafana is up and has the dashboard"
+          for i in $(seq 1 12); do
+            curl -fsS http://localhost:3001/api/health >/dev/null && break
+            sleep 5
+          done
+          curl -fsS -u admin:ci-grafana-password 'http://localhost:3001/api/search?query=Mini' \
+            | jq -e 'map(.uid) | index("mini-ecommerce")' >/dev/null
 
           echo "All smoke tests passed"
 
