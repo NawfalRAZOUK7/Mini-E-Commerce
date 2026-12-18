@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { RouteLocationRaw } from 'vue-router'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 /**
  * One button for the whole app. Renders a <RouterLink> with `to`, an <a> with `href`,
@@ -8,7 +8,7 @@ import type { RouteLocationRaw } from 'vue-router'
  */
 const props = withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary' | 'ghost' | 'accent' | 'lime' | 'danger'
+    variant?: 'primary' | 'secondary' | 'ghost' | 'accent' | 'lime' | 'ink' | 'danger'
     size?: 'sm' | 'md' | 'lg'
     type?: 'button' | 'submit' | 'reset'
     to?: RouteLocationRaw
@@ -141,6 +141,12 @@ const inactive = computed(() => props.disabled || props.loading)
   color: var(--color-ink);
 }
 
+.ui-button--ink {
+  background: var(--color-ink);
+  color: #ffffff;
+}
+
+.ui-button--ink:hover:not(:disabled),
 .ui-button--accent:hover:not(:disabled),
 .ui-button--lime:hover:not(:disabled) {
   filter: brightness(0.95);
