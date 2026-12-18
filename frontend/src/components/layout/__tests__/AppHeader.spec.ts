@@ -99,6 +99,7 @@ describe('AppHeader', () => {
         price: 8,
         stock: 60,
         imageUrl: null,
+        association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
       },
       3,
     )

@@ -11,8 +11,24 @@ vi.mock('@/api/products', () => ({ fetchProducts: vi.fn<typeof fetchProducts>() 
 const fetchProductsMock = vi.mocked(fetchProducts)
 
 const products: Product[] = [
-  { id: 1, name: 'Mug UPPA', description: null, price: 8, stock: 60, imageUrl: null },
-  { id: 2, name: 'T-shirt BDE', description: null, price: 15, stock: 0, imageUrl: null },
+  {
+    id: 1,
+    name: 'Mug UPPA',
+    description: null,
+    price: 8,
+    stock: 60,
+    imageUrl: null,
+    association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
+  },
+  {
+    id: 2,
+    name: 'T-shirt BDE',
+    description: null,
+    price: 15,
+    stock: 0,
+    imageUrl: null,
+    association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
+  },
 ]
 
 const router = createRouter({

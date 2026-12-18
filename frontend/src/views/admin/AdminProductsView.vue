@@ -2,9 +2,10 @@
 import { onMounted, ref } from 'vue'
 
 import { createProduct, deleteProduct, updateProduct } from '@/api/admin'
+import { fetchAssociations } from '@/api/associations'
 import { ApiError } from '@/api/http'
 import { fetchProducts } from '@/api/products'
-import type { Product, ProductInput } from '@/api/types'
+import type { Association, Product, ProductInput } from '@/api/types'
 import ProductForm from '@/components/admin/ProductForm.vue'
 import { formatPrice } from '@/utils/format'
 
@@ -12,6 +13,7 @@ import { formatPrice } from '@/utils/format'
 const LOW_STOCK = 5
 
 const products = ref<Product[]>([])
+const associations = ref<Association[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
@@ -30,7 +32,10 @@ async function load(): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    products.value = await fetchProducts()
+    ;[products.value, associations.value] = await Promise.all([
+      fetchProducts(),
+      fetchAssociations(),
+    ])
   } catch (e) {
     error.value = messageOf(e, 'Impossible de charger les produits.')
   } finally {
@@ -100,6 +105,7 @@ onMounted(load)
       :key="editing === 'new' ? 'new' : editing.id"
       class="editor"
       :product="editing === 'new' ? null : editing"
+      :associations="associations"
       :submitting="saving"
       @submit="save"
       @cancel="editing = null"

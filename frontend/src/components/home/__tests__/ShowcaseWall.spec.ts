@@ -5,8 +5,24 @@ import type { Product } from '@/api/types'
 import ShowcaseWall from '../ShowcaseWall.vue'
 
 const products: Product[] = [
-  { id: 1, name: 'Mug UPPA', description: null, price: 8, stock: 60, imageUrl: null },
-  { id: 2, name: 'Sweat à capuche BDE', description: null, price: 32.5, stock: 25, imageUrl: null },
+  {
+    id: 1,
+    name: 'Mug UPPA',
+    description: null,
+    price: 8,
+    stock: 60,
+    imageUrl: null,
+    association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
+  },
+  {
+    id: 2,
+    name: 'Sweat à capuche BDE',
+    description: null,
+    price: 32.5,
+    stock: 25,
+    imageUrl: null,
+    association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
+  },
 ]
 
 const stubs = { UiButton: { template: '<a><slot /></a>' } }

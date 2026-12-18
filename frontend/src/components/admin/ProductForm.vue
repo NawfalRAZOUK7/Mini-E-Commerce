@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 
-import type { Product, ProductInput } from '@/api/types'
+import type { Association, Product, ProductInput } from '@/api/types'
 
 const props = defineProps<{
   /** Product to edit; none to create a new one. */
   product?: Product | null
+  /** Associations that can sell the product (choice shown in the form). */
+  associations: Association[]
   submitting?: boolean
 }>()
 
@@ -20,6 +22,10 @@ const form = reactive({
   price: props.product ? String(props.product.price) : '',
   stock: props.product ? String(props.product.stock) : '',
   imageUrl: props.product?.imageUrl ?? '',
+  // A single association is chosen for the user
+  associationId:
+    props.product?.association.id ??
+    (props.associations.length === 1 ? props.associations[0]!.id : ''),
 })
 const problem = ref<string | null>(null)
 
@@ -38,12 +44,15 @@ function validate(): ProductInput | string {
   if (form.stock.trim() === '' || !Number.isInteger(stock) || stock < 0)
     return 'Le stock doit être un entier positif.'
 
+  if (form.associationId === '') return 'Choisis l’association qui vend le produit.'
+
   return {
     name,
     description: form.description.trim() || null,
     price,
     stock,
     imageUrl: form.imageUrl.trim() || null,
+    associationId: Number(form.associationId),
   }
 }
 
@@ -67,6 +76,16 @@ function submit(): void {
     <label class="field">
       Nom
       <input v-model="form.name" name="name" maxlength="150" required />
+    </label>
+
+    <label class="field">
+      Association
+      <select v-model="form.associationId" name="associationId" required>
+        <option value="" disabled>Choisir une association</option>
+        <option v-for="association in associations" :key="association.id" :value="association.id">
+          {{ association.name }}
+        </option>
+      </select>
     </label>
 
     <label class="field">

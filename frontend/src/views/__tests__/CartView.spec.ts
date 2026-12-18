@@ -15,6 +15,7 @@ const mug: Product = {
   price: 8,
   stock: 60,
   imageUrl: null,
+  association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
 }
 const tshirt: Product = { ...mug, id: 2, name: 'T-shirt BDE', price: 15, stock: 3 }
 
