@@ -4,12 +4,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import type { User } from '@/api/types'
+import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import AppHeader from '../AppHeader.vue'
 
 const Empty = { render: () => null }
 const ROUTE_NAMES = [
+  'home',
   'catalog',
   'cart',
   'login',
@@ -31,7 +33,7 @@ function makeRouter(): Router {
   return createRouter({
     history: createMemoryHistory(),
     routes: ROUTE_NAMES.map((name) => ({
-      path: name === 'catalog' ? '/' : `/${name}`,
+      path: name === 'home' ? '/' : `/${name}`,
       name,
       component: Empty,
     })),
@@ -105,13 +107,42 @@ describe('AppHeader', () => {
     expect(wrapper.get('.badge').text()).toBe('3')
   })
 
-  it('logs out and goes back to the catalog', async () => {
+  it('logs out and goes back to the home page', async () => {
     const { wrapper, router, auth } = await mountHeader(customer)
 
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('.logout').trigger('click')
     await flushPromises()
 
     expect(auth.isAuthenticated).toBe(false)
-    expect(router.currentRoute.value.name).toBe('catalog')
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('opens and closes the menu of small screens', async () => {
+    const { wrapper, router } = await mountHeader(null)
+    const burger = wrapper.get('[aria-controls="main-menu"]')
+
+    expect(burger.attributes('aria-expanded')).toBe('false')
+    await burger.trigger('click')
+    expect(burger.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('#main-menu').classes()).toContain('menu--open')
+
+    // Any navigation closes it
+    await router.push('/login')
+    await flushPromises()
+    expect(burger.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('switches between the light and the dark theme', async () => {
+    const { wrapper } = await mountHeader(null)
+    const toggle = wrapper.get('.header__theme')
+
+    document.documentElement.dataset.theme = 'light'
+    useTheme().setTheme('light')
+    await wrapper.vm.$nextTick()
+    expect(toggle.attributes('aria-label')).toBe('Passer en mode sombre')
+
+    await toggle.trigger('click')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(toggle.attributes('aria-label')).toBe('Passer en mode clair')
   })
 })
