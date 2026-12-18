@@ -12,3 +12,4 @@
 | BR8 | Order quantity must be ≥ 1. Price and stock must be ≥ 0. | Backend (DTO validation) + DB constraints |
 | BR9 | Only **admins** can manage products and see all orders. Admin accounts are created by seed, never by public sign-up. | Backend (roles guard) |
 | BR10 | A customer can only see **their own** orders. | Backend |
+| BR11 | Every product is sold by **one association**. A **manager** always belongs to one association (checked by the database: `CHK_users_manager_association`). Deactivating an association hides it and its products; it is never deleted. | Backend + DB constraints |

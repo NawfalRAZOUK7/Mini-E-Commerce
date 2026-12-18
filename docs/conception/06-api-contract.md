@@ -10,10 +10,12 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 |---|---|---|---|---|
 | POST | `/auth/register` | Public | Create a customer account | 201 |
 | POST | `/auth/login` | Public | Log in, returns a JWT | 200 |
-| GET | `/auth/me` | Logged in | Current user | 200 |
-| GET | `/products` | Public | List active products | 200 |
-| GET | `/products/:id` | Public | Product details | 200 |
-| POST | `/products` | Admin | Create a product | 201 |
+| GET | `/auth/me` | Logged in | Current user (`associationId` is set for managers) | 200 |
+| GET | `/associations` | Public | List active associations | 200 |
+| GET | `/associations/:slug` | Public | Association details (404 if unknown or inactive) | 200 |
+| GET | `/products` | Public | List active products of active associations, each with its `association` (id, name, slug, initials); `?association=<slug>` keeps one association | 200 |
+| GET | `/products/:id` | Public | Product details, with its `association` | 200 |
+| POST | `/products` | Admin | Create a product (`associationId` required, 400 if the association is unknown or inactive) | 201 |
 | PATCH | `/products/:id` | Admin | Update a product (only the fields sent; `isActive: true` reactivates it) | 200 |
 | DELETE | `/products/:id` | Admin | Deactivate a product | 204 |
 | POST | `/orders` | Customer | Simulated checkout | 201 |

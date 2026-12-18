@@ -1,4 +1,6 @@
 erDiagram
+    ASSOCIATIONS ||--o{ PRODUCTS : sells
+    ASSOCIATIONS |o--o{ USERS : "is managed by"
     USERS ||--o{ ORDERS : places
     ORDERS ||--|{ ORDER_ITEMS : contains
     PRODUCTS ||--o{ ORDER_ITEMS : "appears in"
@@ -9,12 +11,25 @@ erDiagram
         varchar password_hash
         varchar first_name
         varchar last_name
-        enum role "CUSTOMER or ADMIN"
+        enum role "CUSTOMER, MANAGER or ADMIN"
+        int association_id FK "managers only"
+        datetime created_at
+        datetime updated_at
+    }
+    ASSOCIATIONS {
+        int id PK
+        varchar name UK
+        varchar slug UK
+        varchar initials
+        text description
+        varchar pickup_location
+        boolean is_active
         datetime created_at
         datetime updated_at
     }
     PRODUCTS {
         int id PK
+        int association_id FK
         varchar name
         text description
         decimal price
