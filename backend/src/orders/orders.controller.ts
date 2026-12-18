@@ -2,6 +2,7 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ordersPlaced, revenueEuros } from '../monitoring/metrics';
 import { UserRole } from '../users/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import type { AdminOrderResponse, OrderResponse } from './order.response';
@@ -18,11 +19,15 @@ export class OrdersController {
    */
   @Roles(UserRole.CUSTOMER)
   @Post()
-  checkout(
+  async checkout(
     @CurrentUser() user: JwtPayload,
     @Body() dto: CreateOrderDto,
   ): Promise<OrderResponse> {
-    return this.orders.checkout(user.sub, dto);
+    const order = await this.orders.checkout(user.sub, dto);
+    // Counted only once the transaction is committed
+    ordersPlaced.inc();
+    revenueEuros.inc(order.totalAmount);
+    return order;
   }
 
   /** GET /api/orders/me -> 200 my orders, newest first (customers only) */

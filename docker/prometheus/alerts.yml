@@ -1,0 +1,31 @@
+# Alerts shown in Prometheus (Status > Alerts) and in Grafana
+groups:
+  - name: mini-ecommerce
+    rules:
+      - alert: BackendDown
+        expr: up{job="backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: The backend does not answer Prometheus
+
+      - alert: HighErrorRate
+        # More than 5 % of the requests end with a 5xx error over 5 minutes
+        expr: |
+          sum(rate(http_request_duration_seconds_count{status_code=~"5.."}[5m]))
+            / sum(rate(http_request_duration_seconds_count[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5 % of the API requests fail
+
+      - alert: SlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 95 % of the requests are not answered within 1 second
