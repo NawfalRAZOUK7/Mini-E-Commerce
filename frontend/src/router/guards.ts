@@ -10,6 +10,8 @@ declare module 'vue-router' {
     roles?: UserRole[]
     /** Only for visitors (login, register): logged-in users go to the catalog. */
     guestOnly?: boolean
+    /** The page draws its own full-width sections instead of the centred container. */
+    fullBleed?: boolean
   }
 }
 
