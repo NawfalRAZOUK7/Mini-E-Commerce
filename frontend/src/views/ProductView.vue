@@ -4,6 +4,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError } from '@/api/http'
 import { fetchProduct } from '@/api/products'
 import type { Product } from '@/api/types'
+import { maxQuantity, useCartStore } from '@/stores/cart'
+import { useAuthStore } from '@/stores/auth'
 import { formatPrice } from '@/utils/format'
 
 const props = defineProps<{ id: number }>()
@@ -16,6 +18,21 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const notFound = ref(false)
 
+const cart = useCartStore()
+const auth = useAuthStore()
+/** Message shown under the button after a click. */
+const cartMessage = ref<string | null>(null)
+
+const inCart = computed(() => (product.value ? cart.quantityOf(product.value.id) : 0))
+const canAdd = computed(() => product.value !== null && inCart.value < maxQuantity(product.value))
+
+function addToCart(): void {
+  if (!product.value) return
+  cartMessage.value = cart.add(product.value)
+    ? 'Ajouté au panier.'
+    : 'Quantité maximale atteinte pour ce produit.'
+}
+
 const stockLabel = computed(() => {
   const stock = product.value?.stock ?? 0
   if (stock === 0) return 'Rupture de stock'
@@ -27,6 +44,7 @@ async function load(): Promise<void> {
   loading.value = true
   error.value = null
   notFound.value = false
+  cartMessage.value = null
   product.value = null
   try {
     product.value = await fetchProduct(props.id)
@@ -78,7 +96,18 @@ watch(() => props.id, load)
         <p class="detail__stock" :class="{ 'detail__stock--out': product.stock === 0 }">
           {{ stockLabel }}
         </p>
-        <!-- The "Add to cart" button comes with the cart (#15) -->
+
+        <!-- Admins manage the shop, they do not order (only customers can checkout) -->
+        <div v-if="!auth.isAdmin" class="detail__actions">
+          <button type="button" class="button" :disabled="!canAdd" @click="addToCart">
+            {{ product.stock === 0 ? 'Indisponible' : 'Ajouter au panier' }}
+          </button>
+          <p v-if="inCart > 0" class="detail__in-cart">
+            {{ inCart }} dans votre panier ·
+            <RouterLink :to="{ name: 'cart' }">Voir le panier</RouterLink>
+          </p>
+          <p v-if="cartMessage" role="status" class="detail__message">{{ cartMessage }}</p>
+        </div>
       </div>
     </article>
   </section>
@@ -163,5 +192,16 @@ watch(() => props.id, load)
 
 .detail__stock--out {
   color: var(--color-danger);
+}
+
+.detail__actions {
+  margin-top: var(--space-4);
+}
+
+.detail__in-cart,
+.detail__message {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
 }
 </style>

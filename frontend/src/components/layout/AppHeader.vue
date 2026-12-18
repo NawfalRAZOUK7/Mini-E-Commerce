@@ -3,9 +3,11 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
+import { useCartStore } from '@/stores/cart'
 
 const auth = useAuthStore()
 const { user, isAuthenticated, isAdmin } = storeToRefs(auth)
+const { count: cartCount } = storeToRefs(useCartStore())
 const router = useRouter()
 
 async function logout(): Promise<void> {
@@ -33,7 +35,12 @@ async function logout(): Promise<void> {
           <RouterLink v-if="isAuthenticated" :to="{ name: 'orders' }" class="nav__link">
             Mes commandes
           </RouterLink>
-          <RouterLink :to="{ name: 'cart' }" class="nav__link">Panier</RouterLink>
+          <RouterLink :to="{ name: 'cart' }" class="nav__link">
+            Panier
+            <span v-if="cartCount > 0" class="badge" :aria-label="`${cartCount} articles`">{{
+              cartCount
+            }}</span>
+          </RouterLink>
         </template>
       </nav>
 
@@ -108,6 +115,20 @@ async function logout(): Promise<void> {
 .nav__link.router-link-exact-active {
   color: var(--color-primary);
   font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  min-width: 1.4rem;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.4rem;
 }
 
 .account {

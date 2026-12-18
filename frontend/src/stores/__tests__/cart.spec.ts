@@ -1,0 +1,137 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+
+import { memoryStorage } from '@/__tests__/memoryStorage'
+import type { Product } from '@/api/types'
+import { MAX_QUANTITY_PER_PRODUCT, useCartStore } from '../cart'
+
+const STORAGE_KEY = 'mini-ecommerce.cart'
+
+const mug: Product = {
+  id: 1,
+  name: 'Mug UPPA',
+  description: null,
+  price: 8,
+  stock: 60,
+  imageUrl: null,
+}
+const tshirt: Product = { ...mug, id: 2, name: 'T-shirt BDE', price: 15, stock: 3 }
+
+describe('cart store', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage())
+    setActivePinia(createPinia())
+  })
+
+  it('starts empty', () => {
+    const cart = useCartStore()
+
+    expect(cart.isEmpty).toBe(true)
+    expect(cart.count).toBe(0)
+    expect(cart.total).toBe(0)
+  })
+
+  it('adds products and adds up the same product on one line', () => {
+    const cart = useCartStore()
+
+    cart.add(mug)
+    cart.add(mug, 2)
+    cart.add(tshirt)
+
+    expect(cart.items).toHaveLength(2)
+    expect(cart.quantityOf(mug.id)).toBe(3)
+    expect(cart.count).toBe(4)
+    expect(cart.total).toBe(39)
+  })
+
+  it('never goes beyond the stock', () => {
+    const cart = useCartStore()
+
+    expect(cart.add(tshirt, 2)).toBe(true)
+    expect(cart.add(tshirt, 5)).toBe(true)
+    expect(cart.quantityOf(tshirt.id)).toBe(3)
+    expect(cart.add(tshirt)).toBe(false)
+  })
+
+  it('never goes beyond the API limit per product', () => {
+    const cart = useCartStore()
+
+    cart.add({ ...mug, stock: 500 }, 250)
+
+    expect(cart.quantityOf(mug.id)).toBe(MAX_QUANTITY_PER_PRODUCT)
+  })
+
+  it('refuses a sold-out product', () => {
+    const cart = useCartStore()
+
+    expect(cart.add({ ...mug, stock: 0 })).toBe(false)
+    expect(cart.isEmpty).toBe(true)
+  })
+
+  it('changes a quantity within the limits, and removes the line at 0', () => {
+    const cart = useCartStore()
+    cart.add(tshirt)
+
+    cart.setQuantity(tshirt.id, 2)
+    expect(cart.quantityOf(tshirt.id)).toBe(2)
+
+    cart.setQuantity(tshirt.id, 10)
+    expect(cart.quantityOf(tshirt.id)).toBe(3)
+
+    cart.setQuantity(tshirt.id, Number.NaN)
+    expect(cart.quantityOf(tshirt.id)).toBe(3)
+
+    cart.setQuantity(tshirt.id, 0)
+    expect(cart.isEmpty).toBe(true)
+  })
+
+  it('adds prices without floating-point errors', () => {
+    const cart = useCartStore()
+
+    cart.add({ ...mug, price: 0.1 })
+    cart.add({ ...tshirt, price: 0.2 })
+
+    expect(cart.total).toBe(0.3)
+  })
+
+  it('removes a line and empties the cart', () => {
+    const cart = useCartStore()
+    cart.add(mug)
+    cart.add(tshirt)
+
+    cart.remove(mug.id)
+    expect(cart.items.map((item) => item.productId)).toEqual([tshirt.id])
+
+    cart.clear()
+    expect(cart.isEmpty).toBe(true)
+  })
+
+  it('gives the order body with ids and quantities only', () => {
+    const cart = useCartStore()
+    cart.add(mug, 2)
+    cart.add(tshirt)
+
+    expect(cart.toOrderItems()).toEqual([
+      { productId: 1, quantity: 2 },
+      { productId: 2, quantity: 1 },
+    ])
+  })
+
+  it('saves the cart and restores it after a reload', async () => {
+    useCartStore().add(mug, 2)
+    await nextTick()
+
+    setActivePinia(createPinia())
+    const restored = useCartStore()
+
+    expect(restored.quantityOf(mug.id)).toBe(2)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')).toHaveLength(1)
+  })
+
+  it('ignores a corrupted saved cart', () => {
+    localStorage.setItem(STORAGE_KEY, '{not json')
+
+    expect(useCartStore().isEmpty).toBe(true)
+  })
+})

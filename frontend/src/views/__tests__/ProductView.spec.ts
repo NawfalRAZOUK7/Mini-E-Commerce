@@ -1,10 +1,14 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { memoryStorage } from '@/__tests__/memoryStorage'
 import { ApiError } from '@/api/http'
 import { fetchProduct } from '@/api/products'
 import type { Product } from '@/api/types'
+import { useAuthStore } from '@/stores/auth'
+import { useCartStore } from '@/stores/cart'
 import ProductView from '../ProductView.vue'
 
 vi.mock('@/api/products', () => ({ fetchProduct: vi.fn<typeof fetchProduct>() }))
@@ -21,11 +25,16 @@ const sweat: Product = {
 
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: [{ path: '/', name: 'catalog', component: { render: () => null } }],
+  routes: [
+    { path: '/', name: 'catalog', component: { render: () => null } },
+    { path: '/cart', name: 'cart', component: { render: () => null } },
+  ],
 })
 
 function mountView(id = 3) {
-  return mount(ProductView, { props: { id }, global: { plugins: [router] } })
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  return mount(ProductView, { props: { id }, global: { plugins: [pinia, router] } })
 }
 
 describe('ProductView', () => {
@@ -34,6 +43,7 @@ describe('ProductView', () => {
 
   beforeEach(() => {
     fetchProductMock.mockReset()
+    vi.stubGlobal('localStorage', memoryStorage())
   })
 
   it('loads the product by its id and shows its details', async () => {
@@ -112,5 +122,48 @@ describe('ProductView', () => {
 
     expect(fetchProductMock).toHaveBeenLastCalledWith(4)
     expect(wrapper.get('h1').text()).toBe('Mug UPPA')
+  })
+
+  it('adds the product to the cart', async () => {
+    fetchProductMock.mockResolvedValue(sweat)
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.get('button').trigger('click')
+
+    expect(useCartStore().quantityOf(sweat.id)).toBe(1)
+    expect(wrapper.text()).toContain('Ajouté au panier.')
+    expect(wrapper.text()).toContain('1 dans votre panier')
+  })
+
+  it('stops at the stock', async () => {
+    fetchProductMock.mockResolvedValue({ ...sweat, stock: 1 })
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.get('button').trigger('click')
+
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+  })
+
+  it('disables the button for a sold-out product', async () => {
+    fetchProductMock.mockResolvedValue({ ...sweat, stock: 0 })
+    const wrapper = mountView()
+    await flushPromises()
+
+    const button = wrapper.get('button')
+    expect(button.text()).toBe('Indisponible')
+    expect(button.attributes('disabled')).toBeDefined()
+  })
+
+  it('hides the button from admins', async () => {
+    fetchProductMock.mockResolvedValue(sweat)
+    const wrapper = mountView()
+    const auth = useAuthStore()
+    auth.token = 'token'
+    auth.user = { id: 9, email: 'a@b.c', firstName: 'A', lastName: 'B', role: 'ADMIN' }
+    await flushPromises()
+
+    expect(wrapper.find('button').exists()).toBe(false)
   })
 })
