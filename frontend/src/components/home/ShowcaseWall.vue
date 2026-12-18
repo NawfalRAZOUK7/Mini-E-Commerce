@@ -95,7 +95,7 @@ const stats = computed(() => [
   position: sticky;
   top: var(--header-height);
   height: min(820px, calc(100vh - var(--header-height)));
-  min-height: 640px;
+  min-height: 560px;
   overflow: hidden;
   display: flex;
   align-items: center;

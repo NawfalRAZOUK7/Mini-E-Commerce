@@ -185,7 +185,7 @@ const items: FlyingItem[] = [
   position: sticky;
   top: var(--header-height);
   height: min(840px, calc(100vh - var(--header-height)));
-  min-height: 680px;
+  min-height: 520px;
   overflow: hidden;
 }
 
@@ -222,9 +222,10 @@ const items: FlyingItem[] = [
 }
 
 .hero__bag {
+  /* Anchored from the bottom so the bag stays whole on short screens */
   position: absolute;
   left: 50%;
-  top: 520px;
+  bottom: 330px;
   width: 0;
   height: 0;
   color: var(--color-text);
@@ -274,18 +275,30 @@ const items: FlyingItem[] = [
   }
 }
 
+/* Short screens (laptops with display scaling): smaller bag, tighter text */
+@media (max-height: 820px) {
+  .hero__text {
+    top: 24px;
+  }
+
+  .hero__lead {
+    margin-block: var(--space-3) var(--space-4);
+  }
+
+  .hero__bag {
+    bottom: 240px;
+    transform: scale(0.72);
+  }
+}
+
 /* Phones: a shorter scene, smaller bag and products */
 @media (max-width: 767px) {
   .hero {
     height: 1200px;
   }
 
-  .hero__stage {
-    min-height: 620px;
-  }
-
   .hero__bag {
-    top: 470px;
+    bottom: 210px;
     transform: scale(0.62);
   }
 }

@@ -78,9 +78,30 @@ const steps = [
   position: sticky;
   top: var(--header-height);
   height: min(820px, calc(100vh - var(--header-height)));
-  min-height: 680px;
+  min-height: 560px;
   overflow: hidden;
   padding-top: 72px;
+}
+
+/* Short screens: lower steps so the whole staircase fits */
+@media (max-height: 820px) and (min-width: 900px) {
+  .stairs__stage {
+    padding-top: 40px;
+  }
+
+  .step {
+    padding-block: 24px 28px;
+  }
+
+  .steps {
+    --s1: 190px;
+    --s2: 250px;
+    --s3: 310px;
+  }
+
+  .step__number {
+    font-size: 3rem;
+  }
 }
 
 .stairs__inner {
@@ -102,6 +123,11 @@ const steps = [
 }
 
 .steps {
+  /* Heights of the three steps; the climber lands on top of them */
+  --s1: 240px;
+  --s2: 320px;
+  --s3: 400px;
+
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -120,19 +146,19 @@ const steps = [
 }
 
 .step--1 {
-  min-height: 240px;
+  min-height: var(--s1);
   background: var(--color-surface);
   color: var(--color-text);
 }
 
 .step--2 {
-  min-height: 320px;
+  min-height: var(--s2);
   background: var(--color-lime);
   color: var(--color-ink);
 }
 
 .step--3 {
-  min-height: 400px;
+  min-height: var(--s3);
   background: var(--color-accent);
   color: var(--color-ink);
 }
@@ -161,7 +187,7 @@ const steps = [
   position: absolute;
   z-index: 2;
   left: 83%;
-  bottom: 412px;
+  bottom: calc(var(--s3) + 12px);
   width: 60px;
   height: 60px;
   margin-left: -30px;
@@ -177,36 +203,36 @@ const steps = [
   0%,
   45% {
     left: 16.6%;
-    bottom: 252px;
+    bottom: calc(var(--s1) + 12px);
     opacity: 0;
     transform: scale(0.4);
   }
 
   50% {
     left: 16.6%;
-    bottom: 252px;
+    bottom: calc(var(--s1) + 12px);
     opacity: 1;
     transform: scale(1);
   }
 
   58% {
     left: 33%;
-    bottom: 380px;
+    bottom: calc(var(--s2) + 60px);
   }
 
   64% {
     left: 50%;
-    bottom: 332px;
+    bottom: calc(var(--s2) + 12px);
   }
 
   72% {
     left: 66%;
-    bottom: 460px;
+    bottom: calc(var(--s3) + 60px);
   }
 
   78% {
     left: 83%;
-    bottom: 412px;
+    bottom: calc(var(--s3) + 12px);
     transform: rotate(0);
   }
 
@@ -216,7 +242,7 @@ const steps = [
 
   100% {
     left: 83%;
-    bottom: 412px;
+    bottom: calc(var(--s3) + 12px);
     opacity: 1;
     transform: rotate(0) scale(1);
   }
