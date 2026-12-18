@@ -1,0 +1,116 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+
+import type { Product, ProductInput } from '@/api/types'
+
+const props = defineProps<{
+  /** Product to edit; none to create a new one. */
+  product?: Product | null
+  submitting?: boolean
+}>()
+
+const emit = defineEmits<{
+  submit: [input: ProductInput]
+  cancel: []
+}>()
+
+const form = reactive({
+  name: props.product?.name ?? '',
+  description: props.product?.description ?? '',
+  price: props.product ? String(props.product.price) : '',
+  stock: props.product ? String(props.product.stock) : '',
+  imageUrl: props.product?.imageUrl ?? '',
+})
+const problem = ref<string | null>(null)
+
+/** Same rules as CreateProductDto: checked here first for a quicker answer. */
+function validate(): ProductInput | string {
+  const name = form.name.trim()
+  if (!name) return 'Le nom est requis.'
+  if (name.length > 150) return 'Le nom fait au plus 150 caractères.'
+
+  const price = Number(form.price.replace(',', '.'))
+  if (form.price.trim() === '' || !Number.isFinite(price) || price < 0)
+    return 'Le prix doit être un nombre positif.'
+  if (Math.round(price * 100) !== price * 100) return 'Le prix a au plus 2 décimales.'
+
+  const stock = Number(form.stock)
+  if (form.stock.trim() === '' || !Number.isInteger(stock) || stock < 0)
+    return 'Le stock doit être un entier positif.'
+
+  return {
+    name,
+    description: form.description.trim() || null,
+    price,
+    stock,
+    imageUrl: form.imageUrl.trim() || null,
+  }
+}
+
+function submit(): void {
+  const result = validate()
+  if (typeof result === 'string') {
+    problem.value = result
+    return
+  }
+  problem.value = null
+  emit('submit', result)
+}
+</script>
+
+<template>
+  <form class="form product-form" novalidate @submit.prevent="submit">
+    <h2>{{ product ? `Modifier « ${product.name} »` : 'Nouveau produit' }}</h2>
+
+    <p v-if="problem" role="alert" class="form__error">{{ problem }}</p>
+
+    <label class="field">
+      Nom
+      <input v-model="form.name" name="name" maxlength="150" required />
+    </label>
+
+    <label class="field">
+      Description
+      <textarea v-model="form.description" name="description" rows="3" maxlength="2000" />
+    </label>
+
+    <div class="form__row">
+      <label class="field">
+        Prix (€)
+        <input v-model="form.price" name="price" inputmode="decimal" required />
+      </label>
+      <label class="field">
+        Stock
+        <input v-model="form.stock" name="stock" inputmode="numeric" required />
+      </label>
+    </div>
+
+    <label class="field">
+      Image (URL, facultatif)
+      <input v-model="form.imageUrl" name="imageUrl" type="url" maxlength="500" />
+    </label>
+
+    <div class="product-form__actions">
+      <button type="submit" class="button" :disabled="submitting">
+        {{ product ? 'Enregistrer' : 'Ajouter le produit' }}
+      </button>
+      <button type="button" class="button button--ghost" @click="emit('cancel')">Annuler</button>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.product-form {
+  max-width: none;
+}
+
+.product-form h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+
+.product-form__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+</style>
