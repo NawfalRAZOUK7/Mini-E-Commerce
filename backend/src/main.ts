@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule, ObserveInstrument } from './app.module';
+import { httpMetricsMiddleware } from './monitoring/metrics';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -8,6 +9,9 @@ async function bootstrap() {
   });
 
   app.setGlobalPrefix('api');
+
+  // Times every request for Prometheus (GET /api/metrics)
+  app.use(httpMetricsMiddleware);
 
   // Every request body is checked against its DTO (class-validator decorators).
   app.useGlobalPipes(
