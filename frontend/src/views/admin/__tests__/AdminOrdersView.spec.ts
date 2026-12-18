@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+import { fetchAllOrders } from '@/api/admin'
+import { ApiError } from '@/api/http'
+import type { AdminOrder } from '@/api/types'
+import AdminOrdersView from '../AdminOrdersView.vue'
+
+vi.mock('@/api/admin', () => ({ fetchAllOrders: vi.fn<typeof fetchAllOrders>() }))
+const fetchAllOrdersMock = vi.mocked(fetchAllOrders)
+
+const alice = { id: 1, email: 'alice@example.com', firstName: 'Alice', lastName: 'Martin' }
+
+const orders: AdminOrder[] = [
+  {
+    id: 42,
+    status: 'CONFIRMED',
+    totalAmount: 31.1,
+    createdAt: '2026-12-18T10:00:00.000Z',
+    customer: alice,
+    items: [{ productId: 1, name: 'Mug UPPA', quantity: 2, unitPrice: 8 }],
+  },
+  {
+    id: 43,
+    status: 'CONFIRMED',
+    totalAmount: 0.2,
+    createdAt: '2026-12-18T11:00:00.000Z',
+    customer: alice,
+    items: [{ productId: 3, name: 'Sticker', quantity: 1, unitPrice: 0.2 }],
+  },
+  {
+    id: 7,
+    status: 'CANCELLED',
+    totalAmount: 100,
+    createdAt: '2026-12-01T09:00:00.000Z',
+    customer: alice,
+    items: [{ productId: 1, name: 'Mug UPPA', quantity: 1, unitPrice: 8 }],
+  },
+]
+
+describe('AdminOrdersView', () => {
+  beforeEach(() => {
+    fetchAllOrdersMock.mockReset()
+  })
+
+  it('lists every order with its customer', async () => {
+    fetchAllOrdersMock.mockResolvedValue(orders)
+
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]?.text()).toContain('Alice Martin')
+    expect(rows[0]?.text()).toContain('alice@example.com')
+    expect(rows[0]?.text()).toContain('2 × Mug UPPA')
+    expect(rows[2]?.text()).toContain('Annulée')
+  })
+
+  it('counts only the confirmed orders in the revenue', async () => {
+    fetchAllOrdersMock.mockResolvedValue(orders)
+
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+
+    const stats = wrapper.get('.stats').text()
+    expect(stats).toContain('2')
+    expect(stats).toMatch(/31,30\s€/)
+  })
+
+  it('says when there is no order', async () => {
+    fetchAllOrdersMock.mockResolvedValue([])
+
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Aucune commande pour le moment.')
+  })
+
+  it('shows an error and loads again on retry', async () => {
+    fetchAllOrdersMock.mockRejectedValueOnce(new ApiError(500, 'Internal server error'))
+    fetchAllOrdersMock.mockResolvedValueOnce(orders)
+
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(3)
+  })
+})

@@ -44,6 +44,20 @@ export interface Order {
   items: OrderItem[]
 }
 
+/** GET /api/orders (admin): each order also says who placed it. */
+export interface AdminOrder extends Order {
+  customer: Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>
+}
+
+/** Body of POST /api/products and PATCH /api/products/:id (admin). */
+export interface ProductInput {
+  name: string
+  description: string | null
+  price: number
+  stock: number
+  imageUrl: string | null
+}
+
 /** Error body sent by NestJS (validation errors put one message per field in an array). */
 export interface ApiErrorBody {
   statusCode: number
