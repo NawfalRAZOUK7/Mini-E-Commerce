@@ -162,7 +162,7 @@ onMounted(load)
 .notice {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
-  background: #e7f5ec;
+  background: var(--color-success-soft);
   color: var(--color-success);
 }
 

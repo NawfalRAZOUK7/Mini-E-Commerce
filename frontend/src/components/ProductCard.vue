@@ -53,7 +53,7 @@ const stockLabel = computed(() => {
 
 .card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+  box-shadow: var(--shadow-lg);
 }
 
 .card__link {
