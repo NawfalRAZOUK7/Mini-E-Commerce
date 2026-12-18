@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import type { User } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { useCartStore } from '@/stores/cart'
 import AppHeader from '../AppHeader.vue'
 
 const Empty = { render: () => null }
@@ -81,6 +82,27 @@ describe('AppHeader', () => {
     expect(wrapper.text()).toContain('Produits')
     expect(wrapper.text()).toContain('Commandes')
     expect(wrapper.text()).not.toContain('Panier')
+  })
+
+  it('shows how many items are in the cart', async () => {
+    const { wrapper } = await mountHeader(null)
+
+    expect(wrapper.find('.badge').exists()).toBe(false)
+
+    useCartStore().add(
+      {
+        id: 1,
+        name: 'Mug UPPA',
+        description: null,
+        price: 8,
+        stock: 60,
+        imageUrl: null,
+      },
+      3,
+    )
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('.badge').text()).toBe('3')
   })
 
   it('logs out and goes back to the catalog', async () => {
