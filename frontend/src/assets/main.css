@@ -43,6 +43,9 @@
   --space-6: 2.5rem;
   --space-7: 4rem;
 
+  /* Height of the sticky header: pinned sections stop right below it */
+  --header-height: 72px;
+
   /* Typography: fonts served by our own build (@fontsource), never by a third party */
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --font-heading: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;

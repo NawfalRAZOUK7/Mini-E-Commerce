@@ -1,14 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
-import CatalogView from '@/views/CatalogView.vue'
+import HomeView from '@/views/HomeView.vue'
 import { checkAccess } from './guards'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     // Public pages
-    { path: '/', name: 'catalog', component: CatalogView },
+    { path: '/', name: 'home', component: HomeView, meta: { fullBleed: true } },
+    { path: '/catalogue', name: 'catalog', component: () => import('@/views/CatalogView.vue') },
     {
       path: '/products/:id(\\d+)',
       name: 'product',

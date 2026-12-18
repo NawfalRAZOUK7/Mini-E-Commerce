@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import AppLogo from '@/components/AppLogo.vue'
+import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 
@@ -10,53 +12,123 @@ const auth = useAuthStore()
 const { user, isAuthenticated, isAdmin } = storeToRefs(auth)
 const { count: cartCount } = storeToRefs(useCartStore())
 const router = useRouter()
+const route = useRoute()
+const { theme, toggleTheme } = useTheme()
+
+/** Menu of small screens; closed again after each navigation. */
+const menuOpen = ref(false)
+watch(
+  () => route.fullPath,
+  () => {
+    menuOpen.value = false
+  },
+)
 
 async function logout(): Promise<void> {
   auth.logout()
-  await router.push({ name: 'catalog' })
+  await router.push({ name: 'home' })
 }
 </script>
 
 <template>
   <header class="header">
     <div class="container header__inner">
-      <RouterLink :to="{ name: 'catalog' }" class="brand">
-        <AppLogo :size="40" />
-        <span class="brand__text">
-          <span class="brand__name">Mini E-Commerce</span>
-          <span class="brand__tagline">La boutique des associations</span>
-        </span>
+      <RouterLink :to="{ name: 'home' }" class="brand" aria-label="Mini E-Commerce, accueil">
+        <AppLogo :size="36" />
+        <span class="brand__name">Mini E-Commerce</span>
       </RouterLink>
 
-      <nav class="nav" aria-label="Navigation principale">
-        <RouterLink :to="{ name: 'catalog' }" class="nav__link">Catalogue</RouterLink>
+      <button
+        type="button"
+        class="icon-button header__theme"
+        :aria-label="theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'"
+        @click="toggleTheme"
+      >
+        <svg
+          v-if="theme === 'dark'"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+          />
+        </svg>
+        <svg
+          v-else
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+        </svg>
+      </button>
 
-        <template v-if="isAdmin">
-          <RouterLink :to="{ name: 'admin-products' }" class="nav__link">Produits</RouterLink>
-          <RouterLink :to="{ name: 'admin-orders' }" class="nav__link">Commandes</RouterLink>
-        </template>
-        <template v-else>
-          <RouterLink v-if="isAuthenticated" :to="{ name: 'orders' }" class="nav__link">
+      <button
+        type="button"
+        class="icon-button header__burger"
+        :aria-expanded="menuOpen"
+        aria-controls="main-menu"
+        :aria-label="menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'"
+        @click="menuOpen = !menuOpen"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path v-if="menuOpen" d="M6 6l12 12M18 6L6 18" />
+          <path v-else d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+
+      <div id="main-menu" class="menu" :class="{ 'menu--open': menuOpen }">
+        <nav class="nav" aria-label="Navigation principale">
+          <RouterLink :to="{ name: 'catalog' }" class="nav__link">Catalogue</RouterLink>
+
+          <template v-if="isAdmin">
+            <RouterLink :to="{ name: 'admin-products' }" class="nav__link">Produits</RouterLink>
+            <RouterLink :to="{ name: 'admin-orders' }" class="nav__link">Commandes</RouterLink>
+          </template>
+          <RouterLink v-else-if="isAuthenticated" :to="{ name: 'orders' }" class="nav__link">
             Mes commandes
           </RouterLink>
-          <RouterLink :to="{ name: 'cart' }" class="nav__link">
+        </nav>
+
+        <div class="account">
+          <RouterLink v-if="!isAdmin" :to="{ name: 'cart' }" class="pill">
             Panier
             <span v-if="cartCount > 0" class="badge" :aria-label="`${cartCount} articles`">{{
               cartCount
             }}</span>
           </RouterLink>
-        </template>
-      </nav>
-
-      <div class="account">
-        <template v-if="isAuthenticated">
-          <span class="account__name">Bonjour, {{ user?.firstName }}</span>
-          <button type="button" class="button button--ghost" @click="logout">Déconnexion</button>
-        </template>
-        <template v-else>
-          <RouterLink :to="{ name: 'login' }" class="nav__link">Connexion</RouterLink>
-          <RouterLink :to="{ name: 'register' }" class="button">Créer un compte</RouterLink>
-        </template>
+          <template v-if="isAuthenticated">
+            <span class="account__name">Bonjour, {{ user?.firstName }}</span>
+            <button type="button" class="pill logout" @click="logout">Déconnexion</button>
+          </template>
+          <template v-else>
+            <RouterLink :to="{ name: 'login' }" class="nav__link">Connexion</RouterLink>
+            <RouterLink :to="{ name: 'register' }" class="pill pill--primary">
+              Créer un compte
+            </RouterLink>
+          </template>
+        </div>
       </div>
     </div>
   </header>
@@ -64,82 +136,65 @@ async function logout(): Promise<void> {
 
 <style scoped>
 .header {
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
+  background: color-mix(in srgb, var(--color-background) 82%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .header__inner {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
-  padding-block: var(--space-3);
+  gap: var(--space-3);
+  min-height: var(--header-height);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
+  margin-right: var(--space-4);
   color: var(--color-text);
   text-decoration: none;
-  line-height: 1.2;
-}
-
-.brand__text {
-  display: flex;
-  flex-direction: column;
 }
 
 .brand__name {
   font-family: var(--font-heading);
   font-weight: 700;
-  font-size: 1.15rem;
-  color: var(--color-primary);
+  font-size: 1.1rem;
+  white-space: nowrap;
 }
 
-.brand__tagline {
-  font-size: 0.8rem;
-  color: var(--color-muted);
+.menu {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
   flex: 1;
+  display: flex;
+  gap: 2px;
 }
 
 .nav__link {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
+  padding: 10px 14px;
+  border-radius: var(--radius-pill);
   color: var(--color-text);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .nav__link:hover {
-  background: var(--color-background);
+  background: var(--color-surface-muted);
 }
 
-.nav__link.router-link-exact-active {
+.nav__link.router-link-active {
   color: var(--color-primary);
   font-weight: 600;
-}
-
-.badge {
-  display: inline-block;
-  min-width: 1.4rem;
-  margin-left: var(--space-1);
-  padding: 0 var(--space-1);
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-on-primary);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-align: center;
-  line-height: 1.4rem;
 }
 
 .account {
@@ -151,5 +206,107 @@ async function logout(): Promise<void> {
 .account__name {
   color: var(--color-muted);
   font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.icon-button,
+.pill {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.header__theme {
+  order: 2;
+}
+
+.header__burger {
+  display: none;
+  order: 3;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 10px 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pill--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  min-width: 1.4rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.4rem;
+}
+
+/* Small screens: the links fold into a menu opened by the burger button */
+@media (max-width: 899px) {
+  .brand {
+    margin-right: auto;
+  }
+
+  .header__burger {
+    display: grid;
+  }
+
+  .menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-4);
+    background: var(--color-background);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .menu--open {
+    display: flex;
+  }
+
+  .nav,
+  .account {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nav__link,
+  .pill {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .account__name {
+    text-align: center;
+  }
 }
 </style>
