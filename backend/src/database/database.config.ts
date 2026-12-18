@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
+import { Association } from '../associations/association.entity';
 import { OrderItem } from '../orders/order-item.entity';
 import { Order } from '../orders/order.entity';
 import { Product } from '../products/product.entity';
@@ -25,6 +26,7 @@ const MIGRATIONS_GLOB = join(
 
 /** Every entity is listed explicitly (no path globs). */
 export const ENTITIES: NonNullable<DataSourceOptions['entities']> = [
+  Association,
   User,
   Product,
   Order,
