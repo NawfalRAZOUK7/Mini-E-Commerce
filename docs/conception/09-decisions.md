@@ -88,3 +88,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Decision**: small components written in the project (`src/components/ui`), styled only with the design tokens of `main.css`. No Vuetify, PrimeVue or Tailwind.
 - **Why**: the pages already use these tokens, so nothing is rewritten; no heavy dependency to update or audit; a look of our own instead of a template; dark mode comes from the tokens alone.
 - **Consequence**: each component is tested like the rest of the code.
+
+### D15 — Blue identity and self-hosted fonts
+
+- **Context**: the first identity (campus green, system fonts) looked too plain; the mockups of the redesign (v0.4.0) were validated with a brighter direction.
+- **Decision**: electric blue `#2B4BFF` as primary, coral `#FF6B4A` as accent and lime `#C6F45A` as highlight, on `#F5F7FC` (dark: `#0A0E1A`). Fonts: Space Grotesk (headings), Inter (text), Fraunces italic (highlighted words), installed with `@fontsource` and bundled by Vite.
+- **Why**: a dynamic, recognisable look for a student shop; every pair of colours used for text passes WCAG AA in both themes; fonts served by our own build, so no request to Google and nothing to declare about tracking.
+- **Consequence**: only `main.css`, the logo and the favicon change; the components keep using the same token names. Three small dependencies to keep up to date (Dependabot).

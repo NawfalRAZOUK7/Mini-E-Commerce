@@ -38,11 +38,11 @@ withDefaults(defineProps<{ size?: number }>(), { size: 40 })
 }
 
 .logo__handle {
-  stroke: var(--color-background);
+  stroke: var(--color-on-primary);
 }
 
 .logo__bag {
-  fill: var(--color-background);
+  fill: var(--color-on-primary);
 }
 
 .logo__star {
