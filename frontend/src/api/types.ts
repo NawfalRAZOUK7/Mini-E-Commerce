@@ -58,6 +58,8 @@ export interface Order {
   status: OrderStatus
   totalAmount: number
   createdAt: string
+  /** The association that prepares the order, and where to collect it. */
+  association: AssociationSummary & { pickupLocation: string | null }
   items: OrderItem[]
 }
 

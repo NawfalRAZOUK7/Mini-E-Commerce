@@ -9,6 +9,14 @@ import AdminOrdersView from '../AdminOrdersView.vue'
 vi.mock('@/api/admin', () => ({ fetchAllOrders: vi.fn<typeof fetchAllOrders>() }))
 const fetchAllOrdersMock = vi.mocked(fetchAllOrders)
 
+const bde = {
+  id: 1,
+  name: 'BDE Sciences',
+  slug: 'bde-sciences',
+  initials: 'BDE',
+  pickupLocation: null,
+}
+
 const alice = { id: 1, email: 'alice@example.com', firstName: 'Alice', lastName: 'Martin' }
 
 const orders: AdminOrder[] = [
@@ -18,6 +26,7 @@ const orders: AdminOrder[] = [
     totalAmount: 31.1,
     createdAt: '2026-12-18T10:00:00.000Z',
     customer: alice,
+    association: bde,
     items: [{ productId: 1, name: 'Mug UPPA', quantity: 2, unitPrice: 8 }],
   },
   {
@@ -26,6 +35,7 @@ const orders: AdminOrder[] = [
     totalAmount: 0.2,
     createdAt: '2026-12-18T11:00:00.000Z',
     customer: alice,
+    association: bde,
     items: [{ productId: 3, name: 'Sticker', quantity: 1, unitPrice: 0.2 }],
   },
   {
@@ -34,6 +44,7 @@ const orders: AdminOrder[] = [
     totalAmount: 100,
     createdAt: '2026-12-01T09:00:00.000Z',
     customer: alice,
+    association: bde,
     items: [{ productId: 1, name: 'Mug UPPA', quantity: 1, unitPrice: 8 }],
   },
 ]
@@ -54,6 +65,7 @@ describe('AdminOrdersView', () => {
     expect(rows[0]?.text()).toContain('Alice Martin')
     expect(rows[0]?.text()).toContain('alice@example.com')
     expect(rows[0]?.text()).toContain('2 × Mug UPPA')
+    expect(rows[0]?.text()).toContain('BDE Sciences')
     expect(rows[2]?.text()).toContain('Annulée')
   })
 

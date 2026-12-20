@@ -2,12 +2,14 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
+import { Association } from '../associations/association.entity';
 import { decimalTransformer } from '../common/decimal.transformer';
 import { User } from '../users/user.entity';
 import { OrderItem } from './order-item.entity';
@@ -18,6 +20,7 @@ export enum OrderStatus {
 }
 
 @Entity({ name: 'orders' })
+@Index('IDX_orders_association', ['associationId'])
 export class Order {
   @PrimaryGeneratedColumn()
   id: number;
@@ -31,6 +34,17 @@ export class Order {
   })
   @JoinColumn({ name: 'user_id' })
   user: Relation<User>;
+
+  /** The association that prepares the order: a cart is split into one order per association (BR13). */
+  @Column({ name: 'association_id', type: 'int' })
+  associationId: number;
+
+  @ManyToOne(() => Association, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'association_id',
+    foreignKeyConstraintName: 'FK_orders_association',
+  })
+  association: Relation<Association>;
 
   /** Payment is simulated, so an order is CONFIRMED as soon as it is created (BR5). */
   @Column({ type: 'enum', enum: OrderStatus, default: OrderStatus.CONFIRMED })

@@ -14,20 +14,22 @@ export class OrdersController {
 
   /**
    * POST /api/orders (customers only)
-   * -> 201 order | 400 invalid cart | 401 no token | 403 not a customer
-   *    404 product unavailable | 409 not enough stock
+   * -> 201 one order per association of the cart (BR13) | 400 invalid cart | 401 no token
+   *    403 not a customer | 404 product unavailable | 409 not enough stock
    */
   @Roles(UserRole.CUSTOMER)
   @Post()
   async checkout(
     @CurrentUser() user: JwtPayload,
     @Body() dto: CreateOrderDto,
-  ): Promise<OrderResponse> {
-    const order = await this.orders.checkout(user.sub, dto);
+  ): Promise<OrderResponse[]> {
+    const orders = await this.orders.checkout(user.sub, dto);
     // Counted only once the transaction is committed
-    ordersPlaced.inc();
-    revenueEuros.inc(order.totalAmount);
-    return order;
+    for (const order of orders) {
+      ordersPlaced.inc();
+      revenueEuros.inc(order.totalAmount);
+    }
+    return orders;
   }
 
   /** GET /api/orders/me -> 200 my orders, newest first (customers only) */

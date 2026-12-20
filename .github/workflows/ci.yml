@@ -315,7 +315,10 @@ jobs:
           test "$(curl -fsS "$api/health" | jq -r .database)" = "up"
 
           echo "8. The backend exposes Prometheus metrics, but not through Nginx"
-          curl -fsS "$api/metrics" | grep -q "http_request_duration_seconds"
+          # Saved first: "grep -q" stops reading at the first match, curl then fails
+          # writing the rest of this long page (exit 23) and pipefail fails the step
+          curl -fsS "$api/metrics" -o metrics.txt
+          grep -q "http_request_duration_seconds" metrics.txt
           test "$(curl -s -o /dev/null -w '%{http_code}' "$web/api/metrics")" = "404"
 
           echo "9. Prometheus scrapes the backend (up == 1)"

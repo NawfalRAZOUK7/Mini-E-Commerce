@@ -13,8 +13,13 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
 }
 
 const route = useRoute()
-/** Set by the checkout page right after an order is placed. */
-const placedId = computed(() => Number(route.query.placed) || null)
+/** Set by the checkout page right after ordering: one id per association ("12,13"). */
+const placedIds = computed(() =>
+  String(route.query.placed ?? '')
+    .split(',')
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0),
+)
 
 const orders = ref<Order[]>([])
 const loading = ref(true)
@@ -40,8 +45,11 @@ onMounted(load)
   <section>
     <h1>Mes commandes</h1>
 
-    <p v-if="placedId" role="status" class="success">
-      Merci ! Votre commande n° {{ placedId }} est confirmée.
+    <p v-if="placedIds.length === 1" role="status" class="success">
+      Merci ! Votre commande n° {{ placedIds[0] }} est confirmée.
+    </p>
+    <p v-else-if="placedIds.length > 1" role="status" class="success">
+      Merci ! Vos commandes n° {{ placedIds.join(', ') }} sont confirmées : une par association.
     </p>
 
     <p v-if="loading" role="status" class="state">Chargement de vos commandes…</p>
@@ -61,7 +69,7 @@ onMounted(load)
         v-for="order in orders"
         :key="order.id"
         class="order"
-        :class="{ 'order--new': order.id === placedId }"
+        :class="{ 'order--new': placedIds.includes(order.id) }"
       >
         <header class="order__header">
           <h2>Commande n° {{ order.id }}</h2>
@@ -69,7 +77,10 @@ onMounted(load)
             {{ STATUS_LABELS[order.status] }}
           </span>
         </header>
-        <p class="order__date">{{ formatDate(order.createdAt) }}</p>
+        <p class="order__date">{{ order.association.name }} · {{ formatDate(order.createdAt) }}</p>
+        <p v-if="order.association.pickupLocation" class="order__pickup">
+          Retrait : {{ order.association.pickupLocation }}
+        </p>
         <ul class="order__items">
           <li v-for="item in order.items" :key="item.productId">
             <span>{{ item.quantity }} × {{ item.name }}</span>
@@ -160,6 +171,12 @@ onMounted(load)
   margin: var(--space-1) 0 var(--space-3);
   color: var(--color-muted);
   font-size: 0.9rem;
+}
+
+.order__pickup {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.85rem;
 }
 
 .order__items {

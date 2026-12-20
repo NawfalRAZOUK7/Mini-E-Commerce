@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { DataSource, Repository } from 'typeorm';
+import type { Association } from '../associations/association.entity';
 import type { Product } from '../products/product.entity';
 import { type Order, OrderStatus } from './order.entity';
 import { mergeCartItems, OrdersService } from './orders.service';
@@ -11,9 +12,26 @@ import { mergeCartItems, OrdersService } from './orders.service';
  * Rolling back is MySQL's job; here we check that nothing is SAVED when the order is refused.
  */
 
+const bde = {
+  id: 1,
+  name: 'BDE Sciences',
+  slug: 'bde-sciences',
+  initials: 'BDE',
+  pickupLocation: 'Local du BDE',
+} as Association;
+const bds = {
+  id: 2,
+  name: 'BDS Anglet',
+  slug: 'bds-anglet',
+  initials: 'BDS',
+  pickupLocation: 'Gymnase',
+} as Association;
+
 function aProduct(overrides: Partial<Product>): Product {
   return {
     id: 1,
+    associationId: bde.id,
+    association: bde,
     name: 'Product',
     description: null,
     price: 1,
@@ -54,6 +72,14 @@ describe('OrdersService', () => {
       aProduct({ id: 7, name: 'Sticker', price: 0.1, stock: 100 }),
       aProduct({ id: 8, name: 'Badge', price: 0.2, stock: 100 }),
       aProduct({
+        id: 10,
+        name: 'Gourde',
+        price: 18,
+        stock: 30,
+        associationId: bds.id,
+        association: bds,
+      }),
+      aProduct({
         id: 9,
         name: 'Old poster',
         price: 5,
@@ -90,7 +116,7 @@ describe('OrdersService', () => {
 
   describe('checkout (US4)', () => {
     it('computes the total from the database prices (BR3) and freezes them in the lines (BR7)', async () => {
-      const order = await service.checkout(2, {
+      const [order] = await service.checkout(2, {
         items: [
           { productId: 1, quantity: 2 },
           { productId: 3, quantity: 1 },
@@ -110,6 +136,7 @@ describe('OrdersService', () => {
       const savedOrder = manager.save.mock.calls[1][0];
       expect(savedOrder).toMatchObject({
         userId: 2,
+        associationId: bde.id,
         status: OrderStatus.CONFIRMED,
       });
     });
@@ -127,6 +154,41 @@ describe('OrdersService', () => {
       expect(manager.save).toHaveBeenCalledTimes(2); // the products, then the order
     });
 
+    it('only sells active products of active associations', async () => {
+      await service.checkout(2, { items: [{ productId: 3, quantity: 1 }] });
+
+      expect(find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            isActive: true,
+            association: { isActive: true },
+          }),
+        }),
+      );
+    });
+
+    it('splits the cart into one order per association, in the cart order (BR13)', async () => {
+      const orders = await service.checkout(2, {
+        items: [
+          { productId: 10, quantity: 1 }, // BDS
+          { productId: 1, quantity: 1 }, // BDE
+          { productId: 3, quantity: 2 }, // BDE
+        ],
+      });
+
+      expect(orders).toHaveLength(2);
+      expect(orders.map((order) => order.association.slug)).toEqual([
+        'bds-anglet',
+        'bde-sciences',
+      ]);
+      expect(orders[0].totalAmount).toBe(18);
+      expect(orders[0].items.map((item) => item.name)).toEqual(['Gourde']);
+      expect(orders[1].totalAmount).toBe(48.5); // 32.50 + 2 x 8
+      expect(orders[1].association.pickupLocation).toBe('Local du BDE');
+      // the products once, then one save per order
+      expect(manager.save).toHaveBeenCalledTimes(3);
+    });
+
     it('locks the product rows until the end of the transaction (SELECT ... FOR UPDATE)', async () => {
       await service.checkout(2, { items: [{ productId: 3, quantity: 1 }] });
 
@@ -136,7 +198,7 @@ describe('OrdersService', () => {
     });
 
     it('merges the same product sent twice into one line', async () => {
-      const order = await service.checkout(2, {
+      const [order] = await service.checkout(2, {
         items: [
           { productId: 3, quantity: 1 },
           { productId: 3, quantity: 2 },
@@ -149,7 +211,7 @@ describe('OrdersService', () => {
     });
 
     it('adds money in cents: 0.10 + 0.20 is exactly 0.30', async () => {
-      const order = await service.checkout(2, {
+      const [order] = await service.checkout(2, {
         items: [
           { productId: 7, quantity: 1 },
           { productId: 8, quantity: 1 },

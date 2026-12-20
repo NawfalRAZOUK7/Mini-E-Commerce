@@ -37,9 +37,10 @@ export class OrdersService {
 
   /**
    * US4 - simulated checkout. Everything happens in ONE transaction:
-   * either the order is created and every stock is decreased, or nothing changes.
+   * either every order is created and every stock is decreased, or nothing changes.
+   * BR13: the cart is split into one order per association, in the order of the cart.
    */
-  checkout(userId: number, dto: CreateOrderDto): Promise<OrderResponse> {
+  checkout(userId: number, dto: CreateOrderDto): Promise<OrderResponse[]> {
     const quantities = mergeCartItems(dto.items);
     const productIds = [...quantities.keys()];
 
@@ -47,15 +48,27 @@ export class OrdersService {
       // SELECT ... FOR UPDATE: locks these rows until COMMIT, so two customers
       // can't both buy the last item at the same moment (BR4)
       const products = await manager.getRepository(Product).find({
-        where: { id: In(productIds), isActive: true },
+        where: {
+          id: In(productIds),
+          isActive: true,
+          association: { isActive: true },
+        },
+        relations: { association: true },
         lock: { mode: 'pessimistic_write' },
       });
       const productsById = new Map(
         products.map((product) => [product.id, product]),
       );
 
-      let totalCents = 0;
-      const items: OrderItem[] = [];
+      /** One group per association, in the order they first appear in the cart. */
+      const groups = new Map<
+        number,
+        {
+          association: Product['association'];
+          cents: number;
+          items: OrderItem[];
+        }
+      >();
 
       for (const [productId, quantity] of quantities) {
         const product = productsById.get(productId);
@@ -64,7 +77,7 @@ export class OrdersService {
         if (!product) {
           throw new NotFoundException(`Product ${productId} is not available`);
         }
-        // Not enough stock: the whole order is rejected (UC6, flow 3a)
+        // Not enough stock: the whole checkout is rejected (UC6, flow 3a)
         if (product.stock < quantity) {
           throw new ConflictException(
             `Not enough stock for "${product.name}" (requested ${quantity}, available ${product.stock})`,
@@ -72,9 +85,15 @@ export class OrdersService {
         }
 
         product.stock -= quantity;
+        const group = groups.get(product.associationId) ?? {
+          association: product.association,
+          cents: 0,
+          items: [],
+        };
+        groups.set(product.associationId, group);
         // BR3: the price comes from the database. BR7: it is frozen in the order line.
-        totalCents += toCents(product.price) * quantity;
-        items.push(
+        group.cents += toCents(product.price) * quantity;
+        group.items.push(
           manager.create(OrderItem, {
             productId: product.id,
             product,
@@ -86,17 +105,22 @@ export class OrdersService {
 
       await manager.save(products);
 
-      const order = await manager.save(
-        manager.create(Order, {
-          userId,
-          // BR5: no real payment, the order is confirmed right away
-          status: OrderStatus.CONFIRMED,
-          totalAmount: totalCents / 100,
-          items, // saved together with the order (cascade insert)
-        }),
-      );
-
-      return toOrderResponse(order);
+      const orders: OrderResponse[] = [];
+      for (const [associationId, group] of groups) {
+        const order = await manager.save(
+          manager.create(Order, {
+            userId,
+            associationId,
+            association: group.association,
+            // BR5: no real payment, the order is confirmed right away
+            status: OrderStatus.CONFIRMED,
+            totalAmount: group.cents / 100,
+            items: group.items, // saved together with the order (cascade insert)
+          }),
+        );
+        orders.push(toOrderResponse(order));
+      }
+      return orders;
     });
   }
 
@@ -104,7 +128,7 @@ export class OrdersService {
   async findForUser(userId: number): Promise<OrderResponse[]> {
     const orders = await this.orders.find({
       where: { userId },
-      relations: { items: { product: true } },
+      relations: { association: true, items: { product: true } },
       order: { createdAt: 'DESC', id: 'DESC', items: { id: 'ASC' } },
     });
     return orders.map(toOrderResponse);
@@ -113,7 +137,7 @@ export class OrdersService {
   /** US9: every order with its customer, newest first. */
   async findAll(): Promise<AdminOrderResponse[]> {
     const orders = await this.orders.find({
-      relations: { user: true, items: { product: true } },
+      relations: { user: true, association: true, items: { product: true } },
       order: { createdAt: 'DESC', id: 'DESC', items: { id: 'ASC' } },
     });
     return orders.map(toAdminOrderResponse);

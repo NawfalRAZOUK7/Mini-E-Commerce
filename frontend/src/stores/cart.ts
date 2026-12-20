@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
-import type { Product } from '@/api/types'
+import type { AssociationSummary, Product } from '@/api/types'
 
 /** The cart is local (US3): it lives in the browser, not on the server. */
 const STORAGE_KEY = 'mini-ecommerce.cart'
@@ -17,6 +17,35 @@ export interface CartItem {
   imageUrl: string | null
   stock: number
   quantity: number
+  /** Seller of the product; missing in carts saved before associations existed. */
+  association?: AssociationSummary
+}
+
+/** Lines of the cart grouped by association: each group becomes one order at checkout. */
+export interface CartGroup {
+  key: string
+  name: string
+  items: CartItem[]
+  subtotal: number
+}
+
+export function groupByAssociation(items: CartItem[]): CartGroup[] {
+  const groups = new Map<string, CartGroup>()
+  for (const item of items) {
+    const key = item.association?.slug ?? 'unknown'
+    const group = groups.get(key) ?? {
+      key,
+      name: item.association?.name ?? 'Association',
+      items: [],
+      subtotal: 0,
+    }
+    group.items.push(item)
+    // Cents, like the cart total
+    group.subtotal =
+      (Math.round(group.subtotal * 100) + Math.round(item.price * 100) * item.quantity) / 100
+    groups.set(key, group)
+  }
+  return [...groups.values()]
 }
 
 /** Highest quantity allowed for one line: the stock, capped by the API limit. */
@@ -77,6 +106,7 @@ export const useCartStore = defineStore('cart', () => {
       imageUrl: product.imageUrl,
       stock: product.stock,
       quantity: next,
+      association: product.association,
     }
     if (existing) Object.assign(existing, line)
     else items.value.push(line)
