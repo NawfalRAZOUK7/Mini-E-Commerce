@@ -1,7 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User, UserRole } from './user.entity';
+
+/** Who is doing an action, as read from the database (not from the token, which can be stale). */
+export interface Actor {
+  id: number;
+  role: UserRole;
+  associationId: number | null;
+}
 
 export interface CreateUserData {
   email: string;
@@ -24,6 +31,15 @@ export class UsersService {
 
   findById(id: number): Promise<User | null> {
     return this.users.findOneBy({ id });
+  }
+
+  /** 401 if the account behind a valid token no longer exists. */
+  async findActor(id: number): Promise<Actor> {
+    const user = await this.users.findOneBy({ id });
+    if (!user) {
+      throw new UnauthorizedException('This account no longer exists');
+    }
+    return { id: user.id, role: user.role, associationId: user.associationId };
   }
 
   findByEmail(email: string): Promise<User | null> {
