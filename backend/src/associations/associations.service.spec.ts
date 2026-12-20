@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Repository } from 'typeorm';
 import type { Association } from './association.entity';
 import {
@@ -7,7 +7,10 @@ import {
 } from './association.response';
 import { AssociationsService } from './associations.service';
 
-type FakeRepository = Record<'find' | 'findOneBy' | 'existsBy', jest.Mock>;
+type FakeRepository = Record<
+  'find' | 'findOneBy' | 'existsBy' | 'create' | 'save' | 'merge',
+  jest.Mock
+>;
 
 function anAssociation(overrides: Partial<Association> = {}): Association {
   return {
@@ -29,7 +32,17 @@ describe('AssociationsService', () => {
   let service: AssociationsService;
 
   beforeEach(() => {
-    repository = { find: jest.fn(), findOneBy: jest.fn(), existsBy: jest.fn() };
+    repository = {
+      find: jest.fn(),
+      findOneBy: jest.fn(),
+      existsBy: jest.fn(),
+      create: jest.fn((data: Partial<Association>) => ({ ...data })),
+      save: jest.fn((a: Association) => Promise.resolve(a)),
+      merge: jest.fn(
+        (target: Association, ...sources: Partial<Association>[]) =>
+          Object.assign(target, ...sources),
+      ),
+    };
     service = new AssociationsService(
       repository as unknown as Repository<Association>,
     );
@@ -70,6 +83,76 @@ describe('AssociationsService', () => {
 
     await expect(service.existsActive(3)).resolves.toBe(true);
     expect(repository.existsBy).toHaveBeenCalledWith({ id: 3, isActive: true });
+  });
+});
+
+describe('AssociationsService (admin)', () => {
+  let repository: FakeRepository;
+  let service: AssociationsService;
+
+  beforeEach(() => {
+    repository = {
+      find: jest.fn(),
+      findOneBy: jest.fn(),
+      existsBy: jest.fn().mockResolvedValue(false),
+      create: jest.fn((data: Partial<Association>) => ({ ...data })),
+      save: jest.fn((a: Association) => Promise.resolve(a)),
+      merge: jest.fn(
+        (target: Association, ...sources: Partial<Association>[]) =>
+          Object.assign(target, ...sources),
+      ),
+    };
+    service = new AssociationsService(
+      repository as unknown as Repository<Association>,
+    );
+  });
+
+  it('lists every association, active or not', async () => {
+    repository.find.mockResolvedValue([]);
+
+    await service.findAll();
+
+    expect(repository.find).toHaveBeenCalledWith({ order: { name: 'ASC' } });
+  });
+
+  it('creates an active association', async () => {
+    const created = await service.create({
+      name: 'Club Photo',
+      slug: 'club-photo',
+      initials: 'PH',
+    });
+
+    expect(created).toMatchObject({
+      name: 'Club Photo',
+      description: null,
+      pickupLocation: null,
+      isActive: true,
+    });
+  });
+
+  it('refuses a name or a slug already taken (409)', async () => {
+    repository.existsBy.mockResolvedValue(true);
+
+    await expect(
+      service.create({ name: 'BDE Sciences', slug: 'bde', initials: 'BDE' }),
+    ).rejects.toThrow(ConflictException);
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('deactivates an association', async () => {
+    repository.findOneBy.mockResolvedValue(anAssociation());
+
+    const updated = await service.update(1, { isActive: false });
+
+    expect(updated.isActive).toBe(false);
+  });
+
+  it('answers 404 for an unknown association', async () => {
+    repository.findOneBy.mockResolvedValue(null);
+
+    await expect(service.update(9, { name: 'X' })).rejects.toThrow(
+      NotFoundException,
+    );
   });
 });
 

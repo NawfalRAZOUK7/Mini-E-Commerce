@@ -1,7 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { Association } from './association.entity';
+import type { CreateAssociationDto } from './dto/create-association.dto';
+import type { UpdateAssociationDto } from './dto/update-association.dto';
 
 @Injectable()
 export class AssociationsService {
@@ -33,5 +39,56 @@ export class AssociationsService {
   /** Used before linking a product or a manager to an association. */
   existsActive(id: number): Promise<boolean> {
     return this.associations.existsBy({ id, isActive: true });
+  }
+
+  /** Admin: every association, active or not. */
+  findAll(): Promise<Association[]> {
+    return this.associations.find({ order: { name: 'ASC' } });
+  }
+
+  async create(dto: CreateAssociationDto): Promise<Association> {
+    await this.assertUnique(dto.name, dto.slug);
+    return this.associations.save(
+      this.associations.create({
+        name: dto.name,
+        slug: dto.slug,
+        initials: dto.initials,
+        description: dto.description ?? null,
+        pickupLocation: dto.pickupLocation ?? null,
+        isActive: true,
+      }),
+    );
+  }
+
+  /** Only the fields sent change. Deactivating hides the association and its products (BR11). */
+  async update(id: number, dto: UpdateAssociationDto): Promise<Association> {
+    const association = await this.associations.findOneBy({ id });
+    if (!association) {
+      throw new NotFoundException(`Association ${id} not found`);
+    }
+    await this.assertUnique(dto.name, dto.slug, id);
+    this.associations.merge(association, dto);
+    return this.associations.save(association);
+  }
+
+  /** 409 instead of a database error when the name or the slug is taken. */
+  private async assertUnique(
+    name: string | undefined,
+    slug: string | undefined,
+    exceptId?: number,
+  ): Promise<void> {
+    const other = exceptId === undefined ? {} : { id: Not(exceptId) };
+    if (
+      name !== undefined &&
+      (await this.associations.existsBy({ name, ...other }))
+    ) {
+      throw new ConflictException(`An association is already named "${name}"`);
+    }
+    if (
+      slug !== undefined &&
+      (await this.associations.existsBy({ slug, ...other }))
+    ) {
+      throw new ConflictException(`The slug "${slug}" is already used`);
+    }
   }
 }
