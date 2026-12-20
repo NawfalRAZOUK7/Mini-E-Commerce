@@ -1,6 +1,13 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { AssociationsService } from '../associations/associations.service';
+import type { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { User, UserRole } from './user.entity';
 
 /** Who is doing an action, as read from the database (not from the token, which can be stale). */
@@ -27,7 +34,56 @@ export function normalizeEmail(email: string): string {
 export class UsersService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly associations: AssociationsService,
   ) {}
+
+  /** Admin: every account with its association, admins first (enum order), then by name. */
+  findAllWithAssociation(): Promise<User[]> {
+    return this.users.find({
+      relations: { association: true },
+      order: { role: 'DESC', lastName: 'ASC', firstName: 'ASC' },
+    });
+  }
+
+  /**
+   * Admin: gives a role. A manager needs an active association (BR11);
+   * the other roles have none. An admin cannot change their own role
+   * (the shop must never be left without an admin by mistake).
+   */
+  async updateRole(
+    id: number,
+    dto: UpdateUserRoleDto,
+    actorId: number,
+  ): Promise<User> {
+    if (id === actorId) {
+      throw new BadRequestException('You cannot change your own role');
+    }
+    const user = await this.users.findOneBy({ id });
+    if (!user) {
+      throw new NotFoundException(`User ${id} not found`);
+    }
+
+    let associationId: number | null = null;
+    if (dto.role === UserRole.MANAGER) {
+      if (dto.associationId === undefined) {
+        throw new BadRequestException('A manager needs an association');
+      }
+      if (!(await this.associations.existsActive(dto.associationId))) {
+        throw new BadRequestException(
+          `Association ${dto.associationId} does not exist or is inactive`,
+        );
+      }
+      associationId = dto.associationId;
+    }
+
+    user.role = dto.role;
+    user.associationId = associationId;
+    await this.users.save(user);
+    return this.users.findOneOrFail({
+      where: { id },
+      relations: { association: true },
+    });
+  }
 
   findById(id: number): Promise<User | null> {
     return this.users.findOneBy({ id });
