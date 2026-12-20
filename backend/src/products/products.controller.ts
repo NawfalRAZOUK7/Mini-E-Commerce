@@ -11,9 +11,12 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import type { JwtPayload } from '../auth/auth.types';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user.entity';
+import { UsersService } from '../users/users.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import type { Product } from './product.entity';
@@ -26,7 +29,10 @@ import { ProductsService } from './products.service';
  */
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly users: UsersService,
+  ) {}
 
   /** GET /api/products[?association=slug] -> 200 active products (of one association) */
   @Public()
@@ -38,6 +44,17 @@ export class ProductsController {
     return products.map(toPublicProduct);
   }
 
+  /**
+   * GET /api/products/manage -> 200 every product I can manage, active or not
+   * (admin: all; manager: their association) | 401 | 403 customer.
+   * Declared before ":id", otherwise "manage" would be read as an id.
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Get('manage')
+  async findManageable(@CurrentUser() user: JwtPayload): Promise<Product[]> {
+    return this.products.findManageable(await this.users.findActor(user.sub));
+  }
+
   /** GET /api/products/:id -> 200 product | 400 id is not a number | 404 unknown or inactive */
   @Public()
   @Get(':id')
@@ -45,28 +62,38 @@ export class ProductsController {
     return toPublicProduct(await this.products.findActiveById(id));
   }
 
-  /** POST /api/products -> 201 product | 400 invalid body | 401 no token | 403 not admin */
-  @Roles(UserRole.ADMIN)
+  /**
+   * POST /api/products -> 201 product | 400 invalid body | 401 no token
+   * 403 customer, or a manager naming another association (BR12)
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post()
-  create(@Body() dto: CreateProductDto): Promise<Product> {
-    return this.products.create(dto);
+  async create(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateProductDto,
+  ): Promise<Product> {
+    return this.products.create(dto, await this.users.findActor(user.sub));
   }
 
-  /** PATCH /api/products/:id -> 200 product | 400 | 401 | 403 | 404 unknown product */
-  @Roles(UserRole.ADMIN)
+  /** PATCH /api/products/:id -> 200 product | 400 | 401 | 403 not my association | 404 unknown product */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Patch(':id')
-  update(
+  async update(
+    @CurrentUser() user: JwtPayload,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateProductDto,
   ): Promise<Product> {
-    return this.products.update(id, dto);
+    return this.products.update(id, dto, await this.users.findActor(user.sub));
   }
 
-  /** DELETE /api/products/:id -> 204 deactivated (soft delete, BR6) | 401 | 403 | 404 */
-  @Roles(UserRole.ADMIN)
+  /** DELETE /api/products/:id -> 204 deactivated (soft delete, BR6) | 401 | 403 not my association | 404 */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
-    await this.products.deactivate(id);
+  async remove(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<void> {
+    await this.products.deactivate(id, await this.users.findActor(user.sub));
   }
 }

@@ -38,10 +38,14 @@ export class CreateProductDto {
   @Max(1_000_000)
   stock: number;
 
-  /** The association that sells the product (it must exist and be active). */
+  /**
+   * The association that sells the product (it must exist and be active).
+   * Required for an admin; a manager may leave it out: it is then their own association (BR12).
+   */
+  @IsOptional()
   @IsInt()
   @Min(1)
-  associationId: number;
+  associationId?: number;
 
   /** URL or path of the image (no upload in this project). */
   @IsOptional()
