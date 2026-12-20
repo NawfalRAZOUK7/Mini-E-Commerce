@@ -14,10 +14,11 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | GET | `/associations` | Public | List active associations | 200 |
 | GET | `/associations/:slug` | Public | Association details (404 if unknown or inactive) | 200 |
 | GET | `/products` | Public | List active products of active associations, each with its `association` (id, name, slug, initials); `?association=<slug>` keeps one association | 200 |
+| GET | `/products/manage` | Admin, manager | Every product I can manage, active or not: all for an admin, those of my association for a manager (BR12) | 200 |
 | GET | `/products/:id` | Public | Product details, with its `association` | 200 |
-| POST | `/products` | Admin | Create a product (`associationId` required, 400 if the association is unknown or inactive) | 201 |
-| PATCH | `/products/:id` | Admin | Update a product (only the fields sent; `isActive: true` reactivates it) | 200 |
-| DELETE | `/products/:id` | Admin | Deactivate a product | 204 |
+| POST | `/products` | Admin, manager | Create a product. Admin: `associationId` required. Manager: own association (default), 403 for another one | 201 |
+| PATCH | `/products/:id` | Admin, manager | Update a product (only the fields sent; `isActive: true` reactivates it). Manager: own association only, 403 otherwise | 200 |
+| DELETE | `/products/:id` | Admin, manager | Deactivate a product. Manager: own association only, 403 otherwise | 204 |
 | POST | `/orders` | Customer | Simulated checkout | 201 |
 | GET | `/orders/me` | Customer | My orders | 200 |
 | GET | `/orders` | Admin | All orders, each with its `customer` (id, email, first and last name) | 200 |

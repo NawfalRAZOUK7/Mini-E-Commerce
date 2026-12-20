@@ -1,6 +1,12 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Repository } from 'typeorm';
 import type { AssociationsService } from '../associations/associations.service';
+import { UserRole } from '../users/user.entity';
+import type { Actor } from '../users/users.service';
 import type { Product } from './product.entity';
 import { ProductsService } from './products.service';
 
@@ -29,6 +35,10 @@ function aProduct(overrides: Partial<Product> = {}): Product {
     ...overrides,
   } as Product;
 }
+
+const admin: Actor = { id: 1, role: UserRole.ADMIN, associationId: null };
+/** Manager of association 1 (the association of aProduct()). */
+const manager: Actor = { id: 2, role: UserRole.MANAGER, associationId: 1 };
 
 describe('ProductsService', () => {
   let repository: FakeRepository;
@@ -106,12 +116,10 @@ describe('ProductsService', () => {
 
   describe('create (US5)', () => {
     it('creates an active product, with null optional fields when omitted', async () => {
-      const created = await service.create({
-        name: 'Tote bag',
-        price: 10,
-        stock: 50,
-        associationId: 2,
-      });
+      const created = await service.create(
+        { name: 'Tote bag', price: 10, stock: 50, associationId: 2 },
+        admin,
+      );
 
       expect(created).toMatchObject({
         name: 'Tote bag',
@@ -130,12 +138,10 @@ describe('ProductsService', () => {
       associations.existsActive.mockResolvedValue(false);
 
       await expect(
-        service.create({
-          name: 'Tote bag',
-          price: 10,
-          stock: 50,
-          associationId: 9,
-        }),
+        service.create(
+          { name: 'Tote bag', price: 10, stock: 50, associationId: 9 },
+          admin,
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(repository.save).not.toHaveBeenCalled();
     });
@@ -147,7 +153,7 @@ describe('ProductsService', () => {
         aProduct({ name: 'Mug UPPA', price: 8 }),
       );
 
-      const updated = await service.update(1, { price: 9.5 });
+      const updated = await service.update(1, { price: 9.5 }, admin);
 
       expect(updated.price).toBe(9.5);
       expect(updated.name).toBe('Mug UPPA');
@@ -158,16 +164,16 @@ describe('ProductsService', () => {
       repository.findOneBy.mockResolvedValue(aProduct());
       associations.existsActive.mockResolvedValue(false);
 
-      await expect(service.update(1, { associationId: 9 })).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.update(1, { associationId: 9 }, admin),
+      ).rejects.toThrow(BadRequestException);
       expect(repository.save).not.toHaveBeenCalled();
     });
 
     it('can reactivate a deactivated product', async () => {
       repository.findOneBy.mockResolvedValue(aProduct({ isActive: false }));
 
-      const updated = await service.update(1, { isActive: true });
+      const updated = await service.update(1, { isActive: true }, admin);
 
       expect(updated.isActive).toBe(true);
     });
@@ -175,7 +181,7 @@ describe('ProductsService', () => {
     it('throws 404 and saves nothing for an unknown product', async () => {
       repository.findOneBy.mockResolvedValue(null);
 
-      await expect(service.update(99, { price: 1 })).rejects.toThrow(
+      await expect(service.update(99, { price: 1 }, admin)).rejects.toThrow(
         NotFoundException,
       );
       expect(repository.save).not.toHaveBeenCalled();
@@ -187,7 +193,7 @@ describe('ProductsService', () => {
       const product = aProduct({ isActive: true });
       repository.findOneBy.mockResolvedValue(product);
 
-      await service.deactivate(1);
+      await service.deactivate(1, admin);
 
       expect(product.isActive).toBe(false);
       expect(repository.save).toHaveBeenCalledWith(product);
@@ -196,7 +202,7 @@ describe('ProductsService', () => {
     it('is idempotent: an inactive product is not saved again', async () => {
       repository.findOneBy.mockResolvedValue(aProduct({ isActive: false }));
 
-      await service.deactivate(1);
+      await service.deactivate(1, admin);
 
       expect(repository.save).not.toHaveBeenCalled();
     });
@@ -204,7 +210,106 @@ describe('ProductsService', () => {
     it('throws 404 for an unknown product', async () => {
       repository.findOneBy.mockResolvedValue(null);
 
-      await expect(service.deactivate(99)).rejects.toThrow(NotFoundException);
+      await expect(service.deactivate(99, admin)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('ownership (BR12)', () => {
+    it('lists every product, active or not, for an admin', async () => {
+      repository.find.mockResolvedValue([]);
+
+      await service.findManageable(admin);
+
+      expect(repository.find).toHaveBeenCalledWith({
+        where: {},
+        relations: { association: true },
+        order: { name: 'ASC' },
+      });
+    });
+
+    it('lists only the products of their association for a manager', async () => {
+      repository.find.mockResolvedValue([]);
+
+      await service.findManageable(manager);
+
+      expect(repository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { associationId: 1 } }),
+      );
+    });
+
+    it('requires the association when an admin creates a product', async () => {
+      await expect(
+        service.create({ name: 'Bonnet', price: 12, stock: 5 }, admin),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("creates a manager's product in their own association", async () => {
+      const created = await service.create(
+        { name: 'Bonnet', price: 12, stock: 5 },
+        manager,
+      );
+
+      expect(created.associationId).toBe(1);
+      expect(associations.existsActive).toHaveBeenCalledWith(1);
+    });
+
+    it('refuses a manager creating a product for another association', async () => {
+      await expect(
+        service.create(
+          { name: 'Bonnet', price: 12, stock: 5, associationId: 2 },
+          manager,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('lets a manager edit and remove the products of their association', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct({ associationId: 1 }));
+
+      await expect(
+        service.update(1, { stock: 3 }, manager),
+      ).resolves.toMatchObject({ stock: 3 });
+      await service.deactivate(1, manager);
+      expect(repository.save).toHaveBeenCalledTimes(2);
+    });
+
+    it('refuses a manager touching a product of another association', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct({ associationId: 2 }));
+
+      await expect(service.update(1, { stock: 3 }, manager)).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(service.deactivate(1, manager)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('refuses a manager moving a product to another association', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct({ associationId: 1 }));
+
+      await expect(
+        service.update(1, { associationId: 2 }, manager),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('lets an admin manage the products of any association', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct({ associationId: 5 }));
+
+      await expect(
+        service.update(1, { associationId: 2 }, admin),
+      ).resolves.toMatchObject({ associationId: 2 });
+    });
+
+    it('refuses a manager without association', async () => {
+      const orphan: Actor = { ...manager, associationId: null };
+
+      await expect(service.findManageable(orphan)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 });

@@ -13,3 +13,4 @@
 | BR9 | Only **admins** can manage products and see all orders. Admin accounts are created by seed, never by public sign-up. | Backend (roles guard) |
 | BR10 | A customer can only see **their own** orders. | Backend |
 | BR11 | Every product is sold by **one association**. A **manager** always belongs to one association (checked by the database: `CHK_users_manager_association`). Deactivating an association hides it and its products; it is never deleted. | Backend + DB constraints |
+| BR12 | A **manager** creates, edits and removes only the products of **their own association** (403 otherwise) and cannot move a product to another association. An **admin** manages the products of every association. The role and the association are read from the database at each request, not from the token. | Backend (products service) |
