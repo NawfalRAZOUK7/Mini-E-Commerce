@@ -60,6 +60,18 @@ const router = createRouter({
       component: () => import('@/views/admin/AdminOrdersView.vue'),
       meta: { roles: ['ADMIN'] },
     },
+    {
+      path: '/admin/associations',
+      name: 'admin-associations',
+      component: () => import('@/views/admin/AdminAssociationsView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
+    {
+      path: '/admin/users',
+      name: 'admin-users',
+      component: () => import('@/views/admin/AdminUsersView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
 
     {
       path: '/:pathMatch(.*)*',
