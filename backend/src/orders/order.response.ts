@@ -1,3 +1,7 @@
+import {
+  type AssociationSummary,
+  toAssociationSummary,
+} from '../associations/association.response';
 import type { Order, OrderStatus } from './order.entity';
 
 export interface OrderItemResponse {
@@ -12,16 +16,22 @@ export interface OrderResponse {
   status: OrderStatus;
   totalAmount: number;
   createdAt: Date;
+  /** The association that prepares the order (and where it is collected). */
+  association: AssociationSummary & { pickupLocation: string | null };
   items: OrderItemResponse[];
 }
 
-/** Requires order.items[].product to be loaded (for the product name). */
+/** Requires order.association and order.items[].product to be loaded. */
 export function toOrderResponse(order: Order): OrderResponse {
   return {
     id: order.id,
     status: order.status,
     totalAmount: order.totalAmount,
     createdAt: order.createdAt,
+    association: {
+      ...toAssociationSummary(order.association),
+      pickupLocation: order.association.pickupLocation,
+    },
     items: order.items.map((item) => ({
       productId: item.productId,
       name: item.product.name,
@@ -41,7 +51,7 @@ export interface AdminOrderResponse extends OrderResponse {
   };
 }
 
-/** Requires order.user and order.items[].product to be loaded. */
+/** Requires order.user, order.association and order.items[].product to be loaded. */
 export function toAdminOrderResponse(order: Order): AdminOrderResponse {
   return {
     ...toOrderResponse(order),
