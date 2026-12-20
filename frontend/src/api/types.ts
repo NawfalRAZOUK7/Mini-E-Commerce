@@ -3,7 +3,7 @@
  * Dates arrive as ISO strings in JSON.
  */
 
-export type UserRole = 'CUSTOMER' | 'ADMIN'
+export type UserRole = 'CUSTOMER' | 'MANAGER' | 'ADMIN'
 
 export interface User {
   id: number
@@ -11,11 +11,27 @@ export interface User {
   firstName: string
   lastName: string
   role: UserRole
+  /** Set for managers only. */
+  associationId?: number | null
 }
 
 export interface AuthResponse {
   accessToken: string
   user: User
+}
+
+/** Short form of an association, embedded in each product. */
+export interface AssociationSummary {
+  id: number
+  name: string
+  slug: string
+  initials: string
+}
+
+/** GET /api/associations */
+export interface Association extends AssociationSummary {
+  description: string | null
+  pickupLocation: string | null
 }
 
 export interface Product {
@@ -25,6 +41,7 @@ export interface Product {
   price: number
   stock: number
   imageUrl: string | null
+  association: AssociationSummary
 }
 
 export type OrderStatus = 'CONFIRMED' | 'CANCELLED'
@@ -56,6 +73,7 @@ export interface ProductInput {
   price: number
   stock: number
   imageUrl: string | null
+  associationId: number
 }
 
 /** Error body sent by NestJS (validation errors put one message per field in an array). */

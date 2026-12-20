@@ -6,11 +6,26 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 
 ## Relationships
 
+- An **association** sells 0..n **products**; a product belongs to exactly 1 association.
+- A **manager** (user with the `MANAGER` role) belongs to exactly 1 association (BR11).
 - A **user** places 0..n **orders**; an order belongs to exactly 1 user.
 - An **order** contains 1..n **order items**.
 - A **product** appears in 0..n order items.
 
 ## Tables
+
+### `associations`
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | INT | PK, auto increment |
+| name | VARCHAR(120) | NOT NULL, UNIQUE |
+| slug | VARCHAR(120) | NOT NULL, UNIQUE (used in URLs) |
+| initials | VARCHAR(4) | NOT NULL (logo text: "BDE") |
+| description | TEXT | NULL |
+| pickup_location | VARCHAR(255) | NULL (where orders are collected) |
+| is_active | BOOLEAN | NOT NULL, default `true` |
+| created_at / updated_at | DATETIME | NOT NULL |
 
 ### `users`
 
@@ -21,7 +36,8 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | password_hash | VARCHAR(255) | NOT NULL |
 | first_name | VARCHAR(100) | NOT NULL |
 | last_name | VARCHAR(100) | NOT NULL |
-| role | ENUM('CUSTOMER','ADMIN') | NOT NULL, default `CUSTOMER` |
+| role | ENUM('CUSTOMER','MANAGER','ADMIN') | NOT NULL, default `CUSTOMER` |
+| association_id | INT | FK → associations.id, NULL; required for managers (CHECK, BR11) |
 | created_at / updated_at | DATETIME | NOT NULL |
 
 ### `products`
@@ -29,6 +45,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | Column | Type | Constraints |
 |---|---|---|
 | id | INT | PK, auto increment |
+| association_id | INT | FK → associations.id, NOT NULL, indexed |
 | name | VARCHAR(150) | NOT NULL |
 | description | TEXT | NULL |
 | price | DECIMAL(10,2) | NOT NULL, ≥ 0 |
@@ -61,12 +78,13 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 
 | | Location | Content |
 |---|---|---|
-| Entities | `backend/src/{users,products,orders}/*.entity.ts` | The model above, as TypeORM classes |
+| Entities | `backend/src/{associations,users,products,orders}/*.entity.ts` | The model above, as TypeORM classes |
 | Migrations | `db/migrations/` | Generated from the entities (`npm run migration:generate`), reviewed, then committed |
-| Seeds | `db/seeds/` | 1 admin account (bcrypt-hashed password) and 10 sample products, one of them out of stock |
+| Seeds | `db/seeds/` | 6 associations, 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations, one of them out of stock |
 
 - `synchronize` is disabled: the schema only changes through migrations (D4).
-- Seeds are **idempotent**: an existing admin (same email) or product (same name) is skipped.
+- Seeds are **idempotent**: an existing association (same slug), user (same email) or product (same name) is skipped; an existing sample product is moved to its association.
+- Migration `AddAssociations` gives the products that already exist to a first association, "BDE Sciences".
 - In Docker, the backend applies pending migrations and runs the seeds on start-up
   (`backend/docker-entrypoint.sh`), so `docker compose up` gives a ready database.
 - Consistency check: after `migration:run`, `migration:generate` must answer

@@ -30,10 +30,13 @@ docker compose up --build
 
 On start-up the backend container applies the pending migrations, runs the seeds
 (when `SEED_ON_START=true`, the default) and then starts the API, so the app comes
-up with a ready database: 1 admin account and 10 sample products.
+up with a ready database: 6 associations, 1 admin account, 1 manager account
+(association "BDE Sciences") and 10 sample products.
 
-**Demo admin account**: `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from your `.env`
-(default email `admin@mini-ecommerce.local`).
+**Demo accounts**, from your `.env`:
+
+- admin: `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (default email `admin@mini-ecommerce.local`)
+- manager: `SEED_MANAGER_EMAIL` / `SEED_MANAGER_PASSWORD` (default email `manager@mini-ecommerce.local`)
 
 | Service | URL |
 |---|---|

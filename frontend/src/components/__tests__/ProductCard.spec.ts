@@ -12,6 +12,7 @@ const sweat: Product = {
   price: 35,
   stock: 25,
   imageUrl: null,
+  association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
 }
 
 const router = createRouter({

@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import { createProduct, deleteProduct, updateProduct } from '@/api/admin'
+import { fetchAssociations } from '@/api/associations'
 import { fetchProducts } from '@/api/products'
-import type { Product } from '@/api/types'
+import type { Association, Product } from '@/api/types'
 import AdminProductsView from '../AdminProductsView.vue'
 
 vi.mock('@/api/products', () => ({ fetchProducts: vi.fn<typeof fetchProducts>() }))
+vi.mock('@/api/associations', () => ({
+  fetchAssociations: vi.fn<typeof fetchAssociations>(),
+}))
 vi.mock('@/api/admin', () => ({
   createProduct: vi.fn<typeof createProduct>(),
   updateProduct: vi.fn<typeof updateProduct>(),
@@ -20,8 +24,28 @@ const mug: Product = {
   price: 8,
   stock: 60,
   imageUrl: null,
+  association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
 }
 const tshirt: Product = { ...mug, id: 2, name: 'T-shirt BDE', price: 15, stock: 2 }
+
+const associations: Association[] = [
+  {
+    id: 1,
+    name: 'BDE Sciences',
+    slug: 'bde-sciences',
+    initials: 'BDE',
+    description: null,
+    pickupLocation: null,
+  },
+  {
+    id: 2,
+    name: 'BDS Anglet',
+    slug: 'bds-anglet',
+    initials: 'BDS',
+    description: null,
+    pickupLocation: null,
+  },
+]
 
 function buttonByText(wrapper: ReturnType<typeof mount>, text: string) {
   const button = wrapper.findAll('button').find((b) => b.text() === text)
@@ -32,6 +56,7 @@ function buttonByText(wrapper: ReturnType<typeof mount>, text: string) {
 describe('AdminProductsView', () => {
   beforeEach(() => {
     vi.mocked(fetchProducts).mockReset().mockResolvedValue([mug, tshirt])
+    vi.mocked(fetchAssociations).mockReset().mockResolvedValue(associations)
     vi.mocked(createProduct).mockReset()
     vi.mocked(updateProduct).mockReset()
     vi.mocked(deleteProduct).mockReset()
@@ -53,6 +78,7 @@ describe('AdminProductsView', () => {
     await flushPromises()
 
     await buttonByText(wrapper, 'Nouveau produit').trigger('click')
+    await wrapper.get('[name="associationId"]').setValue('2')
     await wrapper.get('[name="name"]').setValue('Gourde')
     await wrapper.get('[name="price"]').setValue('18')
     await wrapper.get('[name="stock"]').setValue('30')
@@ -65,6 +91,7 @@ describe('AdminProductsView', () => {
       price: 18,
       stock: 30,
       imageUrl: null,
+      associationId: 2,
     })
     expect(wrapper.text()).toContain('« Gourde » a été ajouté.')
     expect(wrapper.find('form').exists()).toBe(false)

@@ -20,6 +20,8 @@ export interface PublicUser {
   firstName: string;
   lastName: string;
   role: UserRole;
+  /** Set for managers only. */
+  associationId: number | null;
 }
 
 export interface AuthResponse {
@@ -34,5 +36,6 @@ export function toPublicUser(user: User): PublicUser {
     firstName: user.firstName,
     lastName: user.lastName,
     role: user.role,
+    associationId: user.associationId ?? null,
   };
 }

@@ -2,15 +2,35 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  type Relation,
 } from 'typeorm';
+import { Association } from '../associations/association.entity';
 import { decimalTransformer } from '../common/decimal.transformer';
 
 @Entity({ name: 'products' })
+@Index('IDX_products_association', ['associationId'])
 export class Product {
   @PrimaryGeneratedColumn()
   id: number;
+
+  /** Every product is sold by one association, which prepares its orders. */
+  @Column({ name: 'association_id', type: 'int' })
+  associationId: number;
+
+  @ManyToOne(() => Association, (association) => association.products, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'association_id',
+    foreignKeyConstraintName: 'FK_products_association',
+  })
+  association: Relation<Association>;
 
   @Column({ type: 'varchar', length: 150 })
   name: string;
