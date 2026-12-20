@@ -9,6 +9,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 - An **association** sells 0..n **products**; a product belongs to exactly 1 association.
 - A **manager** (user with the `MANAGER` role) belongs to exactly 1 association (BR11).
 - A **user** places 0..n **orders**; an order belongs to exactly 1 user.
+- An **order** is prepared by exactly 1 **association**: a cart is split into one order per association (BR13).
 - An **order** contains 1..n **order items**.
 - A **product** appears in 0..n order items.
 
@@ -60,6 +61,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 |---|---|---|
 | id | INT | PK, auto increment |
 | user_id | INT | FK → users.id, NOT NULL, indexed |
+| association_id | INT | FK → associations.id, NOT NULL, indexed (BR13) |
 | status | ENUM('CONFIRMED','CANCELLED') | NOT NULL, default `CONFIRMED` |
 | total_amount | DECIMAL(10,2) | NOT NULL, ≥ 0 |
 | created_at | DATETIME | NOT NULL |

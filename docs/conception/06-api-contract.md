@@ -19,8 +19,8 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | POST | `/products` | Admin, manager | Create a product. Admin: `associationId` required. Manager: own association (default), 403 for another one | 201 |
 | PATCH | `/products/:id` | Admin, manager | Update a product (only the fields sent; `isActive: true` reactivates it). Manager: own association only, 403 otherwise | 200 |
 | DELETE | `/products/:id` | Admin, manager | Deactivate a product. Manager: own association only, 403 otherwise | 204 |
-| POST | `/orders` | Customer | Simulated checkout | 201 |
-| GET | `/orders/me` | Customer | My orders | 200 |
+| POST | `/orders` | Customer | Simulated checkout: returns **one order per association** of the cart (BR13) | 201 |
+| GET | `/orders/me` | Customer | My orders, each with its `association` (and pickup location) | 200 |
 | GET | `/orders` | Admin | All orders, each with its `customer` (id, email, first and last name) | 200 |
 | GET | `/health` | Public | Health check (Docker, CI) | 200 |
 | GET | `/metrics` | Internal | Prometheus metrics | 200 |
@@ -54,17 +54,25 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 // request (prices are NOT sent, see BR3)
 { "items": [ { "productId": 1, "quantity": 2 }, { "productId": 4, "quantity": 1 } ] }
 
-// 201 response
-{
-  "id": 42,
-  "status": "CONFIRMED",
-  "totalAmount": 78.00,
-  "createdAt": "2026-11-20T14:05:00Z",
-  "items": [
-    { "productId": 1, "name": "BDE Hoodie", "quantity": 2, "unitPrice": 35.00 },
-    { "productId": 4, "name": "Mug", "quantity": 1, "unitPrice": 8.00 }
-  ]
-}
+// 201 response: one order per association (here, products 1 and 4 are sold by two associations)
+[
+  {
+    "id": 42,
+    "status": "CONFIRMED",
+    "totalAmount": 70.00,
+    "createdAt": "2026-11-20T14:05:00Z",
+    "association": { "id": 1, "name": "BDE Sciences", "slug": "bde-sciences", "initials": "BDE", "pickupLocation": "Local du BDE, bâtiment Sciences" },
+    "items": [ { "productId": 1, "name": "BDE Hoodie", "quantity": 2, "unitPrice": 35.00 } ]
+  },
+  {
+    "id": 43,
+    "status": "CONFIRMED",
+    "totalAmount": 8.00,
+    "createdAt": "2026-11-20T14:05:00Z",
+    "association": { "id": 2, "name": "BDS Anglet", "slug": "bds-anglet", "initials": "BDS", "pickupLocation": "Gymnase du campus, accueil" },
+    "items": [ { "productId": 4, "name": "Mug", "quantity": 1, "unitPrice": 8.00 } ]
+  }
+]
 ```
 
 ## Error format

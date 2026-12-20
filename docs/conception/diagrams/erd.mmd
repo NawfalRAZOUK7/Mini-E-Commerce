@@ -1,6 +1,7 @@
 erDiagram
     ASSOCIATIONS ||--o{ PRODUCTS : sells
     ASSOCIATIONS |o--o{ USERS : "is managed by"
+    ASSOCIATIONS ||--o{ ORDERS : prepares
     USERS ||--o{ ORDERS : places
     ORDERS ||--|{ ORDER_ITEMS : contains
     PRODUCTS ||--o{ ORDER_ITEMS : "appears in"
@@ -42,6 +43,7 @@ erDiagram
     ORDERS {
         int id PK
         int user_id FK
+        int association_id FK
         enum status "CONFIRMED or CANCELLED"
         decimal total_amount
         datetime created_at
