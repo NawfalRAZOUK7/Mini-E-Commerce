@@ -1,16 +1,34 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { ordersPlaced, revenueEuros } from '../monitoring/metrics';
+import {
+  ordersCancelled,
+  ordersPlaced,
+  revenueEuros,
+} from '../monitoring/metrics';
 import { UserRole } from '../users/user.entity';
+import { UsersService } from '../users/users.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { OrderStatus } from './order.entity';
 import type { AdminOrderResponse, OrderResponse } from './order.response';
 import { OrdersService } from './orders.service';
 
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly users: UsersService,
+  ) {}
 
   /**
    * POST /api/orders (customers only)
@@ -39,10 +57,50 @@ export class OrdersController {
     return this.orders.findForUser(user.sub);
   }
 
-  /** GET /api/orders -> 200 all orders with their customer (admins only) */
-  @Roles(UserRole.ADMIN)
+  /**
+   * GET /api/orders -> 200 orders with their customer, newest first:
+   * all for an admin, those of their association for a manager
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Get()
-  findAll(): Promise<AdminOrderResponse[]> {
-    return this.orders.findAll();
+  async findAll(
+    @CurrentUser() user: JwtPayload,
+  ): Promise<AdminOrderResponse[]> {
+    return this.orders.findForStaff(await this.users.findActor(user.sub));
+  }
+
+  /**
+   * PATCH /api/orders/:id/cancel (customers) -> 200 cancelled order, stock given back
+   * 404 unknown or not mine | 409 not CONFIRMED any more (BR14)
+   */
+  @Roles(UserRole.CUSTOMER)
+  @Patch(':id/cancel')
+  async cancel(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<OrderResponse> {
+    const order = await this.orders.cancelByCustomer(user.sub, id);
+    ordersCancelled.inc();
+    return order;
+  }
+
+  /**
+   * PATCH /api/orders/:id/status { status: READY | PICKED_UP | CANCELLED } (admin, manager)
+   * -> 200 order | 400 unknown status | 403 another association | 404 | 409 step not allowed (BR14)
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Patch(':id/status')
+  async changeStatus(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateOrderStatusDto,
+  ): Promise<OrderResponse> {
+    const order = await this.orders.changeStatus(
+      id,
+      dto.status,
+      await this.users.findActor(user.sub),
+    );
+    if (dto.status === OrderStatus.CANCELLED) ordersCancelled.inc();
+    return order;
   }
 }

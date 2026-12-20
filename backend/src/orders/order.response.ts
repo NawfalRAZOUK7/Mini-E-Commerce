@@ -16,6 +16,10 @@ export interface OrderResponse {
   status: OrderStatus;
   totalAmount: number;
   createdAt: Date;
+  /** Dates of the next steps, null until they happen (BR14). */
+  readyAt: Date | null;
+  pickedUpAt: Date | null;
+  cancelledAt: Date | null;
   /** The association that prepares the order (and where it is collected). */
   association: AssociationSummary & { pickupLocation: string | null };
   items: OrderItemResponse[];
@@ -28,6 +32,9 @@ export function toOrderResponse(order: Order): OrderResponse {
     status: order.status,
     totalAmount: order.totalAmount,
     createdAt: order.createdAt,
+    readyAt: order.readyAt ?? null,
+    pickedUpAt: order.pickedUpAt ?? null,
+    cancelledAt: order.cancelledAt ?? null,
     association: {
       ...toAssociationSummary(order.association),
       pickupLocation: order.association.pickupLocation,

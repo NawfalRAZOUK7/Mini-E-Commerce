@@ -33,6 +33,12 @@ export const revenueEuros = new Counter({
   registers: [registry],
 });
 
+export const ordersCancelled = new Counter({
+  name: 'shop_orders_cancelled_total',
+  help: 'Orders cancelled, by the customer or by the association',
+  registers: [registry],
+});
+
 /**
  * The route pattern (/api/products/:id), not the real URL (/api/products/42):
  * one series per route, whatever the ids. Unknown URLs share one label.
