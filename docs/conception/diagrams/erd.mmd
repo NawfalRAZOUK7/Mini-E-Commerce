@@ -44,9 +44,12 @@ erDiagram
         int id PK
         int user_id FK
         int association_id FK
-        enum status "CONFIRMED or CANCELLED"
+        enum status "CONFIRMED, READY, PICKED_UP or CANCELLED"
         decimal total_amount
         datetime created_at
+        datetime ready_at
+        datetime picked_up_at
+        datetime cancelled_at
     }
     ORDER_ITEMS {
         int id PK

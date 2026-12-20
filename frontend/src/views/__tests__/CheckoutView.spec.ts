@@ -36,6 +36,9 @@ const order: Order = {
   status: 'CONFIRMED',
   totalAmount: 16,
   createdAt: '2026-12-18T10:00:00.000Z',
+  readyAt: null,
+  pickedUpAt: null,
+  cancelledAt: null,
   association: { ...mug.association, pickupLocation: 'Local du BDE' },
   items: [{ productId: 1, name: 'Mug UPPA', quantity: 2, unitPrice: 8 }],
 }

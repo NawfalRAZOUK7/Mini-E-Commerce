@@ -14,8 +14,11 @@ import { decimalTransformer } from '../common/decimal.transformer';
 import { User } from '../users/user.entity';
 import { OrderItem } from './order-item.entity';
 
+/** BR14: CONFIRMED -> READY -> PICKED_UP; CANCELLED from CONFIRMED (or READY, by the staff). */
 export enum OrderStatus {
   CONFIRMED = 'CONFIRMED',
+  READY = 'READY',
+  PICKED_UP = 'PICKED_UP',
   CANCELLED = 'CANCELLED',
 }
 
@@ -61,6 +64,26 @@ export class Order {
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
+
+  /** When the association marked the order ready to collect. */
+  @Column({ name: 'ready_at', type: 'datetime', precision: 6, nullable: true })
+  readyAt: Date | null;
+
+  @Column({
+    name: 'picked_up_at',
+    type: 'datetime',
+    precision: 6,
+    nullable: true,
+  })
+  pickedUpAt: Date | null;
+
+  @Column({
+    name: 'cancelled_at',
+    type: 'datetime',
+    precision: 6,
+    nullable: true,
+  })
+  cancelledAt: Date | null;
 
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: ['insert'] })
   items: Relation<OrderItem[]>;

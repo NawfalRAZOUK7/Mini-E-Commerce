@@ -15,6 +15,11 @@ export function placeOrder(items: OrderItemInput[]): Promise<Order[]> {
   return api.post<Order[]>('/orders', { items })
 }
 
+/** PATCH /api/orders/:id/cancel: only while the order is CONFIRMED (409 after), stock given back. */
+export function cancelOrder(id: number): Promise<Order> {
+  return api.patch<Order>(`/orders/${id}/cancel`, {})
+}
+
 /** GET /api/orders/me: the orders of the logged-in customer, newest first. */
 export function fetchMyOrders(): Promise<Order[]> {
   return api.get<Order[]>('/orders/me')

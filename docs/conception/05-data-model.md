@@ -62,9 +62,10 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | id | INT | PK, auto increment |
 | user_id | INT | FK → users.id, NOT NULL, indexed |
 | association_id | INT | FK → associations.id, NOT NULL, indexed (BR13) |
-| status | ENUM('CONFIRMED','CANCELLED') | NOT NULL, default `CONFIRMED` |
+| status | ENUM('CONFIRMED','READY','PICKED_UP','CANCELLED') | NOT NULL, default `CONFIRMED` (BR14) |
 | total_amount | DECIMAL(10,2) | NOT NULL, ≥ 0 |
 | created_at | DATETIME | NOT NULL |
+| ready_at / picked_up_at / cancelled_at | DATETIME | NULL until the order reaches that step |
 
 ### `order_items`
 

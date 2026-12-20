@@ -1,11 +1,14 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { Product } from '../products/product.entity';
+import { UserRole } from '../users/user.entity';
+import type { Actor } from '../users/users.service';
 import type { CreateOrderDto, OrderItemDto } from './dto/create-order.dto';
 import { OrderItem } from './order-item.entity';
 import { Order, OrderStatus } from './order.entity';
@@ -24,6 +27,19 @@ export function mergeCartItems(items: OrderItemDto[]): Map<number, number> {
   }
   return quantities;
 }
+
+/**
+ * BR14: the steps an order can go to from each status.
+ * A customer may only cancel a CONFIRMED order; the staff may also cancel a READY one.
+ */
+export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  [OrderStatus.CONFIRMED]: [OrderStatus.READY, OrderStatus.CANCELLED],
+  [OrderStatus.READY]: [OrderStatus.PICKED_UP, OrderStatus.CANCELLED],
+  [OrderStatus.PICKED_UP]: [],
+  [OrderStatus.CANCELLED]: [],
+};
+
+const RELATIONS = { association: true, items: { product: true } } as const;
 
 /** Money is added in cents, so 0.1 + 0.2 never becomes 0.30000000000000004. */
 const toCents = (euros: number) => Math.round(euros * 100);
@@ -128,18 +144,129 @@ export class OrdersService {
   async findForUser(userId: number): Promise<OrderResponse[]> {
     const orders = await this.orders.find({
       where: { userId },
-      relations: { association: true, items: { product: true } },
+      relations: RELATIONS,
       order: { createdAt: 'DESC', id: 'DESC', items: { id: 'ASC' } },
     });
     return orders.map(toOrderResponse);
   }
 
-  /** US9: every order with its customer, newest first. */
-  async findAll(): Promise<AdminOrderResponse[]> {
+  /**
+   * US9: orders with their customer, newest first.
+   * An admin sees every order, a manager those of their association (BR12).
+   */
+  async findForStaff(actor: Actor): Promise<AdminOrderResponse[]> {
     const orders = await this.orders.find({
-      relations: { user: true, association: true, items: { product: true } },
+      where:
+        actor.role === UserRole.ADMIN
+          ? {}
+          : { associationId: ownAssociation(actor) },
+      relations: { user: true, ...RELATIONS },
       order: { createdAt: 'DESC', id: 'DESC', items: { id: 'ASC' } },
     });
     return orders.map(toAdminOrderResponse);
   }
+
+  /**
+   * BR14: a customer cancels their own order while it is still CONFIRMED.
+   * The stock comes back. Someone else's order is "not found" (no information leak).
+   */
+  cancelByCustomer(userId: number, orderId: number): Promise<OrderResponse> {
+    return this.dataSource.transaction(async (manager) => {
+      const order = await this.lockOrder(manager, orderId);
+      if (order.userId !== userId) {
+        throw new NotFoundException(`Order ${orderId} not found`);
+      }
+      if (order.status !== OrderStatus.CONFIRMED) {
+        throw new ConflictException(
+          'Only a confirmed order can be cancelled; ask the association',
+        );
+      }
+      return this.applyStatus(manager, order, OrderStatus.CANCELLED);
+    });
+  }
+
+  /**
+   * BR14: the association moves its order to the next step
+   * (an admin can do it for any association, a manager only for theirs).
+   */
+  changeStatus(
+    orderId: number,
+    status: OrderStatus,
+    actor: Actor,
+  ): Promise<OrderResponse> {
+    return this.dataSource.transaction(async (manager) => {
+      const order = await this.lockOrder(manager, orderId);
+      if (
+        actor.role !== UserRole.ADMIN &&
+        order.associationId !== ownAssociation(actor)
+      ) {
+        throw new ForbiddenException(
+          'This order belongs to another association',
+        );
+      }
+      if (!NEXT_STATUSES[order.status].includes(status)) {
+        throw new ConflictException(
+          `An order cannot go from ${order.status} to ${status}`,
+        );
+      }
+      return this.applyStatus(manager, order, status);
+    });
+  }
+
+  /** Reads the order and locks its row until the end of the transaction. */
+  private async lockOrder(
+    manager: EntityManager,
+    orderId: number,
+  ): Promise<Order> {
+    const order = await manager.getRepository(Order).findOne({
+      where: { id: orderId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!order) {
+      throw new NotFoundException(`Order ${orderId} not found`);
+    }
+    return order;
+  }
+
+  /** Saves the new status and its date; a cancelled order gives its stock back. */
+  private async applyStatus(
+    manager: EntityManager,
+    order: Order,
+    status: OrderStatus,
+  ): Promise<OrderResponse> {
+    const now = new Date();
+    const changes: Partial<Order> = { status };
+    if (status === OrderStatus.READY) changes.readyAt = now;
+    if (status === OrderStatus.PICKED_UP) changes.pickedUpAt = now;
+    if (status === OrderStatus.CANCELLED) {
+      changes.cancelledAt = now;
+      const items = await manager
+        .getRepository(OrderItem)
+        .findBy({ orderId: order.id });
+      for (const item of items) {
+        await manager.increment(
+          Product,
+          { id: item.productId },
+          'stock',
+          item.quantity,
+        );
+      }
+    }
+    await manager.update(Order, { id: order.id }, changes);
+
+    const updated = await manager.getRepository(Order).findOneOrFail({
+      where: { id: order.id },
+      relations: RELATIONS,
+      order: { items: { id: 'ASC' } },
+    });
+    return toOrderResponse(updated);
+  }
+}
+
+/** A manager without association cannot exist (DB check, BR11); refuse anyway. */
+function ownAssociation(actor: Actor): number {
+  if (actor.associationId === null) {
+    throw new ForbiddenException('You do not manage any association');
+  }
+  return actor.associationId;
 }

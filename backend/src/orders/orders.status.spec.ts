@@ -1,0 +1,195 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import type { DataSource, Repository } from 'typeorm';
+import { Product } from '../products/product.entity';
+import { UserRole } from '../users/user.entity';
+import type { Actor } from '../users/users.service';
+import { OrderItem } from './order-item.entity';
+import { Order, OrderStatus } from './order.entity';
+import { NEXT_STATUSES, OrdersService } from './orders.service';
+
+/**
+ * BR14: status changes and cancellation. The transaction manager is faked:
+ * it keeps one order in memory and records the stock given back.
+ */
+
+const admin: Actor = { id: 1, role: UserRole.ADMIN, associationId: null };
+const bdeManager: Actor = { id: 2, role: UserRole.MANAGER, associationId: 1 };
+const bdsManager: Actor = { id: 3, role: UserRole.MANAGER, associationId: 2 };
+
+describe('OrdersService – statuses (BR14)', () => {
+  let order: Order;
+  let increments: { productId: number; quantity: number }[];
+  let updates: Partial<Order>[];
+  let service: OrdersService;
+
+  beforeEach(() => {
+    order = {
+      id: 42,
+      userId: 7,
+      associationId: 1,
+      status: OrderStatus.CONFIRMED,
+      totalAmount: 16,
+      createdAt: new Date('2026-12-20'),
+      readyAt: null,
+      pickedUpAt: null,
+      cancelledAt: null,
+    } as Order;
+    increments = [];
+    updates = [];
+
+    const items = [
+      { orderId: 42, productId: 3, quantity: 2 },
+      { orderId: 42, productId: 5, quantity: 1 },
+    ] as OrderItem[];
+
+    const manager = {
+      getRepository: jest.fn((entity: unknown) =>
+        entity === OrderItem
+          ? { findBy: jest.fn(() => Promise.resolve(items)) }
+          : {
+              findOne: jest.fn(() => Promise.resolve(order)),
+              findOneOrFail: jest.fn(() =>
+                Promise.resolve(
+                  Object.assign({}, order, {
+                    association: {
+                      id: 1,
+                      name: 'BDE Sciences',
+                      slug: 'bde-sciences',
+                      initials: 'BDE',
+                      pickupLocation: null,
+                    },
+                    items: [],
+                  }),
+                ),
+              ),
+            },
+      ),
+      increment: jest.fn(
+        (
+          entity: unknown,
+          where: { id: number },
+          _column: string,
+          by: number,
+        ) => {
+          expect(entity).toBe(Product);
+          increments.push({ productId: where.id, quantity: by });
+          return Promise.resolve();
+        },
+      ),
+      update: jest.fn(
+        (_entity: unknown, _where: unknown, changes: Partial<Order>) => {
+          updates.push(changes);
+          Object.assign(order, changes);
+          return Promise.resolve();
+        },
+      ),
+    };
+    const dataSource = {
+      transaction: jest.fn((work: (m: typeof manager) => Promise<unknown>) =>
+        work(manager),
+      ),
+    };
+    service = new OrdersService(
+      dataSource as unknown as DataSource,
+      {} as Repository<Order>,
+    );
+  });
+
+  it('only allows the steps of the lifecycle', () => {
+    expect(NEXT_STATUSES[OrderStatus.CONFIRMED]).toEqual([
+      OrderStatus.READY,
+      OrderStatus.CANCELLED,
+    ]);
+    expect(NEXT_STATUSES[OrderStatus.READY]).toEqual([
+      OrderStatus.PICKED_UP,
+      OrderStatus.CANCELLED,
+    ]);
+    expect(NEXT_STATUSES[OrderStatus.PICKED_UP]).toEqual([]);
+    expect(NEXT_STATUSES[OrderStatus.CANCELLED]).toEqual([]);
+  });
+
+  describe('cancelByCustomer', () => {
+    it('cancels a confirmed order of the customer and gives the stock back', async () => {
+      const result = await service.cancelByCustomer(7, 42);
+
+      expect(result.status).toBe(OrderStatus.CANCELLED);
+      expect(result.cancelledAt).toBeInstanceOf(Date);
+      expect(increments).toEqual([
+        { productId: 3, quantity: 2 },
+        { productId: 5, quantity: 1 },
+      ]);
+    });
+
+    it("answers 404 for someone else's order", async () => {
+      await expect(service.cancelByCustomer(8, 42)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(updates).toEqual([]);
+    });
+
+    it('refuses once the association has prepared the order (409)', async () => {
+      order.status = OrderStatus.READY;
+
+      await expect(service.cancelByCustomer(7, 42)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(increments).toEqual([]);
+    });
+  });
+
+  describe('changeStatus', () => {
+    it('marks the order ready, then picked up, with the date of each step', async () => {
+      const ready = await service.changeStatus(
+        42,
+        OrderStatus.READY,
+        bdeManager,
+      );
+      expect(ready.status).toBe(OrderStatus.READY);
+      expect(ready.readyAt).toBeInstanceOf(Date);
+
+      const done = await service.changeStatus(
+        42,
+        OrderStatus.PICKED_UP,
+        bdeManager,
+      );
+      expect(done.status).toBe(OrderStatus.PICKED_UP);
+      expect(done.pickedUpAt).toBeInstanceOf(Date);
+      expect(increments).toEqual([]);
+    });
+
+    it('refuses to skip a step or to go back (409)', async () => {
+      await expect(
+        service.changeStatus(42, OrderStatus.PICKED_UP, admin),
+      ).rejects.toThrow(ConflictException);
+
+      order.status = OrderStatus.PICKED_UP;
+      await expect(
+        service.changeStatus(42, OrderStatus.CANCELLED, admin),
+      ).rejects.toThrow(ConflictException);
+      expect(updates).toEqual([]);
+    });
+
+    it('lets the staff cancel a ready order and gives the stock back', async () => {
+      order.status = OrderStatus.READY;
+
+      await service.changeStatus(42, OrderStatus.CANCELLED, bdeManager);
+
+      expect(order.status).toBe(OrderStatus.CANCELLED);
+      expect(increments).toHaveLength(2);
+    });
+
+    it('refuses a manager of another association (403), but not an admin', async () => {
+      await expect(
+        service.changeStatus(42, OrderStatus.READY, bdsManager),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.changeStatus(42, OrderStatus.READY, admin),
+      ).resolves.toMatchObject({ status: OrderStatus.READY });
+    });
+  });
+});

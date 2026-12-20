@@ -3,6 +3,7 @@ import type { DataSource, Repository } from 'typeorm';
 import type { Association } from '../associations/association.entity';
 import type { Product } from '../products/product.entity';
 import { type Order, OrderStatus } from './order.entity';
+import { UserRole } from '../users/user.entity';
 import { mergeCartItems, OrdersService } from './orders.service';
 
 /**
@@ -266,6 +267,28 @@ describe('OrdersService', () => {
           order: expect.objectContaining({ createdAt: 'DESC' }),
         }),
       );
+    });
+  });
+
+  describe('findForStaff', () => {
+    it('gives every order to an admin and only their association to a manager', async () => {
+      ordersRepository.find.mockResolvedValue([]);
+
+      await service.findForStaff({
+        id: 1,
+        role: UserRole.ADMIN,
+        associationId: null,
+      });
+      await service.findForStaff({
+        id: 2,
+        role: UserRole.MANAGER,
+        associationId: 3,
+      });
+
+      expect(ordersRepository.find.mock.calls[0][0].where).toEqual({});
+      expect(ordersRepository.find.mock.calls[1][0].where).toEqual({
+        associationId: 3,
+      });
     });
   });
 });

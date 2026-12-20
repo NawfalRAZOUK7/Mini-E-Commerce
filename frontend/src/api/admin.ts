@@ -1,5 +1,5 @@
 import { api } from './http'
-import type { AdminOrder, Product, ProductInput } from './types'
+import type { AdminOrder, Order, OrderStatus, Product, ProductInput } from './types'
 
 /** Admin endpoints: the API answers 403 to anyone else (RolesGuard). */
 
@@ -16,7 +16,12 @@ export function deleteProduct(id: number): Promise<void> {
   return api.delete(`/products/${id}`)
 }
 
-/** GET /api/orders: every customer's orders, newest first. */
+/** GET /api/orders: orders with their customer, newest first (all for an admin). */
 export function fetchAllOrders(): Promise<AdminOrder[]> {
   return api.get<AdminOrder[]>('/orders')
+}
+
+/** PATCH /api/orders/:id/status: next step of an order (409 if the step is not allowed). */
+export function updateOrderStatus(id: number, status: OrderStatus): Promise<Order> {
+  return api.patch<Order>(`/orders/${id}/status`, { status })
 }
