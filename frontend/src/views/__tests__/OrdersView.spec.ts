@@ -16,6 +16,13 @@ const orders: Order[] = [
     status: 'CONFIRMED',
     totalAmount: 31,
     createdAt: '2026-12-18T10:00:00.000Z',
+    association: {
+      id: 1,
+      name: 'BDE Sciences',
+      slug: 'bde-sciences',
+      initials: 'BDE',
+      pickupLocation: 'Local du BDE',
+    },
     items: [
       { productId: 1, name: 'Mug UPPA', quantity: 2, unitPrice: 8 },
       { productId: 2, name: 'T-shirt BDE', quantity: 1, unitPrice: 15 },
@@ -26,6 +33,13 @@ const orders: Order[] = [
     status: 'CANCELLED',
     totalAmount: 8,
     createdAt: '2026-12-01T09:00:00.000Z',
+    association: {
+      id: 1,
+      name: 'BDE Sciences',
+      slug: 'bde-sciences',
+      initials: 'BDE',
+      pickupLocation: 'Local du BDE',
+    },
     items: [{ productId: 1, name: 'Mug UPPA', quantity: 1, unitPrice: 8 }],
   },
 ]
@@ -60,6 +74,8 @@ describe('OrdersView', () => {
     expect(cards[0]?.text()).toContain('2 × Mug UPPA')
     expect(cards[0]?.text()).toContain('Confirmée')
     expect(cards[0]?.text()).toMatch(/31,00\s€/)
+    expect(cards[0]?.text()).toContain('BDE Sciences')
+    expect(cards[0]?.text()).toContain('Retrait : Local du BDE')
     expect(cards[1]?.text()).toContain('Annulée')
   })
 
@@ -71,6 +87,16 @@ describe('OrdersView', () => {
 
     expect(wrapper.text()).toContain('Votre commande n° 42 est confirmée')
     expect(wrapper.get('.order--new').text()).toContain('Commande n° 42')
+  })
+
+  it('thanks the customer for the orders of several associations', async () => {
+    fetchMyOrdersMock.mockResolvedValue(orders)
+
+    const wrapper = await mountOrders('/orders?placed=42,7')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Vos commandes n° 42, 7 sont confirmées')
+    expect(wrapper.findAll('.order--new')).toHaveLength(2)
   })
 
   it('says when there is no order yet', async () => {

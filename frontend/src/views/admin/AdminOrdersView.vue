@@ -68,6 +68,7 @@ onMounted(load)
             <th scope="col">N°</th>
             <th scope="col">Date</th>
             <th scope="col">Client</th>
+            <th scope="col">Association</th>
             <th scope="col">Articles</th>
             <th scope="col">Statut</th>
             <th scope="col" class="num">Total</th>
@@ -81,6 +82,7 @@ onMounted(load)
               {{ order.customer.firstName }} {{ order.customer.lastName }}
               <span class="muted">{{ order.customer.email }}</span>
             </td>
+            <td>{{ order.association.name }}</td>
             <td>
               <span v-for="item in order.items" :key="item.productId" class="item">
                 {{ item.quantity }} × {{ item.name }}

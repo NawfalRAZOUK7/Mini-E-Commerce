@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import { memoryStorage } from '@/__tests__/memoryStorage'
 import type { Product } from '@/api/types'
-import { MAX_QUANTITY_PER_PRODUCT, useCartStore } from '../cart'
+import { type CartItem, groupByAssociation, MAX_QUANTITY_PER_PRODUCT, useCartStore } from '../cart'
 
 const STORAGE_KEY = 'mini-ecommerce.cart'
 
@@ -134,5 +134,49 @@ describe('cart store', () => {
     localStorage.setItem(STORAGE_KEY, '{not json')
 
     expect(useCartStore().isEmpty).toBe(true)
+  })
+})
+
+describe('groupByAssociation', () => {
+  const line = (overrides: Partial<CartItem>): CartItem => ({
+    productId: 1,
+    name: 'Mug UPPA',
+    price: 8,
+    imageUrl: null,
+    stock: 60,
+    quantity: 1,
+    association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
+    ...overrides,
+  })
+
+  it('makes one group per association, in the cart order, with its subtotal', () => {
+    const bds = { id: 2, name: 'BDS Anglet', slug: 'bds-anglet', initials: 'BDS' }
+    const groups = groupByAssociation([
+      line({ productId: 3, name: 'Gourde', price: 18, association: bds }),
+      line({ productId: 1, price: 0.1, quantity: 1 }),
+      line({ productId: 2, price: 0.2, quantity: 1 }),
+    ])
+
+    expect(groups.map((group) => group.name)).toEqual(['BDS Anglet', 'BDE Sciences'])
+    expect(groups[1]?.items).toHaveLength(2)
+    expect(groups[1]?.subtotal).toBe(0.3)
+  })
+
+  it('keeps the lines saved before associations existed', () => {
+    const groups = groupByAssociation([line({ association: undefined })])
+
+    expect(groups).toEqual([
+      expect.objectContaining({ key: 'unknown', name: 'Association', subtotal: 8 }),
+    ])
+  })
+
+  it('remembers the association of an added product', () => {
+    setActivePinia(createPinia())
+    vi.stubGlobal('localStorage', memoryStorage())
+    const cart = useCartStore()
+
+    cart.add(mug)
+
+    expect(cart.items[0]?.association?.slug).toBe('bde-sciences')
   })
 })

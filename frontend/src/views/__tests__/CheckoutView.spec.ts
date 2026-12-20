@@ -23,11 +23,20 @@ const mug: Product = {
   association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
 }
 
+const gourde: Product = {
+  ...mug,
+  id: 2,
+  name: 'Gourde inox',
+  price: 18,
+  association: { id: 2, name: 'BDS Anglet', slug: 'bds-anglet', initials: 'BDS' },
+}
+
 const order: Order = {
   id: 42,
   status: 'CONFIRMED',
   totalAmount: 16,
   createdAt: '2026-12-18T10:00:00.000Z',
+  association: { ...mug.association, pickupLocation: 'Local du BDE' },
   items: [{ productId: 1, name: 'Mug UPPA', quantity: 2, unitPrice: 8 }],
 }
 
@@ -83,7 +92,7 @@ describe('CheckoutView', () => {
   it('places the order, empties the cart and shows the orders', async () => {
     const { cart, router, mountView } = await mountCheckout()
     cart.add(mug, 2)
-    placeOrderMock.mockResolvedValue(order)
+    placeOrderMock.mockResolvedValue([order])
     const wrapper = mountView()
 
     await confirmButton(wrapper).trigger('click')
@@ -92,6 +101,26 @@ describe('CheckoutView', () => {
     expect(placeOrderMock).toHaveBeenCalledWith([{ productId: 1, quantity: 2 }])
     expect(cart.isEmpty).toBe(true)
     expect(router.currentRoute.value.fullPath).toBe('/orders?placed=42')
+  })
+
+  it('announces one order per association and shows them all after checkout', async () => {
+    const { cart, router, mountView } = await mountCheckout()
+    cart.add(mug, 2)
+    cart.add(gourde, 1)
+    placeOrderMock.mockResolvedValue([order, { ...order, id: 43 }])
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('tu recevras 2 commandes')
+    expect(wrapper.findAll('.recap__association').map((h) => h.text())).toEqual([
+      'BDE Sciences',
+      'BDS Anglet',
+    ])
+    expect(wrapper.findAll('.recap__subtotal')[1]?.text()).toMatch(/18,00\s€/)
+
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/orders?placed=42,43')
   })
 
   it('keeps the cart and explains when the stock is too low', async () => {
