@@ -44,7 +44,8 @@ export interface Product {
   association: AssociationSummary
 }
 
-export type OrderStatus = 'CONFIRMED' | 'CANCELLED'
+/** BR14: CONFIRMED -> READY -> PICKED_UP, or CANCELLED. */
+export type OrderStatus = 'CONFIRMED' | 'READY' | 'PICKED_UP' | 'CANCELLED'
 
 export interface OrderItem {
   productId: number
@@ -58,6 +59,10 @@ export interface Order {
   status: OrderStatus
   totalAmount: number
   createdAt: string
+  /** Dates of the next steps, null until they happen. */
+  readyAt: string | null
+  pickedUpAt: string | null
+  cancelledAt: string | null
   /** The association that prepares the order, and where to collect it. */
   association: AssociationSummary & { pickupLocation: string | null }
   items: OrderItem[]

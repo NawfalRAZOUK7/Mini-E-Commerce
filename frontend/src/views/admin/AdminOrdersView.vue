@@ -1,21 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-import { fetchAllOrders } from '@/api/admin'
+import { fetchAllOrders, updateOrderStatus } from '@/api/admin'
 import { ApiError } from '@/api/http'
-import type { AdminOrder, OrderStatus } from '@/api/types'
+import type { AdminOrder } from '@/api/types'
 import { formatDate, formatPrice } from '@/utils/format'
-
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  CONFIRMED: 'Confirmée',
-  CANCELLED: 'Annulée',
-}
+import { nextStaffStep, STATUS_LABELS } from '@/utils/orderStatus'
 
 const orders = ref<AdminOrder[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
-const confirmed = computed(() => orders.value.filter((order) => order.status === 'CONFIRMED'))
+/** Every order that was not cancelled counts in the revenue. */
+const confirmed = computed(() => orders.value.filter((order) => order.status !== 'CANCELLED'))
 // Sum in cents to avoid floating-point errors
 const revenue = computed(
   () => confirmed.value.reduce((sum, order) => sum + Math.round(order.totalAmount * 100), 0) / 100,
@@ -31,6 +28,32 @@ async function load(): Promise<void> {
       e instanceof ApiError && e.status === 0 ? e.message : 'Impossible de charger les commandes.'
   } finally {
     loading.value = false
+  }
+}
+
+const updatingId = ref<number | null>(null)
+const actionError = ref<string | null>(null)
+
+/** Moves an order to its next step (BR14) and updates the row. */
+async function advance(order: AdminOrder): Promise<void> {
+  const step = nextStaffStep(order.status)
+  if (!step) return
+  updatingId.value = order.id
+  actionError.value = null
+  try {
+    const updated = await updateOrderStatus(order.id, step.status)
+    Object.assign(order, {
+      status: updated.status,
+      readyAt: updated.readyAt,
+      pickedUpAt: updated.pickedUpAt,
+    })
+  } catch (e) {
+    actionError.value =
+      e instanceof ApiError && (e.status === 409 || e.status === 0)
+        ? e.message
+        : 'Le statut n’a pas pu être changé.'
+  } finally {
+    updatingId.value = null
   }
 }
 
@@ -51,6 +74,7 @@ onMounted(load)
     <p v-else-if="orders.length === 0" class="state">Aucune commande pour le moment.</p>
 
     <template v-else>
+      <p v-if="actionError" role="alert" class="state state--error">{{ actionError }}</p>
       <dl class="stats">
         <div>
           <dt>Commandes confirmées</dt>
@@ -88,7 +112,18 @@ onMounted(load)
                 {{ item.quantity }} × {{ item.name }}
               </span>
             </td>
-            <td>{{ STATUS_LABELS[order.status] }}</td>
+            <td>
+              {{ STATUS_LABELS[order.status] }}
+              <button
+                v-if="nextStaffStep(order.status)"
+                type="button"
+                class="button button--ghost step"
+                :disabled="updatingId === order.id"
+                @click="advance(order)"
+              >
+                {{ nextStaffStep(order.status)?.label }}
+              </button>
+            </td>
             <td class="num">{{ formatPrice(order.totalAmount) }}</td>
           </tr>
         </tbody>
@@ -98,6 +133,12 @@ onMounted(load)
 </template>
 
 <style scoped>
+.step {
+  margin-left: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.8rem;
+}
+
 .state {
   padding: var(--space-5);
   text-align: center;

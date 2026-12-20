@@ -3,11 +3,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
-import { fetchMyOrders } from '@/api/orders'
+import { cancelOrder, fetchMyOrders } from '@/api/orders'
 import type { Order } from '@/api/types'
 import OrdersView from '../OrdersView.vue'
 
-vi.mock('@/api/orders', () => ({ fetchMyOrders: vi.fn<typeof fetchMyOrders>() }))
+vi.mock('@/api/orders', () => ({
+  fetchMyOrders: vi.fn<typeof fetchMyOrders>(),
+  cancelOrder: vi.fn<typeof cancelOrder>(),
+}))
 const fetchMyOrdersMock = vi.mocked(fetchMyOrders)
 
 const orders: Order[] = [
@@ -16,6 +19,9 @@ const orders: Order[] = [
     status: 'CONFIRMED',
     totalAmount: 31,
     createdAt: '2026-12-18T10:00:00.000Z',
+    readyAt: null,
+    pickedUpAt: null,
+    cancelledAt: null,
     association: {
       id: 1,
       name: 'BDE Sciences',
@@ -33,6 +39,9 @@ const orders: Order[] = [
     status: 'CANCELLED',
     totalAmount: 8,
     createdAt: '2026-12-01T09:00:00.000Z',
+    readyAt: null,
+    pickedUpAt: null,
+    cancelledAt: null,
     association: {
       id: 1,
       name: 'BDE Sciences',
@@ -60,6 +69,62 @@ async function mountOrders(path = '/orders') {
 describe('OrdersView', () => {
   beforeEach(() => {
     fetchMyOrdersMock.mockReset()
+    vi.mocked(cancelOrder).mockReset()
+  })
+
+  it('shows the progress of a confirmed order', async () => {
+    fetchMyOrdersMock.mockResolvedValue(orders)
+
+    const wrapper = await mountOrders()
+    await flushPromises()
+
+    const steps = wrapper.findAll('.order')[0]!.findAll('.timeline__step')
+    expect(steps.map((step) => step.find('.timeline__label').text())).toEqual([
+      'Confirmée',
+      'Prête',
+      'Retirée',
+    ])
+    expect(steps.map((step) => step.classes('timeline__step--done'))).toEqual([true, false, false])
+    expect(wrapper.findAll('.order')[1]!.find('.timeline').exists()).toBe(false)
+  })
+
+  it('cancels a confirmed order after a second click', async () => {
+    fetchMyOrdersMock.mockResolvedValue(structuredClone(orders))
+    vi.mocked(cancelOrder).mockResolvedValue({
+      ...orders[0]!,
+      status: 'CANCELLED',
+      cancelledAt: '2026-12-20T12:00:00.000Z',
+    })
+
+    const wrapper = await mountOrders()
+    await flushPromises()
+    const button = () => wrapper.findAll('.order')[0]!.get('.order__cancel')
+
+    await button().trigger('click')
+    expect(cancelOrder).not.toHaveBeenCalled()
+    expect(button().text()).toBe('Confirmer l’annulation')
+
+    await button().trigger('click')
+    await flushPromises()
+
+    expect(cancelOrder).toHaveBeenCalledWith(42)
+    expect(wrapper.findAll('.order')[0]!.text()).toContain('Annulée')
+    expect(wrapper.findAll('.order')[0]!.find('.order__cancel').exists()).toBe(false)
+  })
+
+  it('explains when the association already prepared the order', async () => {
+    fetchMyOrdersMock.mockResolvedValue(structuredClone(orders))
+    vi.mocked(cancelOrder).mockRejectedValue(
+      new ApiError(409, 'Only a confirmed order can be cancelled; ask the association'),
+    )
+
+    const wrapper = await mountOrders()
+    await flushPromises()
+    await wrapper.findAll('.order')[0]!.get('.order__cancel').trigger('click')
+    await wrapper.findAll('.order')[0]!.get('.order__cancel').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('ask the association')
   })
 
   it('lists the orders with their items, status and total', async () => {

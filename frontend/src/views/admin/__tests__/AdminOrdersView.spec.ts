@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
-import { fetchAllOrders } from '@/api/admin'
+import { fetchAllOrders, updateOrderStatus } from '@/api/admin'
 import { ApiError } from '@/api/http'
 import type { AdminOrder } from '@/api/types'
 import AdminOrdersView from '../AdminOrdersView.vue'
 
-vi.mock('@/api/admin', () => ({ fetchAllOrders: vi.fn<typeof fetchAllOrders>() }))
+vi.mock('@/api/admin', () => ({
+  fetchAllOrders: vi.fn<typeof fetchAllOrders>(),
+  updateOrderStatus: vi.fn<typeof updateOrderStatus>(),
+}))
 const fetchAllOrdersMock = vi.mocked(fetchAllOrders)
 
 const bde = {
@@ -25,6 +28,9 @@ const orders: AdminOrder[] = [
     status: 'CONFIRMED',
     totalAmount: 31.1,
     createdAt: '2026-12-18T10:00:00.000Z',
+    readyAt: null,
+    pickedUpAt: null,
+    cancelledAt: null,
     customer: alice,
     association: bde,
     items: [{ productId: 1, name: 'Mug UPPA', quantity: 2, unitPrice: 8 }],
@@ -34,6 +40,9 @@ const orders: AdminOrder[] = [
     status: 'CONFIRMED',
     totalAmount: 0.2,
     createdAt: '2026-12-18T11:00:00.000Z',
+    readyAt: null,
+    pickedUpAt: null,
+    cancelledAt: null,
     customer: alice,
     association: bde,
     items: [{ productId: 3, name: 'Sticker', quantity: 1, unitPrice: 0.2 }],
@@ -43,6 +52,9 @@ const orders: AdminOrder[] = [
     status: 'CANCELLED',
     totalAmount: 100,
     createdAt: '2026-12-01T09:00:00.000Z',
+    readyAt: null,
+    pickedUpAt: null,
+    cancelledAt: null,
     customer: alice,
     association: bde,
     items: [{ productId: 1, name: 'Mug UPPA', quantity: 1, unitPrice: 8 }],
@@ -52,6 +64,43 @@ const orders: AdminOrder[] = [
 describe('AdminOrdersView', () => {
   beforeEach(() => {
     fetchAllOrdersMock.mockReset()
+    vi.mocked(updateOrderStatus).mockReset()
+  })
+
+  it('moves an order to its next step', async () => {
+    fetchAllOrdersMock.mockResolvedValue(structuredClone(orders))
+    vi.mocked(updateOrderStatus).mockResolvedValue({
+      ...orders[0]!,
+      status: 'READY',
+      readyAt: '2026-12-20T10:00:00.000Z',
+    })
+
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+    const firstRow = () => wrapper.findAll('tbody tr')[0]!
+
+    expect(wrapper.findAll('tbody tr')[2]?.find('.step').exists()).toBe(false)
+    await firstRow().get('.step').trigger('click')
+    await flushPromises()
+
+    expect(updateOrderStatus).toHaveBeenCalledWith(42, 'READY')
+    expect(firstRow().text()).toContain('Prête')
+    expect(firstRow().get('.step').text()).toBe('Marquer retirée')
+  })
+
+  it('explains a refused step without hiding the list', async () => {
+    fetchAllOrdersMock.mockResolvedValue(structuredClone(orders))
+    vi.mocked(updateOrderStatus).mockRejectedValue(
+      new ApiError(409, 'An order cannot go from CANCELLED to READY'),
+    )
+
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+    await wrapper.findAll('tbody tr')[0]!.get('.step').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('cannot go')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(3)
   })
 
   it('lists every order with its customer', async () => {
