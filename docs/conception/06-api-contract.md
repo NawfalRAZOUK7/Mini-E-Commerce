@@ -21,7 +21,9 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | DELETE | `/products/:id` | Admin, manager | Deactivate a product. Manager: own association only, 403 otherwise | 204 |
 | POST | `/orders` | Customer | Simulated checkout: returns **one order per association** of the cart (BR13) | 201 |
 | GET | `/orders/me` | Customer | My orders, each with its `association` (and pickup location) | 200 |
-| GET | `/orders` | Admin | All orders, each with its `customer` (id, email, first and last name) | 200 |
+| GET | `/orders` | Admin, manager | Orders with their `customer` (id, email, first and last name): all for an admin, those of my association for a manager | 200 |
+| PATCH | `/orders/:id/cancel` | Customer | Cancel my order while it is CONFIRMED, stock given back (404 not mine, 409 too late) | 200 |
+| PATCH | `/orders/:id/status` | Admin, manager | `{ "status": "READY" \| "PICKED_UP" \| "CANCELLED" }`, next step only (BR14; 403 another association, 409 step not allowed) | 200 |
 | GET | `/health` | Public | Health check (Docker, CI) | 200 |
 | GET | `/metrics` | Internal | Prometheus metrics | 200 |
 
