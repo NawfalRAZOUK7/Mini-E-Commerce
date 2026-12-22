@@ -162,6 +162,22 @@ jobs:
           curl -fsS -u admin:ci-grafana-password 'http://localhost:3001/api/search?query=Mini' \
             | jq -e 'map(.uid) | index("mini-ecommerce")' >/dev/null
 
+          echo "11. Checkout: a test token pays the order, a declined card orders nothing (BR15)"
+          customer=$(curl -fsS -X POST "$api/auth/register" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"smoke@example.com","password":"smoke-password","firstName":"Smoke","lastName":"Test"}' \
+            | jq -r .accessToken)
+          product=$(curl -fsS "$api/products" | jq '[.[] | select(.stock > 1)][0].id')
+          order() {
+            curl -s -o order.json -w '%{http_code}' -X POST "$api/orders" \
+              -H "Authorization: Bearer $customer" -H 'Content-Type: application/json' \
+              -d "{\"paymentToken\":\"$1\",\"items\":[{\"productId\":$product,\"quantity\":1}]}"
+          }
+          test "$(order tok_visa)" = "201"
+          test "$(jq -r '.[0].payment.status' order.json)" = "PAID"
+          test "$(order tok_declined)" = "402"
+          test "$(curl -fsS "$api/orders/me" -H "Authorization: Bearer $customer" | jq length)" -eq 1
+
           echo "All smoke tests passed"
 
       - name: Show the container logs (on failure)
