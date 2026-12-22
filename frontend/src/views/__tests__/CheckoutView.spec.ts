@@ -66,7 +66,7 @@ async function mountCheckout() {
 }
 
 function confirmButton(wrapper: ReturnType<typeof mount>) {
-  return wrapper.get('button')
+  return wrapper.get('.payment__confirm')
 }
 
 describe('CheckoutView', () => {
@@ -78,7 +78,7 @@ describe('CheckoutView', () => {
   it('has nothing to order with an empty cart', async () => {
     const { mountView } = await mountCheckout()
 
-    expect(mountView().text()).toContain('Votre panier est vide')
+    expect(mountView().text()).toContain('Ton panier est vide')
   })
 
   it('shows the recap and the simulated payment notice', async () => {
@@ -89,7 +89,8 @@ describe('CheckoutView', () => {
 
     expect(wrapper.text()).toContain('2 × Mug UPPA')
     expect(wrapper.text()).toContain('Paiement simulé')
-    expect(confirmButton(wrapper).text()).toMatch(/16,00\s€/)
+    expect(confirmButton(wrapper).text()).toBe('Confirmer la commande')
+    expect(wrapper.get('.payment__total').text()).toMatch(/16,00\s€/)
   })
 
   it('places the order, empties the cart and shows the orders', async () => {
@@ -114,11 +115,12 @@ describe('CheckoutView', () => {
     const wrapper = mountView()
 
     expect(wrapper.text()).toContain('tu recevras 2 commandes')
-    expect(wrapper.findAll('.recap__association').map((h) => h.text())).toEqual([
-      'BDE Sciences',
-      'BDS Anglet',
+    const heads = wrapper.findAll('.order__head')
+    expect(heads.map((h) => h.find('span').text())).toEqual([
+      'Commande · BDE Sciences',
+      'Commande · BDS Anglet',
     ])
-    expect(wrapper.findAll('.recap__subtotal')[1]?.text()).toMatch(/18,00\s€/)
+    expect(heads[1]?.text()).toMatch(/18,00\s€/)
 
     await confirmButton(wrapper).trigger('click')
     await flushPromises()
