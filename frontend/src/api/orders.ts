@@ -7,12 +7,13 @@ export interface OrderItemInput {
 }
 
 /**
- * POST /api/orders (customers only): the server reads the prices and checks the stock
- * in one transaction, and splits the cart into one order per association.
- * 404 when a product is no longer sold, 409 when the stock is too low (nothing is ordered).
+ * POST /api/orders (customers only): the server reads the prices, checks the stock,
+ * charges the payment token and splits the cart into one order per association, in one
+ * transaction. 402 payment declined, 404 product no longer sold, 409 stock too low
+ * (in every error case nothing is ordered).
  */
-export function placeOrder(items: OrderItemInput[]): Promise<Order[]> {
-  return api.post<Order[]>('/orders', { items })
+export function placeOrder(items: OrderItemInput[], paymentToken: string): Promise<Order[]> {
+  return api.post<Order[]>('/orders', { items, paymentToken })
 }
 
 /** PATCH /api/orders/:id/cancel: only while the order is CONFIRMED (409 after), stock given back. */
