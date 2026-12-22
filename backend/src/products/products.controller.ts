@@ -25,6 +25,8 @@ import { UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { CatalogQueryDto } from './dto/catalog-query.dto';
 import { CreateProductDto } from './dto/create-product.dto';
+import { CreateVariantDto, UpdateVariantDto } from './dto/variant.dto';
+import type { ProductVariant } from './product-variant.entity';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { MAX_IMAGE_BYTES } from './product-image';
 import type { Product } from './product.entity';
@@ -135,5 +137,43 @@ export class ProductsController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<void> {
     await this.products.deactivate(id, await this.users.findActor(user.sub));
+  }
+
+  /**
+   * POST /api/products/:id/variants -> 201 every variant of the product (#118)
+   * | 400 | 403 another association | 404 | 409 label already used
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Post(':id/variants')
+  async addVariant(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CreateVariantDto,
+  ): Promise<ProductVariant[]> {
+    return this.products.addVariant(
+      id,
+      dto,
+      await this.users.findActor(user.sub),
+    );
+  }
+
+  /**
+   * PATCH /api/products/:id/variants/:variantId -> 200 every variant (#118)
+   * | 400 | 403 another association | 404 | 409 label already used
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Patch(':id/variants/:variantId')
+  async updateVariant(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('variantId', ParseIntPipe) variantId: number,
+    @Body() dto: UpdateVariantDto,
+  ): Promise<ProductVariant[]> {
+    return this.products.updateVariant(
+      id,
+      variantId,
+      dto,
+      await this.users.findActor(user.sub),
+    );
   }
 }

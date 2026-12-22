@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpStatus,
@@ -7,6 +8,7 @@ import {
 import type { DataSource, Repository } from 'typeorm';
 import type { Association } from '../associations/association.entity';
 import type { Product } from '../products/product.entity';
+import { ProductVariant } from '../products/product-variant.entity';
 import { type Order, OrderStatus } from './order.entity';
 import { UserRole } from '../users/user.entity';
 import { PaymentGateway } from '../payments/payment-gateway';
@@ -58,15 +60,28 @@ describe('mergeCartItems', () => {
       { productId: 1, quantity: 2 },
       { productId: 3, quantity: 4 },
     ]);
-    expect([...merged]).toEqual([
-      [3, 5],
-      [1, 2],
+    expect(merged).toEqual([
+      { productId: 3, variantId: null, quantity: 5 },
+      { productId: 1, variantId: null, quantity: 2 },
+    ]);
+  });
+
+  it('keeps two sizes of a product apart (#118)', () => {
+    const merged = mergeCartItems([
+      { productId: 3, variantId: 1, quantity: 1 },
+      { productId: 3, variantId: 2, quantity: 1 },
+      { productId: 3, variantId: 1, quantity: 2 },
+    ]);
+    expect(merged).toEqual([
+      { productId: 3, variantId: 1, quantity: 3 },
+      { productId: 3, variantId: 2, quantity: 1 },
     ]);
   });
 });
 
 describe('OrdersService', () => {
   let productsInDb: Product[];
+  let variantsInDb: ProductVariant[];
   let find: jest.Mock;
   let manager: { getRepository: jest.Mock; create: jest.Mock; save: jest.Mock };
   let ordersRepository: { find: jest.Mock; findOne: jest.Mock };
@@ -98,8 +113,12 @@ describe('OrdersService', () => {
     find = jest.fn(() =>
       Promise.resolve(productsInDb.filter((product) => product.isActive)),
     );
+    variantsInDb = [];
+    const findVariants = jest.fn(() => Promise.resolve(variantsInDb));
     manager = {
-      getRepository: jest.fn(() => ({ find })),
+      getRepository: jest.fn((entity: unknown) =>
+        entity === ProductVariant ? { find: findVariants } : { find },
+      ),
       create: jest.fn((_entity: unknown, data: object) => ({ ...data })),
       save: jest.fn((entity: object) =>
         Promise.resolve(
@@ -122,6 +141,100 @@ describe('OrdersService', () => {
     );
   });
 
+  describe('checkout of a product with sizes (#118, BR16)', () => {
+    function aVariant(overrides: Partial<ProductVariant>): ProductVariant {
+      return {
+        productId: 1,
+        priceDelta: 0,
+        stock: 10,
+        isActive: true,
+        ...overrides,
+      } as ProductVariant;
+    }
+
+    beforeEach(() => {
+      variantsInDb = [
+        aVariant({ id: 11, label: 'M', stock: 10 }),
+        aVariant({ id: 12, label: 'XL', stock: 2, priceDelta: 2.5 }),
+        aVariant({ id: 13, label: 'XXL', isActive: false }),
+      ];
+      productsInDb[0]!.stock = 12; // 10 M + 2 XL
+    });
+
+    it('sells the chosen size at its price and decreases its stock', async () => {
+      const [order] = await service.checkout(2, {
+        paymentToken: 'tok_visa',
+        items: [
+          { productId: 1, variantId: 12, quantity: 2 },
+          { productId: 1, variantId: 11, quantity: 1 },
+        ],
+      });
+
+      expect(order.items).toEqual([
+        {
+          productId: 1,
+          variantId: 12,
+          variantLabel: 'XL',
+          name: 'Sweat BDE',
+          quantity: 2,
+          unitPrice: 35,
+        },
+        {
+          productId: 1,
+          variantId: 11,
+          variantLabel: 'M',
+          name: 'Sweat BDE',
+          quantity: 1,
+          unitPrice: 32.5,
+        },
+      ]);
+      expect(order.totalAmount).toBe(102.5);
+      expect(variantsInDb.map((v) => v.stock)).toEqual([9, 0, 10]);
+      expect(productsInDb[0]!.stock).toBe(9);
+    });
+
+    it('asks for a size when the product has some (400)', async () => {
+      await expect(
+        service.checkout(2, {
+          paymentToken: 'tok_visa',
+          items: [{ productId: 1, quantity: 1 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a removed size', 13],
+      ['a size of another product', 99],
+    ])('refuses %s (404)', async (_case, variantId) => {
+      await expect(
+        service.checkout(2, {
+          paymentToken: 'tok_visa',
+          items: [{ productId: 1, variantId, quantity: 1 }],
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuses a size for a product without sizes (404)', async () => {
+      await expect(
+        service.checkout(2, {
+          paymentToken: 'tok_visa',
+          items: [{ productId: 3, variantId: 11, quantity: 1 }],
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('checks the stock of the size, not of the product (409)', async () => {
+      await expect(
+        service.checkout(2, {
+          paymentToken: 'tok_visa',
+          items: [{ productId: 1, variantId: 12, quantity: 3 }],
+        }),
+      ).rejects.toThrow('Not enough stock for "Sweat BDE (XL)"');
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+  });
+
   describe('checkout (US4)', () => {
     it('computes the total from the database prices (BR3) and freezes them in the lines (BR7)', async () => {
       const [order] = await service.checkout(2, {
@@ -134,8 +247,22 @@ describe('OrdersService', () => {
 
       expect(order.totalAmount).toBe(73); // 2 x 32.50 + 1 x 8
       expect(order.items).toEqual([
-        { productId: 1, name: 'Sweat BDE', quantity: 2, unitPrice: 32.5 },
-        { productId: 3, name: 'Mug UPPA', quantity: 1, unitPrice: 8 },
+        {
+          productId: 1,
+          variantId: null,
+          variantLabel: null,
+          name: 'Sweat BDE',
+          quantity: 2,
+          unitPrice: 32.5,
+        },
+        {
+          productId: 3,
+          variantId: null,
+          variantLabel: null,
+          name: 'Mug UPPA',
+          quantity: 1,
+          unitPrice: 8,
+        },
       ]);
     });
 

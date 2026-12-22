@@ -4,6 +4,7 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsInt,
+  IsOptional,
   Matches,
   Max,
   Min,
@@ -14,6 +15,12 @@ export class OrderItemDto {
   @IsInt()
   @Min(1)
   productId: number;
+
+  /** #118: required when the product has variants (sizes, colours), refused otherwise. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  variantId?: number;
 
   /** BR8: at least 1. The upper bound only stops absurd orders. */
   @IsInt()

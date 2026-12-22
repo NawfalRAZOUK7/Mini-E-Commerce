@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -8,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { Payment, PaymentStatus } from '../payments/payment.entity';
+import { ProductVariant } from '../products/product-variant.entity';
 import { Product } from '../products/product.entity';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
@@ -21,13 +23,29 @@ import {
   toOrderResponse,
 } from './order.response';
 
-/** The same product twice in the cart counts as one line with the summed quantity. */
-export function mergeCartItems(items: OrderItemDto[]): Map<number, number> {
-  const quantities = new Map<number, number>();
-  for (const { productId, quantity } of items) {
-    quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
+export interface CartLine {
+  productId: number;
+  variantId: number | null;
+  quantity: number;
+}
+
+/**
+ * The same product (and the same variant) twice in the cart counts as one line
+ * with the summed quantity; two sizes of a product stay two lines.
+ */
+export function mergeCartItems(items: OrderItemDto[]): CartLine[] {
+  const lines = new Map<string, CartLine>();
+  for (const { productId, variantId, quantity } of items) {
+    const key = `${productId}:${variantId ?? ''}`;
+    const line = lines.get(key) ?? {
+      productId,
+      variantId: variantId ?? null,
+      quantity: 0,
+    };
+    line.quantity += quantity;
+    lines.set(key, line);
   }
-  return quantities;
+  return [...lines.values()];
 }
 
 /**
@@ -66,8 +84,8 @@ export class OrdersService {
    * rolls everything back. Each order keeps its share of the payment.
    */
   checkout(userId: number, dto: CreateOrderDto): Promise<OrderResponse[]> {
-    const quantities = mergeCartItems(dto.items);
-    const productIds = [...quantities.keys()];
+    const lines = mergeCartItems(dto.items);
+    const productIds = [...new Set(lines.map((line) => line.productId))];
 
     return this.dataSource.transaction(async (manager) => {
       // SELECT ... FOR UPDATE: locks these rows until COMMIT, so two customers
@@ -84,6 +102,12 @@ export class OrdersService {
       const productsById = new Map(
         products.map((product) => [product.id, product]),
       );
+      // #118: their variants, locked too (each has its own stock, BR16)
+      const variants = await manager.getRepository(ProductVariant).find({
+        where: { productId: In(productIds) },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const soldVariants = new Set<ProductVariant>();
 
       /** One group per association, in the order they first appear in the cart. */
       const groups = new Map<
@@ -95,21 +119,33 @@ export class OrdersService {
         }
       >();
 
-      for (const [productId, quantity] of quantities) {
+      for (const { productId, variantId, quantity } of lines) {
         const product = productsById.get(productId);
 
         // Unknown, or deactivated since it was added to the cart (UC6, flow 3b)
         if (!product) {
           throw new NotFoundException(`Product ${productId} is not available`);
         }
+        const variant = pickVariant(product, variantId, variants);
+        const name = variant
+          ? `${product.name} (${variant.label})`
+          : product.name;
+        const available = variant ? variant.stock : product.stock;
         // Not enough stock: the whole checkout is rejected (UC6, flow 3a)
-        if (product.stock < quantity) {
+        if (available < quantity) {
           throw new ConflictException(
-            `Not enough stock for "${product.name}" (requested ${quantity}, available ${product.stock})`,
+            `Not enough stock for "${name}" (requested ${quantity}, available ${available})`,
           );
         }
 
-        product.stock -= quantity;
+        if (variant) {
+          variant.stock -= quantity;
+          soldVariants.add(variant);
+        }
+        // With variants, the product stock is their sum (BR16): it goes down too
+        product.stock = Math.max(0, product.stock - quantity);
+        const unitPrice =
+          (toCents(product.price) + toCents(variant?.priceDelta ?? 0)) / 100;
         const group = groups.get(product.associationId) ?? {
           association: product.association,
           cents: 0,
@@ -117,13 +153,15 @@ export class OrdersService {
         };
         groups.set(product.associationId, group);
         // BR3: the price comes from the database. BR7: it is frozen in the order line.
-        group.cents += toCents(product.price) * quantity;
+        group.cents += toCents(unitPrice) * quantity;
         group.items.push(
           manager.create(OrderItem, {
             productId: product.id,
             product,
+            variantId: variant?.id ?? null,
+            variantLabel: variant?.label ?? null,
             quantity,
-            unitPrice: product.price,
+            unitPrice,
           }),
         );
       }
@@ -134,6 +172,7 @@ export class OrdersService {
       const charge = this.payments.charge(dto.paymentToken, totalCents / 100);
 
       await manager.save(products);
+      if (soldVariants.size > 0) await manager.save([...soldVariants]);
 
       const orders: OrderResponse[] = [];
       for (const [associationId, group] of groups) {
@@ -310,6 +349,15 @@ export class OrdersService {
           'stock',
           item.quantity,
         );
+        // #118: the size comes back too (if it still exists, BR16)
+        if (item.variantId) {
+          await manager.increment(
+            ProductVariant,
+            { id: item.variantId },
+            'stock',
+            item.quantity,
+          );
+        }
       }
     }
     await manager.update(Order, { id: order.id }, changes);
@@ -321,6 +369,36 @@ export class OrdersService {
     });
     return toOrderResponse(updated);
   }
+}
+
+/**
+ * #118: the variant bought for this cart line. A product with active variants
+ * needs one of them (400 without, 404 for an unknown or removed one); a product
+ * without variants takes none (404).
+ */
+function pickVariant(
+  product: Product,
+  variantId: number | null,
+  variants: ProductVariant[],
+): ProductVariant | null {
+  const active = variants.filter(
+    (v) => v.productId === product.id && v.isActive,
+  );
+  if (variantId === null) {
+    if (active.length > 0) {
+      throw new BadRequestException(
+        `Choose a size or colour of "${product.name}"`,
+      );
+    }
+    return null;
+  }
+  const variant = active.find((v) => v.id === variantId);
+  if (!variant) {
+    throw new NotFoundException(
+      `Variant ${variantId} of "${product.name}" is not available`,
+    );
+  }
+  return variant;
 }
 
 /** A manager without association cannot exist (DB check, BR11); refuse anyway. */

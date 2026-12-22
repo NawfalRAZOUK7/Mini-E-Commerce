@@ -7,9 +7,19 @@ import type { Order, OrderStatus } from './order.entity';
 
 export interface OrderItemResponse {
   productId: number;
+  /** #118: the size or colour bought, null for a product without variants. */
+  variantId: number | null;
+  variantLabel: string | null;
   name: string;
   quantity: number;
   unitPrice: number;
+}
+
+/** "T-shirt BDE (M)": the name of a line, with its size or colour if any. */
+export function itemTitle(
+  item: Pick<OrderItemResponse, 'name' | 'variantLabel'>,
+): string {
+  return item.variantLabel ? `${item.name} (${item.variantLabel})` : item.name;
 }
 
 export interface OrderResponse {
@@ -50,6 +60,8 @@ export function toOrderResponse(order: Order): OrderResponse {
     },
     items: order.items.map((item) => ({
       productId: item.productId,
+      variantId: item.variantId ?? null,
+      variantLabel: item.variantLabel ?? null,
       name: item.product.name,
       quantity: item.quantity,
       unitPrice: item.unitPrice,

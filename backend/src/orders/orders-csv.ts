@@ -1,5 +1,5 @@
 import type { OrderStatus } from './order.entity';
-import type { AdminOrderResponse } from './order.response';
+import { type AdminOrderResponse, itemTitle } from './order.response';
 
 const STATUS: Record<OrderStatus, string> = {
   CONFIRMED: 'Confirmée',
@@ -51,7 +51,9 @@ export function toOrdersCsv(orders: AdminOrderResponse[]): string {
     `${order.customer.firstName} ${order.customer.lastName}`,
     order.customer.email,
     order.association.name,
-    order.items.map((item) => `${item.quantity} x ${item.name}`).join(', '),
+    order.items
+      .map((item) => `${item.quantity} x ${itemTitle(item)}`)
+      .join(', '),
     amount(order.totalAmount),
     STATUS[order.status],
     order.payment

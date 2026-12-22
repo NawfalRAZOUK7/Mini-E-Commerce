@@ -5,12 +5,14 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
   type Relation,
 } from 'typeorm';
 import { Association } from '../associations/association.entity';
 import { decimalTransformer } from '../common/decimal.transformer';
+import { ProductVariant } from './product-variant.entity';
 
 @Entity({ name: 'products' })
 @Index('IDX_products_association', ['associationId'])
@@ -46,7 +48,10 @@ export class Product {
   })
   price: number;
 
-  /** Unsigned: the database itself refuses a negative stock (BR8). */
+  /**
+   * Unsigned: the database itself refuses a negative stock (BR8).
+   * With active variants, it is the sum of their stock (BR16).
+   */
   @Column({ type: 'int', unsigned: true, default: 0 })
   stock: number;
 
@@ -56,6 +61,10 @@ export class Product {
   /** false = "deleted" product (soft delete, BR6): hidden from the catalog, kept for past orders. */
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
+
+  /** #118: sizes or colours, each with its own stock (BR16). */
+  @OneToMany(() => ProductVariant, (variant) => variant.product)
+  variants: Relation<ProductVariant>[];
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
