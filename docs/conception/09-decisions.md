@@ -95,3 +95,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Decision**: electric blue `#2B4BFF` as primary, coral `#FF6B4A` as accent and lime `#C6F45A` as highlight, on `#F5F7FC` (dark: `#0A0E1A`). Fonts: Space Grotesk (headings), Inter (text), Fraunces italic (highlighted words), installed with `@fontsource` and bundled by Vite.
 - **Why**: a dynamic, recognisable look for a student shop; every pair of colours used for text passes WCAG AA in both themes; fonts served by our own build, so no request to Google and nothing to declare about tracking.
 - **Consequence**: only `main.css`, the logo and the favicon change; the components keep using the same token names. Three small dependencies to keep up to date (Dependabot).
+
+### D16 — Faster CI: only what changed runs, one required check
+
+- **Context**: every push ran the whole pipeline (about 4 minutes), even for a change to the frontend or the docs only, and the pull requests waited for it.
+- **Decision**: `ci.yml` becomes an orchestrator. A first job finds the changed folders (`dorny/paths-filter`) and only the matching parts run; each part is a reusable workflow (`_backend.yml`, `_frontend.yml`, `_database.yml`, `_audit.yml`, `_docker.yml`). Docker layers are kept in the GitHub Actions cache. The branch protection requires one check, **CI OK**, which fails if any part that ran failed. Pull requests use GitHub auto-merge.
+- **Why**: the same checks as before, without waiting for the ones that cannot be affected. Everything still runs on `main` after each merge, so a release is always made from a fully checked commit.
+- **Consequence**: a change to the CI itself (`.github/workflows/`, `.node-version`) runs every part. The Node.js version is read from `.node-version` by every workflow. CodeQL and a nightly image scan run in a separate workflow (`security.yml`) that does not block the pull requests.
