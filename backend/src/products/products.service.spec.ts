@@ -6,12 +6,12 @@ import {
 import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Repository } from 'typeorm';
+import { Like, type Repository } from 'typeorm';
 import type { AssociationsService } from '../associations/associations.service';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import type { Product } from './product.entity';
-import { ProductsService } from './products.service';
+import { escapeLike, ProductsService } from './products.service';
 
 /**
  * Unit tests: the TypeORM repository is replaced by a fake (no database).
@@ -19,7 +19,13 @@ import { ProductsService } from './products.service';
  */
 
 type FakeRepository = Record<
-  'find' | 'findOne' | 'findOneBy' | 'create' | 'save' | 'merge',
+  | 'find'
+  | 'findAndCount'
+  | 'findOne'
+  | 'findOneBy'
+  | 'create'
+  | 'save'
+  | 'merge',
   jest.Mock
 >;
 
@@ -51,6 +57,7 @@ describe('ProductsService', () => {
   beforeEach(() => {
     repository = {
       find: jest.fn(),
+      findAndCount: jest.fn(),
       findOne: jest.fn(),
       findOneBy: jest.fn(),
       // Same behaviour as TypeORM for these three: no database involved
@@ -67,26 +74,28 @@ describe('ProductsService', () => {
     );
   });
 
-  describe('findActive (US1)', () => {
-    it('only asks for active products of active associations, sorted by name (BR6)', async () => {
-      repository.find.mockResolvedValue([aProduct()]);
+  describe('findCatalog (US1, #86)', () => {
+    const active = { isActive: true, association: { isActive: true } };
 
-      const products = await service.findActive();
+    beforeEach(() => {
+      repository.findAndCount.mockResolvedValue([[aProduct()], 1]);
+    });
 
-      expect(products).toHaveLength(1);
-      expect(repository.find).toHaveBeenCalledWith({
-        where: { isActive: true, association: { isActive: true } },
+    it('lists active products of active associations, by name, 100 at most (BR6)', async () => {
+      await expect(service.findCatalog()).resolves.toEqual([[aProduct()], 1]);
+      expect(repository.findAndCount).toHaveBeenCalledWith({
+        where: active,
         relations: { association: true },
-        order: { name: 'ASC' },
+        order: { name: 'ASC', id: 'ASC' },
+        skip: 0,
+        take: 100,
       });
     });
 
     it('can keep the products of one association', async () => {
-      repository.find.mockResolvedValue([]);
+      await service.findCatalog({ association: 'bds-anglet' });
 
-      await service.findActive('bds-anglet');
-
-      expect(repository.find).toHaveBeenCalledWith(
+      expect(repository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
             isActive: true,
@@ -94,6 +103,46 @@ describe('ProductsService', () => {
           },
         }),
       );
+    });
+
+    it('looks for the words in the name OR the description', async () => {
+      await service.findCatalog({ q: 'mug' });
+
+      expect(repository.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: [
+            { ...active, name: Like('%mug%') },
+            { ...active, description: Like('%mug%') },
+          ],
+        }),
+      );
+    });
+
+    it('skips the previous pages', async () => {
+      await service.findCatalog({ page: 3, limit: 12 });
+
+      expect(repository.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 24, take: 12 }),
+      );
+    });
+
+    it.each([
+      ['price_asc', { price: 'ASC', name: 'ASC', id: 'ASC' }],
+      ['price_desc', { price: 'DESC', name: 'ASC', id: 'ASC' }],
+      ['newest', { createdAt: 'DESC', id: 'DESC' }],
+    ] as const)('sorts by %s', async (sort, order) => {
+      await service.findCatalog({ sort });
+
+      expect(repository.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({ order }),
+      );
+    });
+  });
+
+  describe('escapeLike', () => {
+    it('keeps %, _ and \\ as plain characters', () => {
+      expect(escapeLike('50%_off\\')).toBe('50\\%\\_off\\\\');
+      expect(escapeLike('sweat')).toBe('sweat');
     });
   });
 

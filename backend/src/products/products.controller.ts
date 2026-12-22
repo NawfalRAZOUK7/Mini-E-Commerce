@@ -11,16 +11,19 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
+import { CatalogQueryDto } from './dto/catalog-query.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { MAX_IMAGE_BYTES } from './product-image';
@@ -39,13 +42,19 @@ export class ProductsController {
     private readonly users: UsersService,
   ) {}
 
-  /** GET /api/products[?association=slug] -> 200 active products (of one association) */
+  /**
+   * GET /api/products?q=&association=&sort=&page=&limit= -> 200 one page of
+   * active products | 400 invalid parameter (#86). The body stays a plain
+   * array; the number of matching products is in the X-Total-Count header.
+   */
   @Public()
   @Get()
   async findAll(
-    @Query('association') association?: string,
+    @Query() query: CatalogQueryDto,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<PublicProduct[]> {
-    const products = await this.products.findActive(association || undefined);
+    const [products, total] = await this.products.findCatalog(query);
+    response.setHeader('X-Total-Count', String(total));
     return products.map(toPublicProduct);
   }
 
