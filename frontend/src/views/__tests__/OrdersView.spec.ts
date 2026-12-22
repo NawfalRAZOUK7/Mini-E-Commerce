@@ -185,4 +185,23 @@ describe('OrdersView', () => {
     await flushPromises()
     expect(wrapper.findAll('.order')).toHaveLength(2)
   })
+
+  it('filters the orders by step', async () => {
+    fetchMyOrdersMock.mockResolvedValue(orders)
+    const wrapper = await mountOrders()
+    await flushPromises()
+
+    const chip = (label: string) =>
+      wrapper.findAll('.filters button').find((b) => b.text() === label)!
+
+    await chip('Annulées').trigger('click')
+    expect(wrapper.findAll('.order')).toHaveLength(1)
+    expect(wrapper.get('.order').text()).toContain('Annulée')
+
+    await chip('Retirées').trigger('click')
+    expect(wrapper.text()).toContain('Aucune commande dans cette catégorie.')
+
+    await chip('En cours').trigger('click')
+    expect(wrapper.get('.order').text()).toContain('Commande n° 42')
+  })
 })
