@@ -54,9 +54,11 @@ const title = computed(() =>
     ? { start: 'Produits de', highlight: ownAssociation.value?.name ?? 'mon association' }
     : { start: 'Gestion des', highlight: 'produits' },
 )
-const lowStockCount = computed(
-  () => activeProducts.value.filter((p) => p.stock <= LOW_STOCK).length,
+/** #83: products to restock soon, the emptiest first. */
+const lowStock = computed(() =>
+  activeProducts.value.filter((p) => p.stock <= LOW_STOCK).sort((a, b) => a.stock - b.stock),
 )
+const lowStockCount = computed(() => lowStock.value.length)
 
 function messageOf(e: unknown, fallback: string): string {
   return e instanceof ApiError && (e.status === 400 || e.status === 0) ? e.message : fallback
@@ -181,6 +183,10 @@ onMounted(load)
           <dd>{{ removedProducts.length }}</dd>
         </div>
       </dl>
+
+      <UiAlert v-if="lowStockCount > 0" tone="warning" title="Stock à surveiller" class="low-alert">
+        {{ lowStock.map((p) => `${p.name} (${p.stock === 0 ? 'épuisé' : p.stock})`).join(' · ') }}
+      </UiAlert>
 
       <p v-if="activeProducts.length === 0" class="bo-state">
         {{
