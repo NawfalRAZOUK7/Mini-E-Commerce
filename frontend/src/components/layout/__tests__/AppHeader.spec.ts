@@ -22,6 +22,7 @@ const ROUTE_NAMES = [
   'admin-associations',
   'admin-users',
   'manager-products',
+  'manager-orders',
 ]
 
 const customer: User = {
@@ -93,6 +94,7 @@ describe('AppHeader', () => {
     const { wrapper } = await mountHeader({ ...customer, role: 'MANAGER', associationId: 1 })
 
     expect(wrapper.text()).toContain('Mes produits')
+    expect(wrapper.text()).toContain('Commandes')
     expect(wrapper.text()).not.toContain('Mes commandes')
     expect(wrapper.text()).not.toContain('Panier')
   })
