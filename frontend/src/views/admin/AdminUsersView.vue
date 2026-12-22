@@ -83,20 +83,22 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="admin">
-    <h1>Utilisateurs</h1>
-    <p class="muted">
-      Un manager gère les produits et les commandes de son association. Tu ne peux pas changer ton
-      propre rôle.
-    </p>
+  <section class="bo-page">
+    <header>
+      <h1 class="bo-title">Utilisateurs <span class="serif">et rôles</span></h1>
+      <p class="bo-lead">
+        Un manager gère les produits et les commandes de son association. Tu ne peux pas changer ton
+        propre rôle.
+      </p>
+    </header>
 
     <UiAlert v-if="notice" tone="success" dismissible @close="notice = null">{{ notice }}</UiAlert>
     <UiAlert v-if="error" tone="danger">{{ error }}</UiAlert>
 
-    <p v-if="loading" role="status" class="muted">Chargement des comptes…</p>
+    <p v-if="loading" role="status" class="bo-state">Chargement des comptes…</p>
 
-    <div v-else class="table-wrap">
-      <table class="table">
+    <div v-else class="bo-panel">
+      <table class="bo-table">
         <thead>
           <tr>
             <th scope="col">Nom</th>
@@ -170,43 +172,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.admin {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.admin h1 {
-  margin: 0;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.table th,
-.table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  vertical-align: middle;
-}
-
-.table th {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-muted);
-}
-
 .muted {
   color: var(--color-muted);
   font-size: 0.85rem;

@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { fetchAllOrders, updateOrderStatus } from '@/api/admin'
 import { ApiError } from '@/api/http'
 import type { AdminOrder, OrderStatus } from '@/api/types'
-import UiChip from '@/components/ui/UiChip.vue'
+import { UiAlert, UiBadge, UiButton, UiChip } from '@/components/ui'
 import { formatDate, formatPrice } from '@/utils/format'
 import { nextStaffStep, STATUS_LABELS } from '@/utils/orderStatus'
 
@@ -50,11 +50,20 @@ const shown = computed(() =>
     : orders.value.filter((order) => order.status === filter.value),
 )
 
+/** Title in two parts: the second one is drawn in the serif font. */
 const title = computed(() =>
   props.managerPage
-    ? `Commandes de ${orders.value[0]?.association.name ?? 'mon association'}`
-    : 'Toutes les commandes',
+    ? { start: 'Commandes de', highlight: orders.value[0]?.association.name ?? 'mon association' }
+    : { start: 'Toutes les', highlight: 'commandes' },
 )
+
+/** Colour of the status badge. */
+const STATUS_TONES: Record<OrderStatus, 'brand' | 'success' | 'neutral' | 'danger'> = {
+  CONFIRMED: 'brand',
+  READY: 'success',
+  PICKED_UP: 'neutral',
+  CANCELLED: 'danger',
+}
 
 async function load(): Promise<void> {
   loading.value = true
@@ -99,32 +108,44 @@ onMounted(load)
 </script>
 
 <template>
-  <section>
-    <h1>{{ title }}</h1>
+  <section class="bo-page">
+    <header>
+      <h1 class="bo-title">
+        {{ title.start }} <span class="serif">{{ title.highlight }}</span>
+      </h1>
+      <p class="bo-lead">
+        Prépare les commandes, puis marque-les prêtes et retirées : le client suit chaque étape.
+      </p>
+    </header>
 
-    <p v-if="loading" role="status" class="state">Chargement des commandes…</p>
+    <p v-if="loading" role="status" class="bo-state">Chargement des commandes…</p>
 
-    <div v-else-if="error" role="alert" class="state state--error">
+    <div v-else-if="error" role="alert" class="bo-state bo-state--error">
       <p>{{ error }}</p>
-      <button type="button" class="button" @click="load">Réessayer</button>
+      <UiButton @click="load">Réessayer</UiButton>
     </div>
 
-    <p v-else-if="orders.length === 0" class="state">Aucune commande pour le moment.</p>
+    <p v-else-if="orders.length === 0" class="bo-state">Aucune commande pour le moment.</p>
 
     <template v-else>
-      <p v-if="actionError" role="alert" class="state state--error">{{ actionError }}</p>
-      <dl class="stats">
-        <div>
+      <UiAlert v-if="actionError" tone="danger">{{ actionError }}</UiAlert>
+
+      <dl class="bo-stats stats">
+        <div class="bo-stat bo-stat--brand">
+          <dt>À préparer</dt>
+          <dd>{{ countOf('CONFIRMED') }}</dd>
+        </div>
+        <div class="bo-stat">
           <dt>Commandes confirmées</dt>
           <dd>{{ confirmed.length }}</dd>
         </div>
-        <div>
+        <div class="bo-stat">
           <dt>Chiffre d’affaires</dt>
           <dd>{{ formatPrice(revenue) }}</dd>
         </div>
       </dl>
 
-      <div class="filters" role="group" aria-label="Filtrer les commandes">
+      <div class="bo-filters filters" role="group" aria-label="Filtrer les commandes">
         <UiChip
           v-for="option in FILTERS"
           :key="option.value"
@@ -135,131 +156,70 @@ onMounted(load)
         </UiChip>
       </div>
 
-      <p v-if="shown.length === 0" class="state">Aucune commande dans cette catégorie.</p>
+      <p v-if="shown.length === 0" class="bo-state">Aucune commande dans cette catégorie.</p>
 
-      <table v-else class="table">
-        <thead>
-          <tr>
-            <th scope="col">N°</th>
-            <th scope="col">Date</th>
-            <th scope="col">Client</th>
-            <th v-if="!managerPage" scope="col">Association</th>
-            <th scope="col">Articles</th>
-            <th scope="col">Statut</th>
-            <th scope="col" class="num">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="order in shown" :key="order.id">
-            <td>{{ order.id }}</td>
-            <td>{{ formatDate(order.createdAt) }}</td>
-            <td>
-              {{ order.customer.firstName }} {{ order.customer.lastName }}
-              <span class="muted">{{ order.customer.email }}</span>
-            </td>
-            <td v-if="!managerPage">{{ order.association.name }}</td>
-            <td>
-              <span v-for="item in order.items" :key="item.productId" class="item">
-                {{ item.quantity }} × {{ item.name }}
-              </span>
-            </td>
-            <td>
-              {{ STATUS_LABELS[order.status] }}
-              <button
-                v-if="nextStaffStep(order.status)"
-                type="button"
-                class="button button--ghost step"
-                :disabled="updatingId === order.id"
-                @click="advance(order)"
-              >
-                {{ nextStaffStep(order.status)?.label }}
-              </button>
-            </td>
-            <td class="num">{{ formatPrice(order.totalAmount) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="bo-panel">
+        <table class="bo-table">
+          <thead>
+            <tr>
+              <th scope="col">N°</th>
+              <th scope="col">Date</th>
+              <th scope="col">Client</th>
+              <th v-if="!managerPage" scope="col">Association</th>
+              <th scope="col">Articles</th>
+              <th scope="col" class="num">Total</th>
+              <th scope="col">Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="order in shown" :key="order.id">
+              <td class="strong">{{ order.id }}</td>
+              <td class="bo-muted">{{ formatDate(order.createdAt) }}</td>
+              <td>
+                {{ order.customer.firstName }} {{ order.customer.lastName }}
+                <span class="bo-muted block">{{ order.customer.email }}</span>
+              </td>
+              <td v-if="!managerPage">{{ order.association.name }}</td>
+              <td class="bo-muted">
+                <span v-for="item in order.items" :key="item.productId" class="block">
+                  {{ item.quantity }} × {{ item.name }}
+                </span>
+              </td>
+              <td class="num strong">{{ formatPrice(order.totalAmount) }}</td>
+              <td>
+                <div class="status">
+                  <UiBadge :tone="STATUS_TONES[order.status]">
+                    {{ STATUS_LABELS[order.status] }}
+                  </UiBadge>
+                  <UiButton
+                    v-if="nextStaffStep(order.status)"
+                    size="sm"
+                    variant="secondary"
+                    class="step"
+                    :loading="updatingId === order.id"
+                    @click="advance(order)"
+                  >
+                    {{ nextStaffStep(order.status)?.label }}
+                  </UiButton>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
   </section>
 </template>
 
 <style scoped>
-.step {
-  margin-left: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  font-size: 0.8rem;
-}
-
-.state {
-  padding: var(--space-5);
-  text-align: center;
-  color: var(--color-muted);
-  background: var(--color-surface);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
-}
-
-.state--error {
-  color: var(--color-danger);
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.stats {
-  display: flex;
-  gap: var(--space-4);
-  margin: 0 0 var(--space-4);
-}
-
-.stats div {
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.stats dt {
-  color: var(--color-muted);
-  font-size: 0.85rem;
-}
-
-.stats dd {
-  margin: 0;
-  font-size: 1.4rem;
-  font-weight: 700;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-}
-
-.table th,
-.table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  vertical-align: top;
-}
-
-.table .num {
-  text-align: right;
-}
-
-.muted,
-.item {
+.block {
   display: block;
 }
 
-.muted {
-  color: var(--color-muted);
-  font-size: 0.85rem;
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 </style>

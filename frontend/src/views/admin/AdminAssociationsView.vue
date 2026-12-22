@@ -95,10 +95,15 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="admin">
-    <header class="admin__header">
-      <h1>Associations</h1>
-      <UiButton v-if="!editing" @click="open('new')">Nouvelle association</UiButton>
+  <section class="bo-page">
+    <header class="bo-head">
+      <div>
+        <h1 class="bo-title">Les <span class="serif">associations</span></h1>
+        <p class="bo-lead">
+          Les associations qui vendent sur la plateforme et leur lieu de retrait.
+        </p>
+      </div>
+      <UiButton v-if="!editing" size="lg" @click="open('new')">Nouvelle association</UiButton>
     </header>
 
     <UiAlert v-if="notice" tone="success" dismissible @close="notice = null">{{ notice }}</UiAlert>
@@ -147,7 +152,7 @@ onMounted(load)
       </div>
     </UiCard>
 
-    <p v-if="loading" role="status" class="muted">Chargement des associations…</p>
+    <p v-if="loading" role="status" class="bo-state">Chargement des associations…</p>
 
     <ul v-else class="list">
       <li v-for="association in associations" :key="association.id">
@@ -188,23 +193,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.admin {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.admin__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.admin__header h1 {
-  margin: 0;
-}
-
 .editor {
   display: flex;
   flex-direction: column;
