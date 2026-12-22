@@ -5,6 +5,8 @@ erDiagram
     USERS ||--o{ ORDERS : places
     ORDERS ||--|{ ORDER_ITEMS : contains
     PRODUCTS ||--o{ ORDER_ITEMS : "appears in"
+    PRODUCTS ||--o{ PRODUCT_VARIANTS : "comes in"
+    PRODUCT_VARIANTS |o--o{ ORDER_ITEMS : "is chosen in"
     ORDERS ||--o| PAYMENTS : "is paid by"
 
     USERS {
@@ -41,6 +43,15 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    PRODUCT_VARIANTS {
+        int id PK
+        int product_id FK
+        varchar label "UK with product_id"
+        decimal price_delta
+        int stock
+        boolean is_active
+        datetime created_at
+    }
     ORDERS {
         int id PK
         int user_id FK
@@ -56,6 +67,8 @@ erDiagram
         int id PK
         int order_id FK
         int product_id FK
+        int variant_id FK "nullable"
+        varchar variant_label
         int quantity
         decimal unit_price
     }

@@ -12,7 +12,8 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 - An **order** is prepared by exactly 1 **association**: a cart is split into one order per association (BR13).
 - An **order** contains 1..n **order items**.
 - An **order** has 0..1 **payment** (orders placed before v0.7.0 have none, BR15).
-- A **product** appears in 0..n order items.
+- A **product** has 0..n **variants** (sizes, colours), each with its own stock (BR16).
+- A **product** appears in 0..n order items; an order item names 0..1 variant.
 
 ## Tables
 
@@ -56,6 +57,18 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | is_active | BOOLEAN | NOT NULL, default `true` |
 | created_at / updated_at | DATETIME | NOT NULL |
 
+### `product_variants`
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | INT | PK, auto increment |
+| product_id | INT | FK → products.id, NOT NULL, ON DELETE CASCADE |
+| label | VARCHAR(60) | NOT NULL, UNIQUE with product_id ("M", "Noir") |
+| price_delta | DECIMAL(10,2) | NOT NULL, default 0 (added to the product price) |
+| stock | INT | NOT NULL, ≥ 0 |
+| is_active | BOOLEAN | NOT NULL, default `true` (false: no longer sold) |
+| created_at | DATETIME | NOT NULL |
+
 ### `orders`
 
 | Column | Type | Constraints |
@@ -75,6 +88,8 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | id | INT | PK, auto increment |
 | order_id | INT | FK → orders.id, NOT NULL, ON DELETE CASCADE |
 | product_id | INT | FK → products.id, NOT NULL |
+| variant_id | INT | FK → product_variants.id, NULL, ON DELETE SET NULL (BR16) |
+| variant_label | VARCHAR(60) | NULL (label snapshot, like the price) |
 | quantity | INT | NOT NULL, ≥ 1 |
 | unit_price | DECIMAL(10,2) | NOT NULL (price snapshot, see BR7) |
 
@@ -95,7 +110,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 
 | | Location | Content |
 |---|---|---|
-| Entities | `backend/src/{associations,users,products,orders,payments}/*.entity.ts` | The model above, as TypeORM classes |
+| Entities | `backend/src/{associations,users,products,orders,payments}/*.entity.ts` (variants: `products/product-variant.entity.ts`) | The model above, as TypeORM classes |
 | Migrations | `db/migrations/` | Generated from the entities (`npm run migration:generate`), reviewed, then committed |
 | Seeds | `db/seeds/` | 6 associations, 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations, one of them out of stock |
 

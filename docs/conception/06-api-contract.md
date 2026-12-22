@@ -18,13 +18,15 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | PATCH | `/associations/:id` | Admin | Update it; `isActive: false` hides it and its products (BR11) | 200 |
 | GET | `/users` | Admin | Every account with its role and association | 200 |
 | PATCH | `/users/:id/role` | Admin | `{ role, associationId? }`; a manager needs an active association (BR11); never my own role (400) | 200 |
-| GET | `/products` | Public | One page of the active products of active associations, each with its `association` (id, name, slug, initials). Optional `?q=` (words in the name or description), `?association=<slug>`, `?sort=name\|price_asc\|price_desc\|newest`, `?page=` (from 1), `?limit=` (1–100, default 100). The body is an array; the number of matching products is in the `X-Total-Count` header. 400 for an invalid or unknown parameter | 200 |
+| GET | `/products` | Public | One page of the active products of active associations, each with its `association` (id, name, slug, initials) and its active `variants` (id, label, priceDelta, stock). Optional `?q=` (words in the name or description), `?association=<slug>`, `?sort=name\|price_asc\|price_desc\|newest`, `?page=` (from 1), `?limit=` (1–100, default 100). The body is an array; the number of matching products is in the `X-Total-Count` header. 400 for an invalid or unknown parameter | 200 |
 | GET | `/products/manage` | Admin, manager | Every product I can manage, active or not: all for an admin, those of my association for a manager (BR12) | 200 |
 | GET | `/products/:id` | Public | Product details, with its `association` | 200 |
 | POST | `/products` | Admin, manager | Create a product. Admin: `associationId` required. Manager: own association (default), 403 for another one | 201 |
 | PATCH | `/products/:id` | Admin, manager | Update a product (only the fields sent; `isActive: true` reactivates it). Manager: own association only, 403 otherwise | 200 |
 | DELETE | `/products/:id` | Admin, manager | Deactivate a product. Manager: own association only, 403 otherwise | 204 |
 | POST | `/products/:id/image` | Admin, manager | Upload the product photo (multipart field `image`): JPEG, PNG or WebP checked by its bytes, 2 MB max (413 above, 400 for another type). Sets `imageUrl` to `/api/uploads/<uuid>.<ext>` and removes the previous photo. Manager: own association only | 201 |
+| POST | `/products/:id/variants` | Admin, manager | Add a variant `{ label, stock, priceDelta? }` (BR16). Returns every variant of the product. 409 if the label exists (any case), 400 if price + priceDelta < 0. Manager: own association only | 201 |
+| PATCH | `/products/:id/variants/:variantId` | Admin, manager | Change `label`, `stock`, `priceDelta` or `isActive` (false: no longer sold). Returns every variant; the product stock becomes the sum of the active ones | 200 |
 | GET | `/api/uploads/<file>` | Public | The photo itself, served by Nginx from the `uploads` volume (not by the API) | 200 |
 | POST | `/orders` | Customer | Checkout with a payment token: returns **one paid order per association** of the cart (BR13, BR15; 402 card declined) | 201 |
 | GET | `/orders/me` | Customer | My orders, each with its `association` (and pickup location) | 200 |
@@ -64,7 +66,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 ```json
 // request (prices are NOT sent, see BR3; no card number, only a test token, see BR15)
 {
-  "items": [ { "productId": 1, "quantity": 2 }, { "productId": 4, "quantity": 1 } ],
+  "items": [ { "productId": 1, "variantId": 3, "quantity": 2 }, { "productId": 4, "quantity": 1 } ],
   "paymentToken": "tok_visa"
 }
 
@@ -76,7 +78,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
     "totalAmount": 70.00,
     "createdAt": "2026-11-20T14:05:00Z",
     "association": { "id": 1, "name": "BDE Sciences", "slug": "bde-sciences", "initials": "BDE", "pickupLocation": "Local du BDE, bâtiment Sciences" },
-    "items": [ { "productId": 1, "name": "BDE Hoodie", "quantity": 2, "unitPrice": 35.00 } ],
+    "items": [ { "productId": 1, "variantId": 3, "variantLabel": "M", "name": "BDE Hoodie", "quantity": 2, "unitPrice": 35.00 } ],
     "payment": { "reference": "pay_3f9a1c0d7e2b4a61", "brand": "visa", "status": "PAID", "refundedAt": null }
   },
   {
@@ -85,7 +87,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
     "totalAmount": 8.00,
     "createdAt": "2026-11-20T14:05:00Z",
     "association": { "id": 2, "name": "BDS Anglet", "slug": "bds-anglet", "initials": "BDS", "pickupLocation": "Gymnase du campus, accueil" },
-    "items": [ { "productId": 4, "name": "Mug", "quantity": 1, "unitPrice": 8.00 } ],
+    "items": [ { "productId": 4, "variantId": null, "variantLabel": null, "name": "Mug", "quantity": 1, "unitPrice": 8.00 } ],
     "payment": { "reference": "pay_3f9a1c0d7e2b4a61", "brand": "visa", "status": "PAID", "refundedAt": null }
   }
 ]
