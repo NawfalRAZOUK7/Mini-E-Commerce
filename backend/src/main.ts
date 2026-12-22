@@ -1,14 +1,25 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule, ObserveInstrument } from './app.module';
 import { httpMetricsMiddleware } from './monitoring/metrics';
+import { uploadsDir, UPLOADS_URL } from './products/product-image';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     instrument: ObserveInstrument,
   });
 
   app.setGlobalPrefix('api');
+
+  // Product photos (#82). Nginx serves them itself in Docker; this covers development
+  app.useStaticAssets(uploadsDir(), {
+    prefix: UPLOADS_URL,
+    index: false,
+    dotfiles: 'deny',
+    maxAge: '7d',
+    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+  });
 
   // Times every request for Prometheus (GET /api/metrics)
   app.use(httpMetricsMiddleware);

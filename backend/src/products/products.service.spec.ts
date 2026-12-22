@@ -3,6 +3,9 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Repository } from 'typeorm';
 import type { AssociationsService } from '../associations/associations.service';
 import { UserRole } from '../users/user.entity';
@@ -310,6 +313,60 @@ describe('ProductsService', () => {
       await expect(service.findManageable(orphan)).rejects.toThrow(
         ForbiddenException,
       );
+    });
+  });
+
+  describe('setImage (#82)', () => {
+    const png = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2,
+    ]);
+    let dir: string;
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'uploads-'));
+      process.env.UPLOADS_DIR = dir;
+    });
+    afterEach(() => {
+      delete process.env.UPLOADS_DIR;
+    });
+
+    it('saves the photo under a random name and points imageUrl at it', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct());
+
+      const product = await service.setImage(1, png, manager);
+
+      expect(product.imageUrl).toMatch(/^\/api\/uploads\/[0-9a-f-]{36}\.png$/);
+      expect(readdirSync(dir)).toEqual([product.imageUrl!.split('/').pop()]);
+    });
+
+    it('removes the previous uploaded photo', async () => {
+      writeFileSync(join(dir, 'old.png'), png);
+      repository.findOneBy.mockResolvedValue(
+        aProduct({ imageUrl: '/api/uploads/old.png' }),
+      );
+
+      await service.setImage(1, png, admin);
+
+      expect(existsSync(join(dir, 'old.png'))).toBe(false);
+      expect(readdirSync(dir)).toHaveLength(1);
+    });
+
+    it('refuses a file that is not a JPEG, PNG or WebP (400), whatever its name', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct());
+
+      await expect(
+        service.setImage(1, Buffer.from('<svg onload="alert(1)">'), admin),
+      ).rejects.toThrow(BadRequestException);
+      expect(readdirSync(dir)).toEqual([]);
+    });
+
+    it('refuses a manager of another association (403) and writes nothing', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct({ associationId: 2 }));
+
+      await expect(service.setImage(1, png, manager)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(readdirSync(dir)).toEqual([]);
     });
   });
 });

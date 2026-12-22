@@ -5,12 +5,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { Repository } from 'typeorm';
 import { AssociationsService } from '../associations/associations.service';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { detectImageType, uploadsDir, UPLOADS_URL } from './product-image';
 import { Product } from './product.entity';
 
 @Injectable()
@@ -106,6 +110,37 @@ export class ProductsService {
     }
     this.products.merge(product, dto);
     return this.products.save(product);
+  }
+
+  /**
+   * #82: saves the photo of a product under a random name and points imageUrl at it.
+   * Only JPEG, PNG and WebP, checked from the bytes themselves; the previous uploaded
+   * photo of the product is removed.
+   */
+  async setImage(id: number, bytes: Buffer, actor: Actor): Promise<Product> {
+    const product = await this.findById(id);
+    this.assertCanManage(product, actor);
+    const type = detectImageType(bytes);
+    if (!type) {
+      throw new BadRequestException(
+        'The image must be a JPEG, PNG or WebP file',
+      );
+    }
+
+    const dir = uploadsDir();
+    await mkdir(dir, { recursive: true });
+    const name = `${randomUUID()}.${type}`;
+    await writeFile(join(dir, name), bytes);
+
+    const previous = product.imageUrl;
+    product.imageUrl = `${UPLOADS_URL}${name}`;
+    const saved = await this.products.save(product);
+
+    if (previous?.startsWith(UPLOADS_URL)) {
+      // basename(): never follow a path out of the uploads folder
+      await unlink(join(dir, basename(previous))).catch(() => undefined);
+    }
+    return saved;
   }
 
   /**
