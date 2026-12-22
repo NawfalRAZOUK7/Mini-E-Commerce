@@ -11,6 +11,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 - A **user** places 0..n **orders**; an order belongs to exactly 1 user.
 - An **order** is prepared by exactly 1 **association**: a cart is split into one order per association (BR13).
 - An **order** contains 1..n **order items**.
+- An **order** has 0..1 **payment** (orders placed before v0.7.0 have none, BR15).
 - A **product** appears in 0..n order items.
 
 ## Tables
@@ -77,11 +78,24 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | quantity | INT | NOT NULL, ≥ 1 |
 | unit_price | DECIMAL(10,2) | NOT NULL (price snapshot, see BR7) |
 
+### `payments`
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | INT | PK, auto increment |
+| order_id | INT | FK → orders.id, NOT NULL, UNIQUE, ON DELETE CASCADE |
+| reference | VARCHAR(40) | NOT NULL (same for the orders paid in one checkout) |
+| brand | VARCHAR(20) | NOT NULL (`visa`, `mastercard`: never the card number, BR5) |
+| amount | DECIMAL(10,2) | NOT NULL (the total of the order) |
+| status | ENUM('PAID','REFUNDED') | NOT NULL, default `PAID` |
+| created_at | DATETIME | NOT NULL |
+| refunded_at | DATETIME | NULL until the order is cancelled |
+
 ## Migrations and seeds
 
 | | Location | Content |
 |---|---|---|
-| Entities | `backend/src/{associations,users,products,orders}/*.entity.ts` | The model above, as TypeORM classes |
+| Entities | `backend/src/{associations,users,products,orders,payments}/*.entity.ts` | The model above, as TypeORM classes |
 | Migrations | `db/migrations/` | Generated from the entities (`npm run migration:generate`), reviewed, then committed |
 | Seeds | `db/seeds/` | 6 associations, 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations, one of them out of stock |
 
