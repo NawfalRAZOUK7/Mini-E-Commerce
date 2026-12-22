@@ -3,13 +3,18 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
-import { cancelOrder, fetchMyOrders } from '@/api/orders'
+import { cancelOrder, fetchInvoice, fetchMyOrders } from '@/api/orders'
 import type { Order } from '@/api/types'
 import OrdersView from '../OrdersView.vue'
 
 vi.mock('@/api/orders', () => ({
   fetchMyOrders: vi.fn<typeof fetchMyOrders>(),
   cancelOrder: vi.fn<typeof cancelOrder>(),
+  fetchInvoice: vi.fn<typeof fetchInvoice>(),
+}))
+vi.mock('@/utils/download', async (original) => ({
+  ...(await original<typeof import('@/utils/download')>()),
+  saveFile: vi.fn<typeof import('@/utils/download').saveFile>(),
 }))
 const fetchMyOrdersMock = vi.mocked(fetchMyOrders)
 
@@ -230,5 +235,22 @@ describe('OrdersView', () => {
     expect(payments[0]).toBe('Payée par carte Visa · réf. pay_abc')
     expect(payments[1]).toContain('Remboursée le')
     expect(payments[1]).toContain('pay_def')
+  })
+
+  it('downloads the invoice of an order', async () => {
+    const { saveFile } = await import('@/utils/download')
+    const pdf = new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    vi.mocked(fetchInvoice).mockResolvedValue(pdf)
+    fetchMyOrdersMock.mockResolvedValue(orders)
+    const wrapper = await mountOrders()
+    await flushPromises()
+
+    await wrapper
+      .get('button[aria-label="Télécharger la facture de la commande n° 42"]')
+      .trigger('click')
+    await flushPromises()
+
+    expect(fetchInvoice).toHaveBeenCalledWith(42)
+    expect(saveFile).toHaveBeenCalledWith(pdf, expect.stringMatching(/^FAC-\d{4}-000042\.pdf$/))
   })
 })

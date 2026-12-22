@@ -3,12 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { ApiError } from '@/api/http'
-import { cancelOrder, fetchMyOrders } from '@/api/orders'
+import { cancelOrder, fetchInvoice, fetchMyOrders } from '@/api/orders'
 import type { Order, OrderStatus } from '@/api/types'
 import ProductArt from '@/components/ProductArt.vue'
 import { UiBadge, UiButton, UiChip } from '@/components/ui'
 import { formatDate, formatPrice } from '@/utils/format'
 import { STATUS_LABELS } from '@/utils/orderStatus'
+import { invoiceFilename, saveFile } from '@/utils/download'
 import { brandLabel } from '@/utils/payment'
 import { ART_TINTS, productArtKind } from '@/utils/productArt'
 
@@ -71,6 +72,24 @@ const STATUS_TONES: Record<OrderStatus, 'brand' | 'success' | 'neutral' | 'dange
 
 /** At most this many product thumbnails per order. */
 const THUMBNAILS = 4
+
+/** Order whose invoice is being downloaded. */
+const downloadingId = ref<number | null>(null)
+
+async function downloadInvoice(order: Order): Promise<void> {
+  downloadingId.value = order.id
+  cancelError.value = null
+  try {
+    saveFile(await fetchInvoice(order.id), invoiceFilename(order))
+  } catch (e) {
+    cancelError.value =
+      e instanceof ApiError && e.status === 0
+        ? e.message
+        : 'La facture n’a pas pu être téléchargée.'
+  } finally {
+    downloadingId.value = null
+  }
+}
 
 /** Order waiting for a second click on "Confirmer l’annulation". */
 const confirmingId = ref<number | null>(null)
@@ -204,16 +223,27 @@ onMounted(load)
             </li>
           </ol>
 
-          <UiButton
-            v-if="order.status === 'CONFIRMED'"
-            variant="secondary"
-            class="order__cancel"
-            :class="{ 'order__cancel--confirm': confirmingId === order.id }"
-            :loading="cancellingId === order.id"
-            @click="cancel(order)"
-          >
-            {{ confirmingId === order.id ? 'Confirmer l’annulation' : 'Annuler la commande' }}
-          </UiButton>
+          <div class="order__actions">
+            <UiButton
+              variant="ghost"
+              class="order__invoice"
+              :loading="downloadingId === order.id"
+              :aria-label="`Télécharger la facture de la commande n° ${order.id}`"
+              @click="downloadInvoice(order)"
+            >
+              Facture PDF
+            </UiButton>
+            <UiButton
+              v-if="order.status === 'CONFIRMED'"
+              variant="secondary"
+              class="order__cancel"
+              :class="{ 'order__cancel--confirm': confirmingId === order.id }"
+              :loading="cancellingId === order.id"
+              @click="cancel(order)"
+            >
+              {{ confirmingId === order.id ? 'Confirmer l’annulation' : 'Annuler la commande' }}
+            </UiButton>
+          </div>
         </li>
       </ul>
     </template>
@@ -424,8 +454,11 @@ onMounted(load)
   color: var(--color-muted);
 }
 
-.order__cancel {
+.order__actions {
   margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .order__cancel--confirm {
