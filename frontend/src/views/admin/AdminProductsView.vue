@@ -12,6 +12,7 @@ import { fetchAssociations } from '@/api/associations'
 import { ApiError } from '@/api/http'
 import type { Association, ManagedProduct, Product, ProductInput } from '@/api/types'
 import ProductForm from '@/components/admin/ProductForm.vue'
+import { UiAlert, UiBadge, UiButton } from '@/components/ui'
 import { formatPrice } from '@/utils/format'
 
 /**
@@ -47,10 +48,14 @@ const removedProducts = computed(() => products.value.filter((p) => !p.isActive)
 
 /** The manager's association (name shown in the title). */
 const ownAssociation = computed(() => associations.value.find((a) => a.id === props.associationId))
+/** Title in two parts: the second one is drawn in the serif font. */
 const title = computed(() =>
   isManagerPage.value
-    ? `Produits de ${ownAssociation.value?.name ?? 'mon association'}`
-    : 'Gestion des produits',
+    ? { start: 'Produits de', highlight: ownAssociation.value?.name ?? 'mon association' }
+    : { start: 'Gestion des', highlight: 'produits' },
+)
+const lowStockCount = computed(
+  () => activeProducts.value.filter((p) => p.stock <= LOW_STOCK).length,
 )
 
 function messageOf(e: unknown, fallback: string): string {
@@ -129,21 +134,29 @@ onMounted(load)
 </script>
 
 <template>
-  <section>
-    <header class="toolbar">
-      <h1>{{ title }}</h1>
-      <button v-if="!editing" type="button" class="button" @click="startEditing('new')">
-        Nouveau produit
-      </button>
+  <section class="bo-page">
+    <header class="bo-head">
+      <div>
+        <h1 class="bo-title">
+          {{ title.start }} <span class="serif">{{ title.highlight }}</span>
+        </h1>
+        <p class="bo-lead">
+          {{
+            isManagerPage
+              ? 'Les produits que ton association vend sur la plateforme.'
+              : 'Les produits de toutes les associations.'
+          }}
+        </p>
+      </div>
+      <UiButton v-if="!editing" size="lg" @click="startEditing('new')">Nouveau produit</UiButton>
     </header>
 
-    <p v-if="notice" role="status" class="notice">{{ notice }}</p>
-    <p v-if="error" role="alert" class="form__error">{{ error }}</p>
+    <UiAlert v-if="notice" tone="success">{{ notice }}</UiAlert>
+    <UiAlert v-if="error" tone="danger">{{ error }}</UiAlert>
 
     <ProductForm
       v-if="editing"
       :key="editing === 'new' ? 'new' : editing.id"
-      class="editor"
       :product="editing === 'new' ? null : editing"
       :associations="associations"
       :submitting="saving"
@@ -151,10 +164,25 @@ onMounted(load)
       @cancel="editing = null"
     />
 
-    <p v-if="loading" role="status" class="state">Chargement des produits…</p>
+    <p v-if="loading" role="status" class="bo-state">Chargement des produits…</p>
 
     <template v-else>
-      <p v-if="activeProducts.length === 0" class="state">
+      <dl class="bo-stats">
+        <div class="bo-stat bo-stat--brand">
+          <dt>Produits en vente</dt>
+          <dd>{{ activeProducts.length }}</dd>
+        </div>
+        <div class="bo-stat" :class="{ 'bo-stat--danger': lowStockCount > 0 }">
+          <dt>Stock faible (≤ {{ LOW_STOCK }})</dt>
+          <dd>{{ lowStockCount }}</dd>
+        </div>
+        <div class="bo-stat">
+          <dt>Retirés du catalogue</dt>
+          <dd>{{ removedProducts.length }}</dd>
+        </div>
+      </dl>
+
+      <p v-if="activeProducts.length === 0" class="bo-state">
         {{
           isManagerPage
             ? 'Ton association n’a encore aucun produit en vente.'
@@ -162,61 +190,72 @@ onMounted(load)
         }}
       </p>
 
-      <table v-else class="table">
-        <thead>
-          <tr>
-            <th scope="col">Produit</th>
-            <th v-if="!isManagerPage" scope="col">Association</th>
-            <th scope="col" class="num">Prix</th>
-            <th scope="col" class="num">Stock</th>
-            <th scope="col"><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="product in activeProducts" :key="product.id">
-            <td>{{ product.name }}</td>
-            <td v-if="!isManagerPage">{{ product.association.name }}</td>
-            <td class="num">{{ formatPrice(product.price) }}</td>
-            <td class="num" :class="{ low: product.stock <= LOW_STOCK }">{{ product.stock }}</td>
-            <td class="actions">
-              <button type="button" class="button button--ghost" @click="startEditing(product)">
-                Modifier
-              </button>
-              <button
-                type="button"
-                class="button button--ghost danger"
-                :aria-label="
-                  confirmingId === product.id
-                    ? `Confirmer la suppression de ${product.name}`
-                    : `Supprimer ${product.name}`
-                "
-                @click="remove(product)"
-              >
-                {{ confirmingId === product.id ? 'Confirmer ?' : 'Supprimer' }}
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="bo-panel">
+        <table class="bo-table">
+          <thead>
+            <tr>
+              <th scope="col">Produit</th>
+              <th v-if="!isManagerPage" scope="col">Association</th>
+              <th scope="col" class="num">Prix</th>
+              <th scope="col" class="num">Stock</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="product in activeProducts" :key="product.id">
+              <td class="strong">{{ product.name }}</td>
+              <td v-if="!isManagerPage">{{ product.association.name }}</td>
+              <td class="num">{{ formatPrice(product.price) }}</td>
+              <td class="num">
+                <UiBadge v-if="product.stock <= LOW_STOCK" tone="danger" class="low">
+                  {{ product.stock }}
+                </UiBadge>
+                <template v-else>{{ product.stock }}</template>
+              </td>
+              <td>
+                <div class="actions">
+                  <UiButton size="sm" variant="secondary" @click="startEditing(product)">
+                    Modifier
+                  </UiButton>
+                  <UiButton
+                    size="sm"
+                    :variant="confirmingId === product.id ? 'danger' : 'ghost'"
+                    :aria-label="
+                      confirmingId === product.id
+                        ? `Confirmer la suppression de ${product.name}`
+                        : `Supprimer ${product.name}`
+                    "
+                    @click="remove(product)"
+                  >
+                    {{ confirmingId === product.id ? 'Confirmer ?' : 'Supprimer' }}
+                  </UiButton>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-      <section v-if="removedProducts.length > 0" class="removed" aria-labelledby="removed-title">
-        <h2 id="removed-title">Retirés du catalogue</h2>
+      <section
+        v-if="removedProducts.length > 0"
+        class="bo-panel removed"
+        aria-labelledby="removed-title"
+      >
+        <h2 id="removed-title" class="bo-panel__title">Retirés du catalogue</h2>
         <ul class="removed__list">
           <li v-for="product in removedProducts" :key="product.id" class="removed__item">
             <span>
               {{ product.name }}
-              <span v-if="!isManagerPage" class="removed__asso"
-                >· {{ product.association.name }}</span
-              >
+              <span v-if="!isManagerPage" class="bo-muted">· {{ product.association.name }}</span>
             </span>
-            <button
-              type="button"
-              class="button button--ghost"
+            <UiButton
+              size="sm"
+              variant="secondary"
               :aria-label="`Remettre en vente ${product.name}`"
               @click="reactivate(product)"
             >
               Remettre en vente
-            </button>
+            </UiButton>
           </li>
         </ul>
       </section>
@@ -225,89 +264,16 @@ onMounted(load)
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
-.toolbar h1 {
-  margin: 0;
-}
-
-.notice {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  background: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-.editor {
-  margin-bottom: var(--space-5);
-}
-
-.state {
-  padding: var(--space-5);
-  text-align: center;
-  color: var(--color-muted);
-  background: var(--color-surface);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.table th,
-.table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-}
-
-.table .num {
-  text-align: right;
-}
-
-.low {
-  color: var(--color-danger);
-  font-weight: 700;
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
 }
 
-.danger {
-  color: var(--color-danger);
-  border-color: var(--color-danger);
-}
-
-.removed {
-  margin-top: var(--space-5);
-}
-
-.removed h2 {
-  font-size: 1.05rem;
-  margin: 0 0 var(--space-2);
-  color: var(--color-muted);
-}
-
 .removed__list {
   list-style: none;
   margin: 0;
-  padding: 0;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
+  padding: 0 20px 12px;
 }
 
 .removed__item {
@@ -315,16 +281,12 @@ onMounted(load)
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: 12px 0;
   color: var(--color-muted);
 }
 
 .removed__item + .removed__item {
-  border-top: 1px dashed var(--color-border);
-}
-
-.removed__asso {
-  font-size: 0.9em;
+  border-top: 1px solid var(--color-border);
 }
 
 .sr-only {
