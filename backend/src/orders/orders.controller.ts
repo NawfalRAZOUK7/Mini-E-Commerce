@@ -8,6 +8,7 @@ import {
   Post,
   StreamableFile,
 } from '@nestjs/common';
+import { toOrdersCsv } from './orders-csv';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -78,6 +79,22 @@ export class OrdersController {
     @CurrentUser() user: JwtPayload,
   ): Promise<AdminOrderResponse[]> {
     return this.orders.findForStaff(await this.users.findActor(user.sub));
+  }
+
+  /**
+   * GET /api/orders/export -> 200 CSV file of the same orders as GET /orders (#83)
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Get('export')
+  async export(@CurrentUser() user: JwtPayload): Promise<StreamableFile> {
+    const orders = await this.orders.findForStaff(
+      await this.users.findActor(user.sub),
+    );
+    const day = new Date().toISOString().slice(0, 10);
+    return new StreamableFile(Buffer.from(toOrdersCsv(orders), 'utf8'), {
+      type: 'text/csv; charset=utf-8',
+      disposition: `attachment; filename="commandes-${day}.csv"`,
+    });
   }
 
   /**
