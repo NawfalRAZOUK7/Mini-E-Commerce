@@ -188,6 +188,17 @@ jobs:
           curl -fsS "$api/orders/export" -H "Authorization: Bearer $manager_token" -o orders.csv
           head -1 orders.csv | grep -q "Commande;Date;Client"
 
+          echo "14. The manager uploads a product photo, Nginx serves it from the volume (#82)"
+          printf '\x89PNG\r\n\x1a\nsmoke-test' > photo.png
+          own=$(curl -fsS "$api/products/manage" -H "Authorization: Bearer $manager_token" | jq '.[0].id')
+          image=$(curl -fsS -X POST "$api/products/$own/image" \
+            -H "Authorization: Bearer $manager_token" -F "image=@photo.png;type=image/png" \
+            | jq -r .imageUrl)
+          test "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$web$image")" = "200 image/png"
+          echo '<script>alert(1)</script>' > fake.png
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products/$own/image" \
+            -H "Authorization: Bearer $manager_token" -F "image=@fake.png;type=image/png")" = "400"
+
           echo "All smoke tests passed"
 
       - name: Show the container logs (on failure)

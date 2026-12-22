@@ -54,7 +54,9 @@ async function send(
   accept: string,
 ): Promise<Response> {
   const headers: Record<string, string> = { Accept: accept }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = body instanceof FormData
+  // FormData: the browser writes the multipart Content-Type itself (with its boundary)
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   const token = options.getToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -64,7 +66,7 @@ async function send(
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'Le serveur est injoignable. Réessayez dans un instant.')
@@ -88,6 +90,11 @@ export async function request<T>(method: HttpMethod, path: string, body?: unknow
 /** GET of a file (a PDF...): the body as a Blob, with the token like any other call. */
 export async function requestFile(path: string, accept: string): Promise<Blob> {
   return (await send('GET', path, undefined, accept)).blob()
+}
+
+/** POST of a multipart form (a file upload), answered with JSON. */
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  return (await (await send('POST', path, form, 'application/json')).json()) as T
 }
 
 export const api = {

@@ -24,6 +24,8 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | POST | `/products` | Admin, manager | Create a product. Admin: `associationId` required. Manager: own association (default), 403 for another one | 201 |
 | PATCH | `/products/:id` | Admin, manager | Update a product (only the fields sent; `isActive: true` reactivates it). Manager: own association only, 403 otherwise | 200 |
 | DELETE | `/products/:id` | Admin, manager | Deactivate a product. Manager: own association only, 403 otherwise | 204 |
+| POST | `/products/:id/image` | Admin, manager | Upload the product photo (multipart field `image`): JPEG, PNG or WebP checked by its bytes, 2 MB max (413 above, 400 for another type). Sets `imageUrl` to `/api/uploads/<uuid>.<ext>` and removes the previous photo. Manager: own association only | 201 |
+| GET | `/api/uploads/<file>` | Public | The photo itself, served by Nginx from the `uploads` volume (not by the API) | 200 |
 | POST | `/orders` | Customer | Checkout with a payment token: returns **one paid order per association** of the cart (BR13, BR15; 402 card declined) | 201 |
 | GET | `/orders/me` | Customer | My orders, each with its `association` (and pickup location) | 200 |
 | GET | `/orders` | Admin, manager | Orders with their `customer` (id, email, first and last name): all for an admin, those of my association for a manager | 200 |

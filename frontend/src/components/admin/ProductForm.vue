@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 
 import type { Association, Product, ProductInput } from '@/api/types'
 
@@ -12,15 +12,50 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  submit: [input: ProductInput]
+  /** image: a new photo to upload once the product is saved (#82). */
+  submit: [input: ProductInput, image: File | null]
   cancel: []
 }>()
+
+/** Same limits as the API: it checks the bytes again. */
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024
+
+const image = ref<File | null>(null)
+const imageProblem = ref<string | null>(null)
+/** Local preview of the chosen photo (object URL freed when replaced). */
+const preview = ref<string | null>(null)
+const shownImage = computed(() => preview.value ?? props.product?.imageUrl ?? null)
+
+function onImage(event: Event): void {
+  const file = (event.target as HTMLInputElement).files?.[0] ?? null
+  imageProblem.value = null
+  if (preview.value) URL.revokeObjectURL(preview.value)
+  preview.value = null
+  image.value = null
+  if (!file) return
+  if (!IMAGE_TYPES.includes(file.type)) {
+    imageProblem.value = 'La photo doit être un fichier JPEG, PNG ou WebP.'
+    return
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    imageProblem.value = 'La photo fait au plus 2 Mo.'
+    return
+  }
+  image.value = file
+  preview.value = URL.createObjectURL(file)
+}
+
+onBeforeUnmount(() => {
+  if (preview.value) URL.revokeObjectURL(preview.value)
+})
 
 const form = reactive({
   name: props.product?.name ?? '',
   description: props.product?.description ?? '',
   price: props.product ? String(props.product.price) : '',
   stock: props.product ? String(props.product.stock) : '',
+  // Kept as it is: the photo is changed by uploading a file (#82)
   imageUrl: props.product?.imageUrl ?? '',
   // A single association is chosen for the user
   associationId:
@@ -62,8 +97,12 @@ function submit(): void {
     problem.value = result
     return
   }
+  if (imageProblem.value) {
+    problem.value = imageProblem.value
+    return
+  }
   problem.value = null
-  emit('submit', result)
+  emit('submit', result, image.value)
 }
 </script>
 
@@ -104,10 +143,19 @@ function submit(): void {
       </label>
     </div>
 
-    <label class="field">
-      Image (URL, facultatif)
-      <input v-model="form.imageUrl" name="imageUrl" type="url" maxlength="500" />
-    </label>
+    <div class="photo">
+      <img v-if="shownImage" :src="shownImage" alt="" class="photo__preview" />
+      <label class="field photo__field">
+        Photo (JPEG, PNG ou WebP, 2 Mo max, facultatif)
+        <input
+          name="image"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          @change="onImage"
+        />
+      </label>
+    </div>
+    <p v-if="imageProblem" class="form__error">{{ imageProblem }}</p>
 
     <div class="product-form__actions">
       <button type="submit" class="button" :disabled="submitting">
@@ -126,6 +174,24 @@ function submit(): void {
 .product-form h2 {
   font-size: 1.15rem;
   margin: 0;
+}
+
+.photo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.photo__preview {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius);
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+}
+
+.photo__field {
+  flex: 1;
 }
 
 .product-form__actions {

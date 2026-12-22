@@ -117,3 +117,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: an invoice is simple text and lines; no new dependency, no font file, a file of a few kilobytes, and the writer is fully unit-tested (exact cross-reference offsets, escaping, WinAnsi characters such as €).
 - **Consequence**: only Latin characters are supported (others print as "?"), which covers French names. A richer layout would justify a library later.
 
+### D19 — Product photos in a Docker volume, served by Nginx
+
+- **Context**: the staff wants to upload a photo instead of pasting a URL (#82). The photos must survive a new deployment and not slow the API.
+- **Decision**: the API checks the file (2 MB max, JPEG/PNG/WebP recognised by its first bytes, never by its name) and writes it under a random name in a named volume `uploads`. The same volume is mounted read-only in the frontend container, where Nginx serves `/api/uploads/` with a 7-day cache and `nosniff`. Without Docker, the API serves the folder itself.
+- **Why**: no external storage service to create or pay for; a volume keeps the files across `docker compose up --build`; Nginx serves static files far better than Node. Random names and the byte check stop path tricks and HTML or SVG files posing as images.
+- **Consequence**: one server only (a volume is local); with several backend replicas, an object store (S3, MinIO) would replace it. The volume must be included in the backups (#108).
+

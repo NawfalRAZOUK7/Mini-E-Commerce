@@ -45,6 +45,9 @@ services:
       SEED_MANAGER_PASSWORD: ${SEED_MANAGER_PASSWORD:-}
       OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
       OBSERVE_APP_SECRET: ${OBSERVE_APP_SECRET:-}
+    volumes:
+      # Product photos uploaded by the staff (#82)
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -56,6 +59,9 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
     restart: unless-stopped
+    volumes:
+      # Nginx serves the product photos itself, read-only (#82)
+      - uploads:/usr/share/nginx/uploads:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -104,5 +110,6 @@ services:
 
 volumes:
   db_data:
+  uploads:
   prometheus_data:
   grafana_data:

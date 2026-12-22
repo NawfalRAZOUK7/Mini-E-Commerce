@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,7 +11,10 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
@@ -19,6 +23,7 @@ import { UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { MAX_IMAGE_BYTES } from './product-image';
 import type { Product } from './product.entity';
 import { type PublicProduct, toPublicProduct } from './product.response';
 import { ProductsService } from './products.service';
@@ -84,6 +89,32 @@ export class ProductsController {
     @Body() dto: UpdateProductDto,
   ): Promise<Product> {
     return this.products.update(id, dto, await this.users.findActor(user.sub));
+  }
+
+  /**
+   * POST /api/products/:id/image (multipart, field "image") -> 201 product with its new imageUrl
+   * 400 no file or not a JPEG/PNG/WebP | 403 not my association | 404 | 413 over 2 MB (#82)
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Post(':id/image')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+    }),
+  )
+  async uploadImage(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+  ): Promise<Product> {
+    if (!file) {
+      throw new BadRequestException('Send the image in the "image" field');
+    }
+    return this.products.setImage(
+      id,
+      file.buffer,
+      await this.users.findActor(user.sub),
+    );
   }
 
   /** DELETE /api/products/:id -> 204 deactivated (soft delete, BR6) | 401 | 403 not my association | 404 */

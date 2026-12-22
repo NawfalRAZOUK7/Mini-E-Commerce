@@ -1,4 +1,4 @@
-import { api, requestFile } from './http'
+import { api, requestFile, upload } from './http'
 import type {
   AdminAssociation,
   AdminOrder,
@@ -28,6 +28,13 @@ export function createProduct(input: ProductInput): Promise<Product> {
 
 export function updateProduct(id: number, input: Partial<ProductInput>): Promise<Product> {
   return api.patch<Product>(`/products/${id}`, input)
+}
+
+/** POST /api/products/:id/image: JPEG, PNG or WebP up to 2 MB (#82); returns the product. */
+export function uploadProductImage(id: number, image: File): Promise<Product> {
+  const form = new FormData()
+  form.append('image', image)
+  return upload<Product>(`/products/${id}/image`, form)
 }
 
 /** Soft delete: the product leaves the catalog, past orders keep it (BR6). */
