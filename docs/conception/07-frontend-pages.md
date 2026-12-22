@@ -14,11 +14,12 @@
 | `/admin/orders` | All orders | Admin | UC9 |
 | `/admin/associations` | Associations | Admin | |
 | `/admin/users` | Users and roles | Admin | |
+| `/manager/orders` | Orders of my association: tabs to prepare and to hand over, status steps (same page as `/admin/orders`, BR14) | Manager | UC9 |
 | `/manager/products` | Products of my association (same page as `/admin/products`, BR12) | Manager | UC8 |
 
 ## Navigation
 
-- **Navbar**: Catalog · Cart (item count) · Log in / My account · Admin links (admins) · My products (managers, no cart)
+- **Navbar**: Catalog · Cart (item count) · Log in / My account · Admin links (admins) · My products · Orders (managers, no cart)
 - **Route guards**: `/checkout` and `/orders` redirect to `/login?redirect=...` when not logged in. `/admin/*` is reserved to admins, `/manager/*` to association managers.
 
 ## State (Pinia)
