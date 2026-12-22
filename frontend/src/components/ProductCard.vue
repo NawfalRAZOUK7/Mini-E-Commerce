@@ -2,37 +2,42 @@
 import { computed } from 'vue'
 
 import type { Product } from '@/api/types'
+import ProductArt from '@/components/ProductArt.vue'
+import { UiBadge } from '@/components/ui'
 import { formatPrice } from '@/utils/format'
+import { ART_TINTS, productArtKind } from '@/utils/productArt'
 
 const props = defineProps<{ product: Product }>()
 
 /** Below this stock, the card warns that few items are left. */
 const LOW_STOCK = 5
 
-const stockLabel = computed(() => {
-  const { stock } = props.product
-  if (stock === 0) return 'Rupture de stock'
-  if (stock <= LOW_STOCK) return `Plus que ${stock} en stock`
-  return null
-})
+const kind = computed(() => productArtKind(props.product.name))
+const soldOut = computed(() => props.product.stock === 0)
+const lowStock = computed(() => !soldOut.value && props.product.stock <= LOW_STOCK)
 </script>
 
 <template>
-  <article class="card" :class="{ 'card--soldout': product.stock === 0 }">
+  <article class="card" :class="{ 'card--soldout': soldOut }">
     <RouterLink :to="{ name: 'product', params: { id: product.id } }" class="card__link">
-      <div class="card__image">
+      <div class="card__media" :style="{ background: ART_TINTS[kind] }">
         <img v-if="product.imageUrl" :src="product.imageUrl" :alt="product.name" loading="lazy" />
-        <span v-else class="card__placeholder" aria-hidden="true">{{
-          product.name.charAt(0)
-        }}</span>
+        <div v-else class="card__art"><ProductArt :kind="kind" /></div>
+
+        <UiBadge tone="ink" class="card__asso">{{ product.association.name }}</UiBadge>
+        <UiBadge v-if="soldOut" tone="danger" class="card__stock">Épuisé</UiBadge>
+        <UiBadge v-else-if="lowStock" tone="warning" class="card__stock">
+          Plus que {{ product.stock }}
+        </UiBadge>
       </div>
 
       <div class="card__body">
         <h2 class="card__name">{{ product.name }}</h2>
-        <p v-if="product.description" class="card__description">{{ product.description }}</p>
         <div class="card__footer">
           <span class="card__price">{{ formatPrice(product.price) }}</span>
-          <span v-if="stockLabel" class="card__stock">{{ stockLabel }}</span>
+          <span class="card__cta" aria-hidden="true">{{
+            soldOut ? 'Indisponible' : 'Voir →'
+          }}</span>
         </div>
       </div>
     </RouterLink>
@@ -43,17 +48,17 @@ const stockLabel = computed(() => {
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border-radius: var(--radius-lg);
   overflow: hidden;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
-.card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lg);
+.card:hover,
+.card:focus-within {
+  transform: translateY(-5px);
+  box-shadow: 0 16px 36px rgb(11 16 32 / 14%);
 }
 
 .card__link {
@@ -64,46 +69,61 @@ const stockLabel = computed(() => {
   text-decoration: none;
 }
 
-.card__image {
+.card__media {
+  position: relative;
   aspect-ratio: 4 / 3;
-  background: var(--color-background);
-  display: grid;
-  place-items: center;
+  overflow: hidden;
 }
 
-.card__image img {
+.card__media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.card__placeholder {
-  font-size: 3rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  opacity: 0.35;
+/* Absolute box: a tall drawing (bottle) cannot stretch the card */
+.card__art {
+  position: absolute;
+  inset: 20% 24% 16%;
+}
+
+.card--soldout .card__art,
+.card--soldout .card__media img {
+  opacity: 0.45;
+}
+
+.card__asso,
+.card__stock {
+  position: absolute;
+  top: 14px;
+}
+
+.card__asso {
+  left: 14px;
+}
+
+.card__stock {
+  right: 14px;
 }
 
 .card__body {
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-5);
 }
 
 .card__name {
-  font-size: 1.05rem;
-  margin-bottom: var(--space-1);
-}
-
-.card__description {
-  margin: 0 0 var(--space-3);
-  color: var(--color-muted);
-  font-size: 0.9rem;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .card__footer {
   margin-top: auto;
+  padding-top: var(--space-2);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -111,21 +131,24 @@ const stockLabel = computed(() => {
 }
 
 .card__price {
+  font-family: var(--font-heading);
   font-weight: 700;
-  font-size: 1.1rem;
+  font-size: var(--text-lg);
 }
 
-.card__stock {
-  font-size: 0.8rem;
-  color: var(--color-accent);
-  font-weight: 600;
+.card__cta {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 
-.card--soldout .card__stock {
-  color: var(--color-danger);
-}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
 
-.card--soldout .card__image {
-  opacity: 0.5;
+  .card:hover,
+  .card:focus-within {
+    transform: none;
+  }
 }
 </style>

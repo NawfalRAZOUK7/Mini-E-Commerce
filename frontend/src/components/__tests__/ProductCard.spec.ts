@@ -31,11 +31,11 @@ describe('ProductCard', () => {
   // Start the router on a page, otherwise RouterLink warns about an empty location
   beforeAll(() => router.push('/'))
 
-  it('shows the name, the description and the price', () => {
+  it('shows the name, the association and the price', () => {
     const wrapper = mountCard(sweat)
 
     expect(wrapper.get('h2').text()).toBe('Sweat à capuche BDE')
-    expect(wrapper.text()).toContain('Sweat brodé aux couleurs du BDE.')
+    expect(wrapper.get('.card__asso').text()).toBe('BDE Sciences')
     expect(wrapper.text()).toMatch(/35,00\s€/)
   })
 
@@ -43,9 +43,9 @@ describe('ProductCard', () => {
     expect(mountCard(sweat).get('a').attributes('href')).toBe('/products/3')
   })
 
-  it('shows the image when there is one, a placeholder otherwise', () => {
+  it('shows the image when there is one, an illustration otherwise', () => {
     expect(mountCard(sweat).find('img').exists()).toBe(false)
-    expect(mountCard(sweat).text()).toContain('S')
+    expect(mountCard(sweat).find('.card__art svg').exists()).toBe(true)
 
     const img = mountCard({ ...sweat, imageUrl: '/img/sweat.jpg' }).get('img')
     expect(img.attributes('src')).toBe('/img/sweat.jpg')
@@ -53,14 +53,19 @@ describe('ProductCard', () => {
   })
 
   it('warns when few items are left', () => {
-    expect(mountCard({ ...sweat, stock: 3 }).text()).toContain('Plus que 3 en stock')
-    expect(mountCard(sweat).text()).not.toContain('en stock')
+    expect(
+      mountCard({ ...sweat, stock: 3 })
+        .get('.card__stock')
+        .text(),
+    ).toBe('Plus que 3')
+    expect(mountCard(sweat).find('.card__stock').exists()).toBe(false)
   })
 
   it('marks a sold-out product', () => {
     const wrapper = mountCard({ ...sweat, stock: 0 })
 
-    expect(wrapper.text()).toContain('Rupture de stock')
+    expect(wrapper.get('.card__stock').text()).toBe('Épuisé')
+    expect(wrapper.text()).toContain('Indisponible')
     expect(wrapper.get('article').classes()).toContain('card--soldout')
   })
 })
