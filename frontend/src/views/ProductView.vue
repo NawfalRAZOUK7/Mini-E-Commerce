@@ -2,52 +2,84 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { ApiError } from '@/api/http'
-import { fetchProduct } from '@/api/products'
+import { fetchProduct, fetchProducts } from '@/api/products'
 import type { Product } from '@/api/types'
-import { maxQuantity, useCartStore } from '@/stores/cart'
+import ProductArt from '@/components/ProductArt.vue'
+import ProductCard from '@/components/ProductCard.vue'
+import { UiButton } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth'
+import { maxQuantity, useCartStore } from '@/stores/cart'
 import { formatPrice } from '@/utils/format'
+import { ART_TINTS, productArtKind } from '@/utils/productArt'
 
 const props = defineProps<{ id: number }>()
 
 /** Below this stock, the page warns that few items are left. */
 const LOW_STOCK = 5
+/** Other products of the same association shown under the product. */
+const RELATED = 4
 
 const product = ref<Product | null>(null)
+const related = ref<Product[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const notFound = ref(false)
 
 const cart = useCartStore()
 const auth = useAuthStore()
+/** Quantity chosen with the − / + buttons. */
+const quantity = ref(1)
 /** Message shown under the button after a click. */
 const cartMessage = ref<string | null>(null)
 
+const kind = computed(() => productArtKind(product.value?.name ?? ''))
 const inCart = computed(() => (product.value ? cart.quantityOf(product.value.id) : 0))
-const canAdd = computed(() => product.value !== null && inCart.value < maxQuantity(product.value))
+/** How many more can still go into the cart (stock and per-product limit). */
+const room = computed(() => (product.value ? maxQuantity(product.value) - inCart.value : 0))
+const canAdd = computed(() => room.value > 0)
+/** Staff members manage the shop, they do not order (only customers can checkout). */
+const canOrder = computed(() => !auth.isAdmin && !auth.isManager)
+
+const stock = computed(() => {
+  const left = product.value?.stock ?? 0
+  if (left === 0) return { tone: 'out', label: 'Rupture de stock' }
+  if (left <= LOW_STOCK) return { tone: 'low', label: `Plus que ${left} en stock` }
+  return { tone: 'ok', label: `En stock · ${left} disponibles` }
+})
+
+function step(delta: number): void {
+  quantity.value = Math.min(Math.max(quantity.value + delta, 1), Math.max(room.value, 1))
+}
 
 function addToCart(): void {
   if (!product.value) return
-  cartMessage.value = cart.add(product.value)
+  cartMessage.value = cart.add(product.value, quantity.value)
     ? 'Ajouté au panier.'
     : 'Quantité maximale atteinte pour ce produit.'
+  quantity.value = 1
 }
 
-const stockLabel = computed(() => {
-  const stock = product.value?.stock ?? 0
-  if (stock === 0) return 'Rupture de stock'
-  if (stock <= LOW_STOCK) return `Plus que ${stock} en stock`
-  return 'En stock'
-})
+/** Other products of the association: a failure here must not hide the product. */
+async function loadRelated(current: Product): Promise<void> {
+  try {
+    const all = await fetchProducts(current.association.slug)
+    related.value = all.filter((p) => p.id !== current.id).slice(0, RELATED)
+  } catch {
+    related.value = []
+  }
+}
 
 async function load(): Promise<void> {
   loading.value = true
   error.value = null
   notFound.value = false
   cartMessage.value = null
+  quantity.value = 1
   product.value = null
+  related.value = []
   try {
     product.value = await fetchProduct(props.id)
+    void loadRelated(product.value)
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {
       notFound.value = true
@@ -66,67 +98,152 @@ watch(() => props.id, load)
 </script>
 
 <template>
-  <section>
-    <RouterLink :to="{ name: 'catalog' }" class="back">← Retour au catalogue</RouterLink>
+  <section class="page">
+    <nav class="crumbs" aria-label="Fil d’Ariane">
+      <RouterLink :to="{ name: 'catalog' }">Catalogue</RouterLink>
+      <template v-if="product">
+        <span aria-hidden="true"> / </span>
+        <RouterLink :to="{ name: 'catalog', query: { association: product.association.slug } }">
+          {{ product.association.name }}
+        </RouterLink>
+        <span aria-hidden="true"> / </span>
+        <span aria-current="page" class="crumbs__current">{{ product.name }}</span>
+      </template>
+    </nav>
 
     <p v-if="loading" role="status" class="state">Chargement du produit…</p>
 
     <div v-else-if="notFound" role="alert" class="state">
       <h1>Produit introuvable</h1>
       <p>Ce produit n’existe plus ou n’est plus proposé à la vente.</p>
+      <UiButton :to="{ name: 'catalog' }" variant="secondary">Retour au catalogue</UiButton>
     </div>
 
     <div v-else-if="error" role="alert" class="state state--error">
       <p>{{ error }}</p>
-      <button type="button" class="button" @click="load">Réessayer</button>
+      <UiButton @click="load">Réessayer</UiButton>
     </div>
 
-    <article v-else-if="product" class="detail">
-      <div class="detail__image">
-        <img v-if="product.imageUrl" :src="product.imageUrl" :alt="product.name" />
-        <span v-else class="detail__placeholder" aria-hidden="true">{{
-          product.name.charAt(0)
-        }}</span>
-      </div>
+    <template v-else-if="product">
+      <article class="detail">
+        <div class="detail__media" :style="{ background: ART_TINTS[kind] }">
+          <img v-if="product.imageUrl" :src="product.imageUrl" :alt="product.name" />
+          <div v-else class="detail__art"><ProductArt :kind="kind" /></div>
+        </div>
 
-      <div class="detail__body">
-        <h1>{{ product.name }}</h1>
-        <p v-if="product.description" class="detail__description">{{ product.description }}</p>
-        <p class="detail__price">{{ formatPrice(product.price) }}</p>
-        <p class="detail__stock" :class="{ 'detail__stock--out': product.stock === 0 }">
-          {{ stockLabel }}
-        </p>
+        <div class="detail__body">
+          <RouterLink
+            :to="{ name: 'catalog', query: { association: product.association.slug } }"
+            class="asso"
+          >
+            <span class="asso__initials" aria-hidden="true">{{
+              product.association.initials
+            }}</span>
+            <span class="asso__name">{{ product.association.name }}</span>
+          </RouterLink>
 
-        <!-- Admins manage the shop, they do not order (only customers can checkout) -->
-        <div v-if="!auth.isAdmin" class="detail__actions">
-          <button type="button" class="button" :disabled="!canAdd" @click="addToCart">
-            {{ product.stock === 0 ? 'Indisponible' : 'Ajouter au panier' }}
-          </button>
-          <p v-if="inCart > 0" class="detail__in-cart">
+          <h1 class="detail__name">{{ product.name }}</h1>
+          <p class="detail__price">{{ formatPrice(product.price) }}</p>
+          <p class="detail__stock" :class="`detail__stock--${stock.tone}`">
+            <span aria-hidden="true">● </span>{{ stock.label }}
+          </p>
+          <p v-if="product.description" class="detail__description">{{ product.description }}</p>
+
+          <div v-if="canOrder" class="detail__actions">
+            <div v-if="product.stock > 0" class="stepper">
+              <button
+                type="button"
+                aria-label="Retirer un"
+                :disabled="quantity <= 1"
+                @click="step(-1)"
+              >
+                −
+              </button>
+              <span aria-live="polite" :aria-label="`Quantité : ${quantity}`">{{ quantity }}</span>
+              <button
+                type="button"
+                aria-label="Ajouter un"
+                :disabled="quantity >= room"
+                @click="step(1)"
+              >
+                +
+              </button>
+            </div>
+            <UiButton size="lg" class="detail__add" :disabled="!canAdd" @click="addToCart">
+              {{ product.stock === 0 ? 'Indisponible' : 'Ajouter au panier' }}
+            </UiButton>
+          </div>
+          <p v-if="canOrder && inCart > 0" class="detail__note">
             {{ inCart }} dans votre panier ·
             <RouterLink :to="{ name: 'cart' }">Voir le panier</RouterLink>
           </p>
-          <p v-if="cartMessage" role="status" class="detail__message">{{ cartMessage }}</p>
+          <p v-if="cartMessage" role="status" class="detail__note">{{ cartMessage }}</p>
+
+          <ul class="infos">
+            <li class="info">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" />
+                <circle cx="12" cy="9" r="2.5" />
+              </svg>
+              <span>
+                <strong>Retrait sur le campus</strong> · auprès de l’association, dès que la
+                commande est prête.
+              </span>
+            </li>
+            <li class="info">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+              <span><strong>Paiement simulé</strong> · aucune somme n’est débitée.</span>
+            </li>
+          </ul>
         </div>
-      </div>
-    </article>
+      </article>
+
+      <section v-if="related.length > 0" class="related" aria-labelledby="related-title">
+        <h2 id="related-title" class="related__title">
+          Du même <span class="serif">{{ product.association.initials }}</span>
+        </h2>
+        <ul class="related__grid">
+          <li v-for="other in related" :key="other.id"><ProductCard :product="other" /></li>
+        </ul>
+      </section>
+    </template>
   </section>
 </template>
 
 <style scoped>
-.back {
-  display: inline-block;
-  margin-bottom: var(--space-4);
+.page {
+  padding: var(--space-6) 0 var(--space-7);
+}
+
+.crumbs {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.crumbs a {
+  color: inherit;
   text-decoration: none;
 }
 
+.crumbs a:hover {
+  text-decoration: underline;
+}
+
+.crumbs__current {
+  color: var(--color-text);
+}
+
 .state {
-  padding: var(--space-5);
+  margin-top: var(--space-5);
+  padding: var(--space-6) var(--space-5);
   text-align: center;
   color: var(--color-muted);
   background: var(--color-surface);
   border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
 
 .state--error {
@@ -138,70 +255,211 @@ watch(() => props.id, load)
 }
 
 .detail {
-  display: grid;
-  gap: var(--space-5);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: var(--space-5);
+  margin-top: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
 }
 
-@media (min-width: 768px) {
-  .detail {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.detail__image {
-  aspect-ratio: 4 / 3;
-  background: var(--color-background);
-  border-radius: var(--radius);
+.detail__media {
+  position: relative;
+  flex: 1 1 420px;
+  aspect-ratio: 1 / 1;
+  max-height: 560px;
+  border-radius: 32px;
   display: grid;
   place-items: center;
   overflow: hidden;
 }
 
-.detail__image img {
+.detail__media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.detail__placeholder {
-  font-size: 5rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  opacity: 0.35;
+.detail__art {
+  position: absolute;
+  inset: 22%;
 }
 
-.detail__description {
-  color: var(--color-muted);
+.detail__body {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+
+.asso {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: inherit;
+  text-decoration: none;
+}
+
+.asso__initials {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--color-ink);
+  color: var(--color-lime);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.asso__name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.detail__name {
+  margin: 18px 0 0;
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
 }
 
 .detail__price {
-  font-size: 1.75rem;
+  margin: 18px 0 0;
+  font-family: var(--font-heading);
+  font-size: 2.25rem;
   font-weight: 700;
-  margin: var(--space-3) 0;
 }
 
 .detail__stock {
+  margin: var(--space-2) 0 0;
   font-weight: 600;
+}
+
+.detail__stock--ok {
   color: var(--color-success);
+}
+
+.detail__stock--low {
+  color: var(--color-warning);
 }
 
 .detail__stock--out {
   color: var(--color-danger);
 }
 
-.detail__actions {
-  margin-top: var(--space-4);
+.detail__description {
+  margin: 22px 0 0;
+  max-width: 520px;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--color-muted);
 }
 
-.detail__in-cart,
-.detail__message {
-  margin: var(--space-2) 0 0;
+.detail__actions {
+  margin-top: 26px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+.stepper button {
+  width: 48px;
+  height: 52px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.stepper button:disabled {
   color: var(--color-muted);
-  font-size: 0.9rem;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.stepper span {
+  width: 32px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.detail__note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.infos {
+  list-style: none;
+  margin: 30px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.info {
+  display: flex;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--color-surface-muted);
+  font-size: 0.9375rem;
+}
+
+.info svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.related {
+  margin-top: 80px;
+}
+
+.related__title {
+  margin: 0 0 var(--space-5);
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  letter-spacing: -0.03em;
+}
+
+.serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--color-primary);
+}
+
+.related__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.related__grid > li {
+  display: flex;
+}
+
+.related__grid > li > * {
+  flex: 1;
 }
 </style>

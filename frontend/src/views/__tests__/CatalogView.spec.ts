@@ -10,6 +10,8 @@ import CatalogView from '../CatalogView.vue'
 vi.mock('@/api/products', () => ({ fetchProducts: vi.fn<typeof fetchProducts>() }))
 const fetchProductsMock = vi.mocked(fetchProducts)
 
+const bds = { id: 2, name: 'BDS Anglet', slug: 'bds-anglet', initials: 'BDS' }
+
 const products: Product[] = [
   {
     id: 1,
@@ -60,7 +62,8 @@ describe('CatalogView', () => {
     await flushPromises()
     expect(wrapper.findAll('article')).toHaveLength(2)
     expect(wrapper.text()).toContain('Mug UPPA')
-    expect(wrapper.text()).toContain('Rupture de stock')
+    expect(wrapper.text()).toContain('Épuisé')
+    expect(wrapper.text()).toContain('2 produits')
   })
 
   it('says so when the catalog is empty', async () => {
@@ -93,5 +96,29 @@ describe('CatalogView', () => {
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toContain('Le serveur est injoignable.')
+  })
+
+  it('filters by association and keeps the choice in the URL', async () => {
+    fetchProductsMock.mockResolvedValue([
+      ...products,
+      { ...products[0]!, id: 3, name: 'Gourde inox', association: bds },
+    ])
+    const wrapper = mountCatalog()
+    await flushPromises()
+
+    const chips = wrapper.findAll('[aria-label="Filtrer par association"] button')
+    expect(chips.map((c) => c.text())).toEqual(['Toutes', 'BDE Sciences', 'BDS Anglet'])
+
+    await chips[2]!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.association).toBe('bds-anglet')
+    expect(wrapper.findAll('article')).toHaveLength(1)
+    expect(wrapper.text()).toContain('1 produit')
+
+    await chips[0]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.association).toBeUndefined()
+    expect(wrapper.findAll('article')).toHaveLength(3)
   })
 })

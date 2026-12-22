@@ -5,14 +5,18 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { memoryStorage } from '@/__tests__/memoryStorage'
 import { ApiError } from '@/api/http'
-import { fetchProduct } from '@/api/products'
+import { fetchProduct, fetchProducts } from '@/api/products'
 import type { Product } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import ProductView from '../ProductView.vue'
 
-vi.mock('@/api/products', () => ({ fetchProduct: vi.fn<typeof fetchProduct>() }))
+vi.mock('@/api/products', () => ({
+  fetchProduct: vi.fn<typeof fetchProduct>(),
+  fetchProducts: vi.fn<typeof fetchProducts>(),
+}))
 const fetchProductMock = vi.mocked(fetchProduct)
+const fetchProductsMock = vi.mocked(fetchProducts)
 
 const sweat: Product = {
   id: 3,
@@ -29,6 +33,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'catalog', component: { render: () => null } },
     { path: '/cart', name: 'cart', component: { render: () => null } },
+    { path: '/products/:id', name: 'product', component: { render: () => null } },
   ],
 })
 
@@ -38,12 +43,17 @@ function mountView(id = 3) {
   return mount(ProductView, { props: { id }, global: { plugins: [pinia, router] } })
 }
 
+function addButton(wrapper: ReturnType<typeof mountView>) {
+  return wrapper.get('.detail__add')
+}
+
 describe('ProductView', () => {
   // Start the router on a page, otherwise RouterLink warns about an empty location
   beforeAll(() => router.push('/'))
 
   beforeEach(() => {
     fetchProductMock.mockReset()
+    fetchProductsMock.mockReset().mockResolvedValue([])
     vi.stubGlobal('localStorage', memoryStorage())
   })
 
@@ -76,18 +86,41 @@ describe('ProductView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.get('.detail__stock').text()).toBe('Rupture de stock')
+    expect(wrapper.get('.detail__stock').text()).toContain('Rupture de stock')
     expect(wrapper.get('.detail__stock').classes()).toContain('detail__stock--out')
   })
 
-  it('shows the first letter when there is no image', async () => {
+  it('shows an illustration when there is no image', async () => {
     fetchProductMock.mockResolvedValue(sweat)
 
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.find('img').exists()).toBe(false)
-    expect(wrapper.get('.detail__placeholder').text()).toBe('S')
+    expect(wrapper.find('.detail__media img').exists()).toBe(false)
+    expect(wrapper.find('.detail__art svg').exists()).toBe(true)
+  })
+
+  it('shows other products of the same association', async () => {
+    fetchProductMock.mockResolvedValue(sweat)
+    fetchProductsMock.mockResolvedValue([sweat, { ...sweat, id: 5, name: 'Mug UPPA' }])
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(fetchProductsMock).toHaveBeenCalledWith('bde-sciences')
+    expect(wrapper.get('.related').text()).toContain('Mug UPPA')
+    expect(wrapper.get('.related').text()).not.toContain('Sweat à capuche BDE')
+  })
+
+  it('still shows the product when the related products cannot be loaded', async () => {
+    fetchProductMock.mockResolvedValue(sweat)
+    fetchProductsMock.mockRejectedValue(new ApiError(500, 'Internal server error'))
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('Sweat à capuche BDE')
+    expect(wrapper.find('.related').exists()).toBe(false)
   })
 
   it('shows a not-found message when the product does not exist', async () => {
@@ -130,11 +163,23 @@ describe('ProductView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.get('button').trigger('click')
+    await addButton(wrapper).trigger('click')
 
     expect(useCartStore().quantityOf(sweat.id)).toBe(1)
     expect(wrapper.text()).toContain('Ajouté au panier.')
     expect(wrapper.text()).toContain('1 dans votre panier')
+  })
+
+  it('adds the chosen quantity', async () => {
+    fetchProductMock.mockResolvedValue(sweat)
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.get('[aria-label="Ajouter un"]').trigger('click')
+    await wrapper.get('[aria-label="Ajouter un"]').trigger('click')
+    await addButton(wrapper).trigger('click')
+
+    expect(useCartStore().quantityOf(sweat.id)).toBe(3)
   })
 
   it('stops at the stock', async () => {
@@ -142,9 +187,10 @@ describe('ProductView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.get('button').trigger('click')
+    expect(wrapper.get('[aria-label="Ajouter un"]').attributes('disabled')).toBeDefined()
+    await addButton(wrapper).trigger('click')
 
-    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+    expect(addButton(wrapper).attributes('disabled')).toBeDefined()
   })
 
   it('disables the button for a sold-out product', async () => {
@@ -152,7 +198,7 @@ describe('ProductView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const button = wrapper.get('button')
+    const button = addButton(wrapper)
     expect(button.text()).toBe('Indisponible')
     expect(button.attributes('disabled')).toBeDefined()
   })
