@@ -149,4 +149,33 @@ describe('AdminOrdersView', () => {
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(3)
   })
+
+  it('filters the orders waiting for the association', async () => {
+    fetchAllOrdersMock.mockResolvedValue([...orders, { ...orders[0]!, id: 44, status: 'READY' }])
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+
+    const chip = (label: string) => {
+      const found = wrapper.findAll('.filters button').find((b) => b.text().startsWith(label))
+      if (!found) throw new Error(`No filter "${label}"`)
+      return found
+    }
+    expect(chip('À préparer').text()).toBe('À préparer (2)')
+
+    await chip('À retirer').trigger('click')
+    expect(wrapper.findAll('tbody tr').map((row) => row.find('td').text())).toEqual(['44'])
+    expect(chip('À retirer').attributes('aria-pressed')).toBe('true')
+
+    await chip('Toutes').trigger('click')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(4)
+  })
+
+  it('shows the association name and no association column on the manager page', async () => {
+    fetchAllOrdersMock.mockResolvedValue(orders)
+    const wrapper = mount(AdminOrdersView, { props: { managerPage: true } })
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('Commandes de BDE Sciences')
+    expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Association')
+  })
 })
