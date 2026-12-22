@@ -92,6 +92,20 @@ export async function requestFile(path: string, accept: string): Promise<Blob> {
   return (await send('GET', path, undefined, accept)).blob()
 }
 
+/** A page of a list, with the number of items in the whole list (X-Total-Count). */
+export interface Page<T> {
+  items: T[]
+  total: number
+}
+
+/** GET of a paginated list: the body is the page, the total comes in a header. */
+export async function requestPage<T>(path: string): Promise<Page<T>> {
+  const response = await send('GET', path, undefined, 'application/json')
+  const items = (await response.json()) as T[]
+  const total = Number(response.headers.get('X-Total-Count'))
+  return { items, total: Number.isFinite(total) && total >= items.length ? total : items.length }
+}
+
 /** POST of a multipart form (a file upload), answered with JSON. */
 export async function upload<T>(path: string, form: FormData): Promise<T> {
   return (await (await send('POST', path, form, 'application/json')).json()) as T

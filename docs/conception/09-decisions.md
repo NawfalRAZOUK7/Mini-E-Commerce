@@ -124,3 +124,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: no external storage service to create or pay for; a volume keeps the files across `docker compose up --build`; Nginx serves static files far better than Node. Random names and the byte check stop path tricks and HTML or SVG files posing as images.
 - **Consequence**: one server only (a volume is local); with several backend replicas, an object store (S3, MinIO) would replace it. The volume must be included in the backups (#108).
 
+### D20 — Catalog pages: a plain array and an X-Total-Count header
+
+- **Context**: the catalog needs a search, a sort and pages (#86); `GET /products` already returns an array used by the home page, the product page and the smoke tests.
+- **Decision**: new optional query parameters, validated by a DTO (`q`, `association`, `sort`, `page`, `limit` up to 100, which is also the default). The body stays an array and the total count goes in an `X-Total-Count` header. The search is a `LIKE` on the name and the description, with `%` and `_` escaped; each sort ends on the id so that pages never overlap. The filters of the catalog page live in its URL.
+- **Why**: no breaking change for the current callers; the header is a common REST convention; `LIKE` is enough for a few hundred products and needs no extra index or service.
+- **Consequence**: a much larger catalog would need a FULLTEXT index (or a search engine) instead of `LIKE '%…%'`.
+

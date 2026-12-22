@@ -8,14 +8,32 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { Repository } from 'typeorm';
+import { FindOptionsOrder, FindOptionsWhere, Like, Repository } from 'typeorm';
 import { AssociationsService } from '../associations/associations.service';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
+import {
+  CatalogQueryDto,
+  CatalogSort,
+  MAX_PAGE_SIZE,
+} from './dto/catalog-query.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { detectImageType, uploadsDir, UPLOADS_URL } from './product-image';
 import { Product } from './product.entity';
+
+/** Each sort ends on a unique column, so pages never overlap. */
+const SORTS: Record<CatalogSort, FindOptionsOrder<Product>> = {
+  name: { name: 'ASC', id: 'ASC' },
+  price_asc: { price: 'ASC', name: 'ASC', id: 'ASC' },
+  price_desc: { price: 'DESC', name: 'ASC', id: 'ASC' },
+  newest: { createdAt: 'DESC', id: 'DESC' },
+};
+
+/** `%` and `_` typed by the customer are plain characters, not LIKE wildcards. */
+export function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
 
 @Injectable()
 export class ProductsService {
@@ -25,20 +43,32 @@ export class ProductsService {
   ) {}
 
   /**
-   * US1: the catalog only lists active products of active associations (BR6),
-   * sorted by name, optionally for one association (its slug).
+   * US1 + #86: one page of the catalog. Only active products of active
+   * associations (BR6), optionally of one association, whose name or
+   * description contains `q`. Returns the page and the total count.
    */
-  findActive(associationSlug?: string): Promise<Product[]> {
-    return this.products.find({
-      where: {
+  findCatalog(query: CatalogQueryDto = {}): Promise<[Product[], number]> {
+    const base: FindOptionsWhere<Product> = {
+      isActive: true,
+      association: {
         isActive: true,
-        association: {
-          isActive: true,
-          ...(associationSlug ? { slug: associationSlug } : {}),
-        },
+        ...(query.association ? { slug: query.association } : {}),
       },
+    };
+    const pattern = query.q ? Like(`%${escapeLike(query.q)}%`) : undefined;
+    const limit = query.limit ?? MAX_PAGE_SIZE;
+    return this.products.findAndCount({
+      // Two conditions in an array are joined with OR
+      where: pattern
+        ? [
+            { ...base, name: pattern },
+            { ...base, description: pattern },
+          ]
+        : base,
       relations: { association: true },
-      order: { name: 'ASC' },
+      order: SORTS[query.sort ?? 'name'],
+      skip: ((query.page ?? 1) - 1) * limit,
+      take: limit,
     });
   }
 
