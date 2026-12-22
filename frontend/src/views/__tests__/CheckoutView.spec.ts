@@ -39,6 +39,7 @@ const order: Order = {
   readyAt: null,
   pickedUpAt: null,
   cancelledAt: null,
+  payment: null,
   association: { ...mug.association, pickupLocation: 'Local du BDE' },
   items: [{ productId: 1, name: 'Mug UPPA', quantity: 2, unitPrice: 8 }],
 }
@@ -69,6 +70,15 @@ function confirmButton(wrapper: ReturnType<typeof mount>) {
   return wrapper.get('.payment__confirm')
 }
 
+/** Types a test card and submits the payment form. */
+async function pay(wrapper: ReturnType<typeof mount>, number = '4242 4242 4242 4242') {
+  await wrapper.get('input[name="cardNumber"]').setValue(number)
+  await wrapper.get('input[name="cardExpiry"]').setValue('12/30')
+  await wrapper.get('input[name="cardCvc"]').setValue('123')
+  await wrapper.get('form.card').trigger('submit')
+  await flushPromises()
+}
+
 describe('CheckoutView', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage())
@@ -89,7 +99,7 @@ describe('CheckoutView', () => {
 
     expect(wrapper.text()).toContain('2 × Mug UPPA')
     expect(wrapper.text()).toContain('Paiement simulé')
-    expect(confirmButton(wrapper).text()).toBe('Confirmer la commande')
+    expect(confirmButton(wrapper).text()).toMatch(/^Payer 16,00\s€$/)
     expect(wrapper.get('.payment__total').text()).toMatch(/16,00\s€/)
   })
 
@@ -99,10 +109,9 @@ describe('CheckoutView', () => {
     placeOrderMock.mockResolvedValue([order])
     const wrapper = mountView()
 
-    await confirmButton(wrapper).trigger('click')
-    await flushPromises()
+    await pay(wrapper)
 
-    expect(placeOrderMock).toHaveBeenCalledWith([{ productId: 1, quantity: 2 }])
+    expect(placeOrderMock).toHaveBeenCalledWith([{ productId: 1, quantity: 2 }], 'tok_visa')
     expect(cart.isEmpty).toBe(true)
     expect(router.currentRoute.value.fullPath).toBe('/orders?placed=42')
   })
@@ -122,8 +131,7 @@ describe('CheckoutView', () => {
     ])
     expect(heads[1]?.text()).toMatch(/18,00\s€/)
 
-    await confirmButton(wrapper).trigger('click')
-    await flushPromises()
+    await pay(wrapper)
 
     expect(router.currentRoute.value.fullPath).toBe('/orders?placed=42,43')
   })
@@ -134,11 +142,48 @@ describe('CheckoutView', () => {
     placeOrderMock.mockRejectedValue(new ApiError(409, 'Not enough stock for "Mug UPPA".'))
     const wrapper = mountView()
 
-    await confirmButton(wrapper).trigger('click')
-    await flushPromises()
+    await pay(wrapper)
 
     expect(wrapper.get('[role="alert"]').text()).toContain('Not enough stock')
     expect(wrapper.get('[role="alert"]').text()).toContain('Modifiez votre panier')
+    expect(cart.isEmpty).toBe(false)
+    expect(router.currentRoute.value.name).toBe('checkout')
+  })
+
+  it('fills a test card in one click', async () => {
+    const { cart, mountView } = await mountCheckout()
+    cart.add(mug, 1)
+    placeOrderMock.mockResolvedValue([order])
+    const wrapper = mountView()
+
+    await wrapper.findAll('.tests__card')[1]!.trigger('click')
+    await wrapper.get('form.card').trigger('submit')
+    await flushPromises()
+
+    expect(placeOrderMock).toHaveBeenCalledWith([{ productId: 1, quantity: 1 }], 'tok_mastercard')
+  })
+
+  it('never calls the API with an invalid card', async () => {
+    const { cart, mountView } = await mountCheckout()
+    cart.add(mug, 1)
+    const wrapper = mountView()
+
+    await pay(wrapper, '4242 4242 4242 4241')
+
+    expect(placeOrderMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toBe('Numéro de carte invalide.')
+  })
+
+  it('keeps the cart when the card is declined', async () => {
+    const { cart, router, mountView } = await mountCheckout()
+    cart.add(mug, 1)
+    placeOrderMock.mockRejectedValue(new ApiError(402, 'The card was declined'))
+    const wrapper = mountView()
+
+    await pay(wrapper, '4000 0000 0000 0002')
+
+    expect(placeOrderMock).toHaveBeenCalledWith([{ productId: 1, quantity: 1 }], 'tok_declined')
+    expect(wrapper.get('[role="alert"]').text()).toBe('Paiement refusé : la carte a été refusée.')
     expect(cart.isEmpty).toBe(false)
     expect(router.currentRoute.value.name).toBe('checkout')
   })

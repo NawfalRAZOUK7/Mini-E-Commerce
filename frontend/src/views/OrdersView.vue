@@ -9,6 +9,7 @@ import ProductArt from '@/components/ProductArt.vue'
 import { UiBadge, UiButton, UiChip } from '@/components/ui'
 import { formatDate, formatPrice } from '@/utils/format'
 import { STATUS_LABELS } from '@/utils/orderStatus'
+import { brandLabel } from '@/utils/payment'
 import { ART_TINTS, productArtKind } from '@/utils/productArt'
 
 const route = useRoute()
@@ -156,6 +157,14 @@ onMounted(load)
             <template v-if="order.association.pickupLocation">
               · Retrait : {{ order.association.pickupLocation }}
             </template>
+          </p>
+
+          <p v-if="order.payment" class="order__payment">
+            <template v-if="order.payment.status === 'REFUNDED'">
+              Remboursée le {{ formatDate(order.payment.refundedAt ?? order.createdAt) }}
+            </template>
+            <template v-else>Payée par carte {{ brandLabel(order.payment.brand) }}</template>
+            · réf. {{ order.payment.reference }}
           </p>
 
           <div class="order__content">
@@ -314,6 +323,12 @@ onMounted(load)
 
 .order__meta {
   margin: 6px 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.order__payment {
+  margin: 4px 0 0;
   color: var(--color-muted);
   font-size: var(--text-sm);
 }

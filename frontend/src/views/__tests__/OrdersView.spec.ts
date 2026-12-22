@@ -22,6 +22,7 @@ const orders: Order[] = [
     readyAt: null,
     pickedUpAt: null,
     cancelledAt: null,
+    payment: null,
     association: {
       id: 1,
       name: 'BDE Sciences',
@@ -42,6 +43,7 @@ const orders: Order[] = [
     readyAt: null,
     pickedUpAt: null,
     cancelledAt: null,
+    payment: null,
     association: {
       id: 1,
       name: 'BDE Sciences',
@@ -203,5 +205,30 @@ describe('OrdersView', () => {
 
     await chip('En cours').trigger('click')
     expect(wrapper.get('.order').text()).toContain('Commande n° 42')
+  })
+
+  it('shows how each order was paid, or that it was refunded', async () => {
+    fetchMyOrdersMock.mockResolvedValue([
+      {
+        ...orders[0]!,
+        payment: { reference: 'pay_abc', brand: 'visa', status: 'PAID', refundedAt: null },
+      },
+      {
+        ...orders[1]!,
+        payment: {
+          reference: 'pay_def',
+          brand: 'mastercard',
+          status: 'REFUNDED',
+          refundedAt: '2026-12-20T10:00:00.000Z',
+        },
+      },
+    ])
+    const wrapper = await mountOrders()
+    await flushPromises()
+
+    const payments = wrapper.findAll('.order__payment').map((p) => p.text())
+    expect(payments[0]).toBe('Payée par carte Visa · réf. pay_abc')
+    expect(payments[1]).toContain('Remboursée le')
+    expect(payments[1]).toContain('pay_def')
   })
 })
