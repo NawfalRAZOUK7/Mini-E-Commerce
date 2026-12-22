@@ -175,11 +175,12 @@ jobs:
           }
           test "$(order tok_visa)" = "201"
           test "$(jq -r '.[0].payment.status' order.json)" = "PAID"
+          # Kept now: the next call writes the 402 error over order.json
+          paid=$(jq '.[0].id' order.json)
           test "$(order tok_declined)" = "402"
           test "$(curl -fsS "$api/orders/me" -H "Authorization: Bearer $customer" | jq length)" -eq 1
 
           echo "12. The customer downloads the PDF invoice of the order (#89)"
-          paid=$(jq '.[0].id' order.json)
           curl -fsS "$api/orders/$paid/invoice" -H "Authorization: Bearer $customer" -o invoice.pdf
           test "$(head -c 5 invoice.pdf)" = "%PDF-"
 
