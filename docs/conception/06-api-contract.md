@@ -12,7 +12,12 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | POST | `/auth/login` | Public | Log in, returns a JWT | 200 |
 | GET | `/auth/me` | Logged in | Current user (`associationId` is set for managers) | 200 |
 | GET | `/associations` | Public | List active associations | 200 |
+| GET | `/associations/manage` | Admin | Every association, active or not (`isActive`) | 200 |
 | GET | `/associations/:slug` | Public | Association details (404 if unknown or inactive) | 200 |
+| POST | `/associations` | Admin | Create an association (409 if the name or the slug is taken) | 201 |
+| PATCH | `/associations/:id` | Admin | Update it; `isActive: false` hides it and its products (BR11) | 200 |
+| GET | `/users` | Admin | Every account with its role and association | 200 |
+| PATCH | `/users/:id/role` | Admin | `{ role, associationId? }`; a manager needs an active association (BR11); never my own role (400) | 200 |
 | GET | `/products` | Public | List active products of active associations, each with its `association` (id, name, slug, initials); `?association=<slug>` keeps one association | 200 |
 | GET | `/products/manage` | Admin, manager | Every product I can manage, active or not: all for an admin, those of my association for a manager (BR12) | 200 |
 | GET | `/products/:id` | Public | Product details, with its `association` | 200 |

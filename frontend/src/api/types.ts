@@ -34,6 +34,32 @@ export interface Association extends AssociationSummary {
   pickupLocation: string | null
 }
 
+/** GET /api/associations/manage (admin): also says whether it is active. */
+export interface AdminAssociation extends Association {
+  isActive: boolean
+}
+
+/** Body of POST /api/associations and PATCH /api/associations/:id (admin). */
+export interface AssociationInput {
+  name: string
+  slug: string
+  initials: string
+  description: string | null
+  pickupLocation: string | null
+  isActive?: boolean
+}
+
+/** GET /api/users (admin). */
+export interface AdminUser {
+  id: number
+  email: string
+  firstName: string
+  lastName: string
+  role: UserRole
+  association: AssociationSummary | null
+  createdAt: string
+}
+
 export interface Product {
   id: number
   name: string

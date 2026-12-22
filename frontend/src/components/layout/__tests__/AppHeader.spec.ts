@@ -19,6 +19,8 @@ const ROUTE_NAMES = [
   'orders',
   'admin-products',
   'admin-orders',
+  'admin-associations',
+  'admin-users',
 ]
 
 const customer: User = {

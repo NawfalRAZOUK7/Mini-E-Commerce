@@ -1,5 +1,10 @@
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { Repository } from 'typeorm';
+import type { AssociationsService } from '../associations/associations.service';
 import { type User, UserRole } from './user.entity';
 import { UsersService } from './users.service';
 
@@ -9,7 +14,10 @@ describe('UsersService.findActor', () => {
 
   beforeEach(() => {
     findOneBy = jest.fn();
-    service = new UsersService({ findOneBy } as unknown as Repository<User>);
+    service = new UsersService(
+      { findOneBy } as unknown as Repository<User>,
+      {} as AssociationsService,
+    );
   });
 
   it('reads the role and the association from the database', async () => {
@@ -31,5 +39,85 @@ describe('UsersService.findActor', () => {
     findOneBy.mockResolvedValue(null);
 
     await expect(service.findActor(99)).rejects.toThrow(UnauthorizedException);
+  });
+});
+
+describe('UsersService.updateRole (admin)', () => {
+  let user: User;
+  let save: jest.Mock;
+  let existsActive: jest.Mock;
+  let service: UsersService;
+
+  beforeEach(() => {
+    user = {
+      id: 5,
+      role: UserRole.CUSTOMER,
+      associationId: null,
+    } as User;
+    save = jest.fn((u: User) => Promise.resolve(u));
+    existsActive = jest.fn().mockResolvedValue(true);
+    const repository = {
+      findOneBy: jest.fn(({ id }: { id: number }) =>
+        Promise.resolve(id === 5 ? user : null),
+      ),
+      save,
+      findOneOrFail: jest.fn(() => Promise.resolve(user)),
+    };
+    service = new UsersService(
+      repository as unknown as Repository<User>,
+      { existsActive } as unknown as AssociationsService,
+    );
+  });
+
+  it('makes a customer the manager of an active association', async () => {
+    await service.updateRole(
+      5,
+      { role: UserRole.MANAGER, associationId: 2 },
+      1,
+    );
+
+    expect(existsActive).toHaveBeenCalledWith(2);
+    expect(user).toMatchObject({ role: UserRole.MANAGER, associationId: 2 });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a manager without association, or with an inactive one', async () => {
+    await expect(
+      service.updateRole(5, { role: UserRole.MANAGER }, 1),
+    ).rejects.toThrow(BadRequestException);
+
+    existsActive.mockResolvedValue(false);
+    await expect(
+      service.updateRole(5, { role: UserRole.MANAGER, associationId: 9 }, 1),
+    ).rejects.toThrow(BadRequestException);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('removes the association when a manager becomes a customer again', async () => {
+    user.role = UserRole.MANAGER;
+    user.associationId = 2;
+
+    await service.updateRole(
+      5,
+      { role: UserRole.CUSTOMER, associationId: 2 },
+      1,
+    );
+
+    expect(user).toMatchObject({
+      role: UserRole.CUSTOMER,
+      associationId: null,
+    });
+  });
+
+  it('refuses to change my own role', async () => {
+    await expect(
+      service.updateRole(1, { role: UserRole.CUSTOMER }, 1),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('answers 404 for an unknown user', async () => {
+    await expect(
+      service.updateRole(99, { role: UserRole.CUSTOMER }, 1),
+    ).rejects.toThrow(NotFoundException);
   });
 });

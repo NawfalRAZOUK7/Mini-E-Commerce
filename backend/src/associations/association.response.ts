@@ -14,6 +14,18 @@ export interface PublicAssociation extends AssociationSummary {
   pickupLocation: string | null;
 }
 
+/** Back office: also says whether the association is active. */
+export interface AdminAssociation extends PublicAssociation {
+  isActive: boolean;
+}
+
+export function toAdminAssociation(association: Association): AdminAssociation {
+  return {
+    ...toPublicAssociation(association),
+    isActive: association.isActive,
+  };
+}
+
 export function toAssociationSummary(
   association: Association,
 ): AssociationSummary {
