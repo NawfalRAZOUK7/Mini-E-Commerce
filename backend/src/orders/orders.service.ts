@@ -176,6 +176,35 @@ export class OrdersService {
   }
 
   /**
+   * #89: one order with its customer, for its invoice. A customer only gets their own
+   * order (404 otherwise, like cancel); a manager the orders of their association (403);
+   * an admin any order.
+   */
+  async findForInvoice(
+    orderId: number,
+    actor: Actor,
+  ): Promise<AdminOrderResponse> {
+    const order = await this.orders.findOne({
+      where: { id: orderId },
+      relations: { user: true, ...RELATIONS },
+      order: { items: { id: 'ASC' } },
+    });
+    if (
+      !order ||
+      (actor.role === UserRole.CUSTOMER && order.userId !== actor.id)
+    ) {
+      throw new NotFoundException(`Order ${orderId} not found`);
+    }
+    if (
+      actor.role === UserRole.MANAGER &&
+      order.associationId !== ownAssociation(actor)
+    ) {
+      throw new ForbiddenException('This order belongs to another association');
+    }
+    return toAdminOrderResponse(order);
+  }
+
+  /**
    * US9: orders with their customer, newest first.
    * An admin sees every order, a manager those of their association (BR12).
    */
