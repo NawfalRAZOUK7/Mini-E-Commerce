@@ -195,4 +195,16 @@ describe('AdminProductsView', () => {
       expect(wrapper.text()).toContain('Ton association n’a encore aucun produit en vente.')
     })
   })
+
+  it('warns about the products to restock, the emptiest first', async () => {
+    vi.mocked(fetchManagedProducts).mockResolvedValue([
+      mug,
+      tshirt,
+      { ...mug, id: 5, name: 'Casquette', stock: 0 },
+    ])
+    const wrapper = mount(AdminProductsView)
+    await flushPromises()
+
+    expect(wrapper.get('.low-alert').text()).toContain('Casquette (épuisé) · T-shirt BDE (2)')
+  })
 })

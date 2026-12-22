@@ -184,6 +184,10 @@ jobs:
           curl -fsS "$api/orders/$paid/invoice" -H "Authorization: Bearer $customer" -o invoice.pdf
           test "$(head -c 5 invoice.pdf)" = "%PDF-"
 
+          echo "13. The manager exports the orders of their association as CSV (#83)"
+          curl -fsS "$api/orders/export" -H "Authorization: Bearer $manager_token" -o orders.csv
+          head -1 orders.csv | grep -q "Commande;Date;Client"
+
           echo "All smoke tests passed"
 
       - name: Show the container logs (on failure)
