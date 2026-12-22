@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
-import { fetchAllOrders, updateOrderStatus } from '@/api/admin'
+import { fetchAllOrders, fetchOrdersCsv, updateOrderStatus } from '@/api/admin'
 import { ApiError } from '@/api/http'
 import type { AdminOrder } from '@/api/types'
 import AdminOrdersView from '../AdminOrdersView.vue'
@@ -9,6 +9,10 @@ import AdminOrdersView from '../AdminOrdersView.vue'
 vi.mock('@/api/admin', () => ({
   fetchAllOrders: vi.fn<typeof fetchAllOrders>(),
   updateOrderStatus: vi.fn<typeof updateOrderStatus>(),
+  fetchOrdersCsv: vi.fn<typeof fetchOrdersCsv>(),
+}))
+vi.mock('@/utils/download', () => ({
+  saveFile: vi.fn<typeof import('@/utils/download').saveFile>(),
 }))
 const fetchAllOrdersMock = vi.mocked(fetchAllOrders)
 
@@ -180,5 +184,23 @@ describe('AdminOrdersView', () => {
 
     expect(wrapper.get('h1').text()).toBe('Commandes de BDE Sciences')
     expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Association')
+  })
+
+  it('exports the orders as a CSV file', async () => {
+    const { saveFile } = await import('@/utils/download')
+    const csv = new Blob(['Commande;Date'], { type: 'text/csv' })
+    vi.mocked(fetchOrdersCsv).mockResolvedValue(csv)
+    fetchAllOrdersMock.mockResolvedValue(orders)
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+
+    const button = wrapper.findAll('button').find((b) => b.text() === 'Exporter CSV')!
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(saveFile).toHaveBeenCalledWith(
+      csv,
+      expect.stringMatching(/^commandes-\d{4}-\d{2}-\d{2}\.csv$/),
+    )
   })
 })

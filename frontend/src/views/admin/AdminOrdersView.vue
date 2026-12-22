@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-import { fetchAllOrders, updateOrderStatus } from '@/api/admin'
+import { fetchAllOrders, fetchOrdersCsv, updateOrderStatus } from '@/api/admin'
 import { ApiError } from '@/api/http'
 import type { AdminOrder, OrderStatus } from '@/api/types'
 import { UiAlert, UiBadge, UiButton, UiChip } from '@/components/ui'
+import { saveFile } from '@/utils/download'
 import { formatDate, formatPrice } from '@/utils/format'
 import { nextStaffStep, STATUS_LABELS } from '@/utils/orderStatus'
 
@@ -78,6 +79,23 @@ async function load(): Promise<void> {
   }
 }
 
+const exporting = ref(false)
+
+/** #83: the orders shown here, as a file for a spreadsheet. */
+async function exportCsv(): Promise<void> {
+  exporting.value = true
+  actionError.value = null
+  try {
+    const day = new Date().toISOString().slice(0, 10)
+    saveFile(await fetchOrdersCsv(), `commandes-${day}.csv`)
+  } catch (e) {
+    actionError.value =
+      e instanceof ApiError && e.status === 0 ? e.message : 'L’export CSV a échoué.'
+  } finally {
+    exporting.value = false
+  }
+}
+
 const updatingId = ref<number | null>(null)
 const actionError = ref<string | null>(null)
 
@@ -109,13 +127,24 @@ onMounted(load)
 
 <template>
   <section class="bo-page">
-    <header>
-      <h1 class="bo-title">
-        {{ title.start }} <span class="serif">{{ title.highlight }}</span>
-      </h1>
-      <p class="bo-lead">
-        Prépare les commandes, puis marque-les prêtes et retirées : le client suit chaque étape.
-      </p>
+    <header class="bo-head">
+      <div>
+        <h1 class="bo-title">
+          {{ title.start }} <span class="serif">{{ title.highlight }}</span>
+        </h1>
+        <p class="bo-lead">
+          Prépare les commandes, puis marque-les prêtes et retirées : le client suit chaque étape.
+        </p>
+      </div>
+      <UiButton
+        v-if="orders.length > 0"
+        variant="secondary"
+        size="lg"
+        :loading="exporting"
+        @click="exportCsv"
+      >
+        Exporter CSV
+      </UiButton>
     </header>
 
     <p v-if="loading" role="status" class="bo-state">Chargement des commandes…</p>

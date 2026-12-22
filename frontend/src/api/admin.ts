@@ -1,4 +1,4 @@
-import { api } from './http'
+import { api, requestFile } from './http'
 import type {
   AdminAssociation,
   AdminOrder,
@@ -43,6 +43,11 @@ export function reactivateProduct(id: number): Promise<Product> {
 /** GET /api/orders: orders with their customer, newest first (all for an admin). */
 export function fetchAllOrders(): Promise<AdminOrder[]> {
   return api.get<AdminOrder[]>('/orders')
+}
+
+/** GET /api/orders/export: the same orders as fetchAllOrders, as a CSV file (#83). */
+export function fetchOrdersCsv(): Promise<Blob> {
+  return requestFile('/orders/export', 'text/csv')
 }
 
 /** PATCH /api/orders/:id/status: next step of an order (409 if the step is not allowed). */
