@@ -165,26 +165,37 @@ cd frontend && npm run lint:check && npm run format:check && npm run type-check 
 
 ## Continuous integration
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every pull request
-to `main` and every push to `main`:
+GitHub Actions runs on every pull request to `main` and every push to `main`.
+[`ci.yml`](.github/workflows/ci.yml) only decides what runs; each part is a reusable workflow:
 
 ```
-backend ────────┐
-db-migrations ──┼──► docker ──► report-to-gitlab
-frontend ───────┘
-dependencies-audit (in parallel)
+changes ──┬─► backend ──┐
+          ├─► database ─┼─► docker ──┬─► CI OK ─► report-to-gitlab
+          ├─► frontend ─┘            │
+          └─► audit ─────────────────┘
 ```
 
-| Job | Checks |
-|---|---|
-| `backend` | Lint, formatting, unit tests with a coverage threshold, build (NestJS + `/db`) |
-| `db-migrations` | On a fresh MySQL: migrations apply, entities match the schema, `down()` works, seeds are idempotent |
-| `frontend` | Lint, formatting, type-check, unit tests (Vitest), build |
-| `dependencies-audit` | `npm audit` on production dependencies (fails on critical vulnerabilities) |
-| `docker` | Builds both images, scans them with Trivy, starts the whole stack and runs smoke tests |
-| `report-to-gitlab` | Publishes every job result as a commit status on the GitLab mirror |
+| Job | Workflow | Checks |
+|---|---|---|
+| `changes` | `ci.yml` | Which folders the pull request touches (`backend/`, `db/`, `frontend/`, Docker files) |
+| `backend` | [`_backend.yml`](.github/workflows/_backend.yml) | Lint, formatting, unit tests with a coverage threshold, build (NestJS + `/db`) |
+| `database` | [`_database.yml`](.github/workflows/_database.yml) | On a fresh MySQL: migrations apply, entities match the schema, `down()` works, seeds are idempotent |
+| `frontend` | [`_frontend.yml`](.github/workflows/_frontend.yml) | Lint, formatting, type-check, unit tests (Vitest), build |
+| `audit` | [`_audit.yml`](.github/workflows/_audit.yml) | `npm audit` on production dependencies (fails on critical vulnerabilities) |
+| `docker` | [`_docker.yml`](.github/workflows/_docker.yml) | Builds both images with a layer cache, scans them with Trivy, starts the whole stack and runs smoke tests |
+| `CI OK` | `ci.yml` | The only required check: green when every part that had to run succeeded |
+| `report-to-gitlab` | `ci.yml` | Publishes every job result as a commit status on the GitLab mirror |
+
+Speed (D16):
+- on a pull request, only the parts touched by the change run: a frontend-only PR skips the backend
+  and the database, a docs-only PR runs nothing; on `main` and when started by hand, everything runs;
+- a new push cancels the run of the same branch that became useless;
+- Docker layers are cached between runs (GitHub Actions cache), so unchanged layers are not rebuilt;
+- pull requests are merged with GitHub auto-merge, as soon as `CI OK` is green.
 
 Other automation:
+- **Security** ([`security.yml`](.github/workflows/security.yml)): CodeQL analysis of the code and the workflows,
+  and every night the Docker images are rebuilt and scanned again with Trivy.
 - **Mirror** ([`mirror.yml`](.github/workflows/mirror.yml)): every push to GitHub is replicated to GitLab.
   GitHub is the source of truth: never push to GitLab directly.
 - **Dependabot** ([`dependabot.yml`](.github/dependabot.yml)): weekly update PRs for npm packages,
