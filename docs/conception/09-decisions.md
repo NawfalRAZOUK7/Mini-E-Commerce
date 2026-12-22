@@ -102,3 +102,11 @@ Short records of the main choices, so they can be explained during the defense.
 - **Decision**: `ci.yml` becomes an orchestrator. A first job finds the changed folders (`dorny/paths-filter`) and only the matching parts run; each part is a reusable workflow (`_backend.yml`, `_frontend.yml`, `_database.yml`, `_audit.yml`, `_docker.yml`). Docker layers are kept in the GitHub Actions cache. The branch protection requires one check, **CI OK**, which fails if any part that ran failed. Pull requests use GitHub auto-merge.
 - **Why**: the same checks as before, without waiting for the ones that cannot be affected. Everything still runs on `main` after each merge, so a release is always made from a fully checked commit.
 - **Consequence**: a change to the CI itself (`.github/workflows/`, `.node-version`) runs every part. The Node.js version is read from `.node-version` by every workflow. CodeQL and a nightly image scan run in a separate workflow (`security.yml`) that does not block the pull requests.
+
+### D17 — Simulated payment with tokens, like a real provider in test mode
+
+- **Context**: the checkout confirmed orders without any payment step (#120). A real provider (Stripe) needs an account, keys and webhooks, out of scope for the course.
+- **Decision**: a **simulated gateway**. The browser checks the test card (Luhn, expiry, CVC) and turns it into a token (`tok_visa`, `tok_declined`...); the API only receives the token, charges it once for the whole cart inside the checkout transaction, and stores one payment per order (reference, brand, amount). A declined card answers **402** and nothing is created; cancelling an order marks its payment refunded.
+- **Why**: the same flow and the same security rule as a real provider (the card number never reaches our server, BR5), with no secret to manage. The UI says clearly that the payment is simulated.
+- **Consequence**: replacing it with Stripe means swapping `PaymentGateway.charge` and the browser tokenizer; the orders, payments table and tests stay. Declined payments are counted (`shop_payments_declined_total`).
+

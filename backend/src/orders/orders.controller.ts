@@ -13,8 +13,10 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import {
   ordersCancelled,
   ordersPlaced,
+  paymentsDeclined,
   revenueEuros,
 } from '../monitoring/metrics';
+import { PaymentDeclinedException } from '../payments/payment-gateway';
 import { UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -32,8 +34,9 @@ export class OrdersController {
 
   /**
    * POST /api/orders (customers only)
-   * -> 201 one order per association of the cart (BR13) | 400 invalid cart | 401 no token
-   *    403 not a customer | 404 product unavailable | 409 not enough stock
+   * -> 201 one paid order per association of the cart (BR13, BR15) | 400 invalid cart or token
+   *    401 no token | 402 payment declined | 403 not a customer | 404 product unavailable
+   *    409 not enough stock
    */
   @Roles(UserRole.CUSTOMER)
   @Post()
@@ -41,7 +44,13 @@ export class OrdersController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: CreateOrderDto,
   ): Promise<OrderResponse[]> {
-    const orders = await this.orders.checkout(user.sub, dto);
+    let orders: OrderResponse[];
+    try {
+      orders = await this.orders.checkout(user.sub, dto);
+    } catch (e) {
+      if (e instanceof PaymentDeclinedException) paymentsDeclined.inc();
+      throw e;
+    }
     // Counted only once the transaction is committed
     for (const order of orders) {
       ordersPlaced.inc();

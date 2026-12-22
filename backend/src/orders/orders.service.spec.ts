@@ -1,9 +1,14 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpStatus,
+  NotFoundException,
+} from '@nestjs/common';
 import type { DataSource, Repository } from 'typeorm';
 import type { Association } from '../associations/association.entity';
 import type { Product } from '../products/product.entity';
 import { type Order, OrderStatus } from './order.entity';
 import { UserRole } from '../users/user.entity';
+import { PaymentGateway } from '../payments/payment-gateway';
 import { mergeCartItems, OrdersService } from './orders.service';
 
 /**
@@ -112,12 +117,14 @@ describe('OrdersService', () => {
     service = new OrdersService(
       dataSource as unknown as DataSource,
       ordersRepository as unknown as Repository<Order>,
+      new PaymentGateway(),
     );
   });
 
   describe('checkout (US4)', () => {
     it('computes the total from the database prices (BR3) and freezes them in the lines (BR7)', async () => {
       const [order] = await service.checkout(2, {
+        paymentToken: 'tok_visa',
         items: [
           { productId: 1, quantity: 2 },
           { productId: 3, quantity: 1 },
@@ -132,7 +139,10 @@ describe('OrdersService', () => {
     });
 
     it('confirms the order right away, for the logged-in customer (BR5)', async () => {
-      await service.checkout(2, { items: [{ productId: 3, quantity: 1 }] });
+      await service.checkout(2, {
+        paymentToken: 'tok_visa',
+        items: [{ productId: 3, quantity: 1 }],
+      });
 
       const savedOrder = manager.save.mock.calls[1][0];
       expect(savedOrder).toMatchObject({
@@ -144,6 +154,7 @@ describe('OrdersService', () => {
 
     it('decreases the stock of every product and saves it (BR4)', async () => {
       await service.checkout(2, {
+        paymentToken: 'tok_visa',
         items: [
           { productId: 1, quantity: 2 },
           { productId: 3, quantity: 5 },
@@ -152,11 +163,14 @@ describe('OrdersService', () => {
 
       expect(productsInDb.find((p) => p.id === 1)?.stock).toBe(23);
       expect(productsInDb.find((p) => p.id === 3)?.stock).toBe(55);
-      expect(manager.save).toHaveBeenCalledTimes(2); // the products, then the order
+      expect(manager.save).toHaveBeenCalledTimes(3); // the products, the order, its payment
     });
 
     it('only sells active products of active associations', async () => {
-      await service.checkout(2, { items: [{ productId: 3, quantity: 1 }] });
+      await service.checkout(2, {
+        paymentToken: 'tok_visa',
+        items: [{ productId: 3, quantity: 1 }],
+      });
 
       expect(find).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -170,6 +184,7 @@ describe('OrdersService', () => {
 
     it('splits the cart into one order per association, in the cart order (BR13)', async () => {
       const orders = await service.checkout(2, {
+        paymentToken: 'tok_visa',
         items: [
           { productId: 10, quantity: 1 }, // BDS
           { productId: 1, quantity: 1 }, // BDE
@@ -186,12 +201,15 @@ describe('OrdersService', () => {
       expect(orders[0].items.map((item) => item.name)).toEqual(['Gourde']);
       expect(orders[1].totalAmount).toBe(48.5); // 32.50 + 2 x 8
       expect(orders[1].association.pickupLocation).toBe('Local du BDE');
-      // the products once, then one save per order
-      expect(manager.save).toHaveBeenCalledTimes(3);
+      // the products once, then the order and its payment, for each order
+      expect(manager.save).toHaveBeenCalledTimes(5);
     });
 
     it('locks the product rows until the end of the transaction (SELECT ... FOR UPDATE)', async () => {
-      await service.checkout(2, { items: [{ productId: 3, quantity: 1 }] });
+      await service.checkout(2, {
+        paymentToken: 'tok_visa',
+        items: [{ productId: 3, quantity: 1 }],
+      });
 
       expect(find).toHaveBeenCalledWith(
         expect.objectContaining({ lock: { mode: 'pessimistic_write' } }),
@@ -200,6 +218,7 @@ describe('OrdersService', () => {
 
     it('merges the same product sent twice into one line', async () => {
       const [order] = await service.checkout(2, {
+        paymentToken: 'tok_visa',
         items: [
           { productId: 3, quantity: 1 },
           { productId: 3, quantity: 2 },
@@ -213,6 +232,7 @@ describe('OrdersService', () => {
 
     it('adds money in cents: 0.10 + 0.20 is exactly 0.30', async () => {
       const [order] = await service.checkout(2, {
+        paymentToken: 'tok_visa',
         items: [
           { productId: 7, quantity: 1 },
           { productId: 8, quantity: 1 },
@@ -224,7 +244,10 @@ describe('OrdersService', () => {
 
     it('rejects the order with 409 when the stock is too low, and saves nothing', async () => {
       await expect(
-        service.checkout(2, { items: [{ productId: 1, quantity: 26 }] }),
+        service.checkout(2, {
+          paymentToken: 'tok_visa',
+          items: [{ productId: 1, quantity: 26 }],
+        }),
       ).rejects.toThrow(ConflictException);
       expect(manager.save).not.toHaveBeenCalled();
     });
@@ -232,6 +255,7 @@ describe('OrdersService', () => {
     it('rejects the WHOLE order if only one of its products lacks stock', async () => {
       await expect(
         service.checkout(2, {
+          paymentToken: 'tok_visa',
           items: [
             { productId: 3, quantity: 1 }, // fine
             { productId: 1, quantity: 99 }, // too many
@@ -243,15 +267,56 @@ describe('OrdersService', () => {
 
     it('rejects an unknown product with 404, and saves nothing', async () => {
       await expect(
-        service.checkout(2, { items: [{ productId: 999, quantity: 1 }] }),
+        service.checkout(2, {
+          paymentToken: 'tok_visa',
+          items: [{ productId: 999, quantity: 1 }],
+        }),
       ).rejects.toThrow(NotFoundException);
       expect(manager.save).not.toHaveBeenCalled();
     });
 
     it('rejects a deactivated product with 404 (UC6, flow 3b)', async () => {
       await expect(
-        service.checkout(2, { items: [{ productId: 9, quantity: 1 }] }),
+        service.checkout(2, {
+          paymentToken: 'tok_visa',
+          items: [{ productId: 9, quantity: 1 }],
+        }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('pays every order with one charge and keeps its share (BR15)', async () => {
+      const orders = await service.checkout(2, {
+        paymentToken: 'tok_mastercard',
+        items: [
+          { productId: 10, quantity: 1 },
+          { productId: 3, quantity: 2 },
+        ],
+      });
+
+      const payments = orders.map((order) => order.payment);
+      expect(payments.map((p) => p?.status)).toEqual(['PAID', 'PAID']);
+      expect(payments.map((p) => p?.brand)).toEqual([
+        'mastercard',
+        'mastercard',
+      ]);
+      expect(payments[0]?.reference).toMatch(/^pay_/);
+      expect(payments[1]?.reference).toBe(payments[0]?.reference);
+      expect(manager.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ amount: 16, orderId: 42 }),
+      );
+    });
+
+    it('refuses a declined card with 402 and saves nothing (BR15)', async () => {
+      const checkout = service.checkout(2, {
+        paymentToken: 'tok_declined',
+        items: [{ productId: 3, quantity: 1 }],
+      });
+
+      await expect(checkout).rejects.toMatchObject({
+        status: HttpStatus.PAYMENT_REQUIRED,
+      });
+      expect(manager.save).not.toHaveBeenCalled();
     });
   });
 

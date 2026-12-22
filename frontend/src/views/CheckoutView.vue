@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
 import { placeOrder } from '@/api/orders'
-import { UiButton } from '@/components/ui'
+import { UiButton, UiInput } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth'
 import { groupByAssociation, useCartStore } from '@/stores/cart'
 import { formatPrice } from '@/utils/format'
+import { declineMessage, formatCardNumber, TEST_CARDS, tokenizeCard } from '@/utils/payment'
 
 const cart = useCartStore()
 const { items, total, isEmpty } = storeToRefs(cart)
@@ -22,21 +23,38 @@ const STEPS = ['Panier', 'Validation', 'Confirmation'] as const
 /** Index of the current step: the cart is done, the confirmation is the orders page. */
 const CURRENT = 1
 
+/** Test card typed by the customer: only its token is sent to the API (BR5, BR15). */
+const card = reactive({ number: '', expiry: '', cvc: '' })
+
+function useTestCard(number: string): void {
+  card.number = number
+  card.expiry = '12/30'
+  card.cvc = '123'
+}
+
 const submitting = ref(false)
 const error = ref<string | null>(null)
 
 async function submitOrder(): Promise<void> {
   error.value = null
+  const tokenized = tokenizeCard(card)
+  if ('error' in tokenized) {
+    error.value = tokenized.error
+    return
+  }
   submitting.value = true
   try {
-    const orders = await placeOrder(cart.toOrderItems())
+    const orders = await placeOrder(cart.toOrderItems(), tokenized.token)
     cart.clear()
     await router.push({
       name: 'orders',
       query: { placed: orders.map((order) => order.id).join(',') },
     })
   } catch (e) {
-    if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
+    if (e instanceof ApiError && e.status === 402) {
+      // Declined card: nothing was ordered, the cart is kept
+      error.value = declineMessage(e.message)
+    } else if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
       // Stock changed or product removed since it was added: the cart must be adjusted
       error.value = `${e.message} Modifiez votre panier puis réessayez.`
     } else if (e instanceof ApiError && e.status === 0) {
@@ -118,26 +136,64 @@ async function submitOrder(): Promise<void> {
             <path d="M8 11V7a4 4 0 0 1 8 0v4" />
           </svg>
           <span>
-            <strong>Paiement simulé :</strong> aucune carte n’est demandée et aucune somme n’est
-            débitée.
+            <strong>Paiement simulé :</strong> utilise une carte de test, aucune somme n’est
+            débitée. Le numéro ne quitte pas ton navigateur.
           </span>
         </p>
 
-        <p class="payment__total">
-          <span>Total</span><strong>{{ formatPrice(total) }}</strong>
-        </p>
+        <form class="card" novalidate @submit.prevent="submitOrder">
+          <UiInput
+            :model-value="card.number"
+            label="Numéro de carte"
+            name="cardNumber"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="4242 4242 4242 4242"
+            @update:model-value="card.number = formatCardNumber(String($event ?? ''))"
+          />
+          <div class="card__row">
+            <UiInput
+              v-model="card.expiry"
+              label="Expiration"
+              name="cardExpiry"
+              autocomplete="off"
+              placeholder="MM/AA"
+              maxlength="5"
+            />
+            <UiInput
+              v-model="card.cvc"
+              label="Cryptogramme"
+              name="cardCvc"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="123"
+              maxlength="4"
+            />
+          </div>
 
-        <p v-if="error" role="alert" class="payment__error">{{ error }}</p>
+          <details class="tests">
+            <summary>Cartes de test</summary>
+            <ul class="tests__list">
+              <li v-for="test in TEST_CARDS" :key="test.token">
+                <button type="button" class="tests__card" @click="useTestCard(test.number)">
+                  <span class="tests__number">{{ test.number }}</span>
+                  <span class="tests__label">{{ test.label }}</span>
+                </button>
+              </li>
+            </ul>
+          </details>
 
-        <UiButton
-          size="lg"
-          block
-          :loading="submitting"
-          class="payment__confirm"
-          @click="submitOrder"
-        >
-          {{ submitting ? 'Validation…' : 'Confirmer la commande' }}
-        </UiButton>
+          <p class="payment__total">
+            <span>Total</span><strong>{{ formatPrice(total) }}</strong>
+          </p>
+
+          <p v-if="error" role="alert" class="payment__error">{{ error }}</p>
+
+          <UiButton type="submit" size="lg" block :loading="submitting" class="payment__confirm">
+            {{ submitting ? 'Paiement…' : `Payer ${formatPrice(total)}` }}
+          </UiButton>
+        </form>
+
         <RouterLink :to="{ name: 'cart' }" class="payment__back">← Modifier le panier</RouterLink>
       </aside>
     </div>
@@ -344,6 +400,65 @@ async function submitOrder(): Promise<void> {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.card {
+  margin-top: 18px;
+  display: grid;
+  gap: 14px;
+}
+
+.card__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.tests {
+  font-size: var(--text-sm);
+}
+
+.tests summary {
+  cursor: pointer;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.tests__list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.tests__card {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tests__card:hover {
+  border-color: var(--color-primary);
+}
+
+.tests__number {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.tests__label {
+  color: var(--color-muted);
 }
 
 .payment__total {

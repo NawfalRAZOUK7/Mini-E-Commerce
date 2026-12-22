@@ -97,6 +97,15 @@ export interface Order {
   /** The association that prepares the order, and where to collect it. */
   association: AssociationSummary & { pickupLocation: string | null }
   items: OrderItem[]
+  /** Simulated payment (BR15); null for orders placed before payments existed. */
+  payment: OrderPayment | null
+}
+
+export interface OrderPayment {
+  reference: string
+  brand: string
+  status: 'PAID' | 'REFUNDED'
+  refundedAt: string | null
 }
 
 /** GET /api/orders (admin): each order also says who placed it. */

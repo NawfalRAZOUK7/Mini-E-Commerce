@@ -24,7 +24,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | POST | `/products` | Admin, manager | Create a product. Admin: `associationId` required. Manager: own association (default), 403 for another one | 201 |
 | PATCH | `/products/:id` | Admin, manager | Update a product (only the fields sent; `isActive: true` reactivates it). Manager: own association only, 403 otherwise | 200 |
 | DELETE | `/products/:id` | Admin, manager | Deactivate a product. Manager: own association only, 403 otherwise | 204 |
-| POST | `/orders` | Customer | Simulated checkout: returns **one order per association** of the cart (BR13) | 201 |
+| POST | `/orders` | Customer | Checkout with a payment token: returns **one paid order per association** of the cart (BR13, BR15; 402 card declined) | 201 |
 | GET | `/orders/me` | Customer | My orders, each with its `association` (and pickup location) | 200 |
 | GET | `/orders` | Admin, manager | Orders with their `customer` (id, email, first and last name): all for an admin, those of my association for a manager | 200 |
 | PATCH | `/orders/:id/cancel` | Customer | Cancel my order while it is CONFIRMED, stock given back (404 not mine, 409 too late) | 200 |
@@ -58,8 +58,11 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 ### `POST /orders`
 
 ```json
-// request (prices are NOT sent, see BR3)
-{ "items": [ { "productId": 1, "quantity": 2 }, { "productId": 4, "quantity": 1 } ] }
+// request (prices are NOT sent, see BR3; no card number, only a test token, see BR15)
+{
+  "items": [ { "productId": 1, "quantity": 2 }, { "productId": 4, "quantity": 1 } ],
+  "paymentToken": "tok_visa"
+}
 
 // 201 response: one order per association (here, products 1 and 4 are sold by two associations)
 [
@@ -69,7 +72,8 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
     "totalAmount": 70.00,
     "createdAt": "2026-11-20T14:05:00Z",
     "association": { "id": 1, "name": "BDE Sciences", "slug": "bde-sciences", "initials": "BDE", "pickupLocation": "Local du BDE, bâtiment Sciences" },
-    "items": [ { "productId": 1, "name": "BDE Hoodie", "quantity": 2, "unitPrice": 35.00 } ]
+    "items": [ { "productId": 1, "name": "BDE Hoodie", "quantity": 2, "unitPrice": 35.00 } ],
+    "payment": { "reference": "pay_3f9a1c0d7e2b4a61", "brand": "visa", "status": "PAID", "refundedAt": null }
   },
   {
     "id": 43,
@@ -77,9 +81,17 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
     "totalAmount": 8.00,
     "createdAt": "2026-11-20T14:05:00Z",
     "association": { "id": 2, "name": "BDS Anglet", "slug": "bds-anglet", "initials": "BDS", "pickupLocation": "Gymnase du campus, accueil" },
-    "items": [ { "productId": 4, "name": "Mug", "quantity": 1, "unitPrice": 8.00 } ]
+    "items": [ { "productId": 4, "name": "Mug", "quantity": 1, "unitPrice": 8.00 } ],
+    "payment": { "reference": "pay_3f9a1c0d7e2b4a61", "brand": "visa", "status": "PAID", "refundedAt": null }
   }
 ]
+```
+
+Test tokens of the simulated gateway (the frontend maps the test cards to them):
+`tok_visa` and `tok_mastercard` are accepted, `tok_declined` and `tok_insufficient_funds`
+answer 402. Any other value is refused (400 when it is not shaped like a token).
+
+```text
 ```
 
 ## Error format
@@ -94,6 +106,7 @@ All errors use the same shape:
 |---|---|
 | 400 | Invalid body (validation failed) |
 | 401 | Missing or invalid JWT, wrong credentials |
+| 402 | Payment declined by the simulated gateway (nothing is ordered) |
 | 403 | Logged in but wrong role |
 | 404 | Resource not found or inactive (also a product in the cart that is no longer available) |
 | 409 | Email already used, not enough stock |

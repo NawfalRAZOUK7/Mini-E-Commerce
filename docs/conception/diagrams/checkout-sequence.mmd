@@ -9,8 +9,9 @@ sequenceDiagram
         F-->>C: Redirect to /login
         C->>F: Log in
     end
-    C->>F: Fill fake payment form, confirm
-    F->>B: POST /orders { items } + JWT
+    C->>F: Type a test card, pay
+    F->>F: Check the card (Luhn, expiry), turn it into a token
+    F->>B: POST /orders { items, paymentToken } + JWT
     B->>B: Validate JWT and DTO
     B->>D: BEGIN TRANSACTION
     B->>D: SELECT products (price, stock) FOR UPDATE
@@ -19,10 +20,17 @@ sequenceDiagram
         B-->>F: 409 Conflict
         F-->>C: Show error, keep cart
     else stock OK
-        B->>D: INSERT order + order_items
-        B->>D: UPDATE products SET stock = stock - qty
-        B->>D: COMMIT
-        B-->>F: 201 Created { orderId, total }
-        F->>F: Clear local cart
-        F-->>C: Confirmation page
+        B->>B: Charge the token (simulated gateway)
+        alt card declined
+            B->>D: ROLLBACK
+            B-->>F: 402 Payment Required
+            F-->>C: Show the reason, keep cart
+        else paid
+            B->>D: INSERT orders + order_items + payments
+            B->>D: UPDATE products SET stock = stock - qty
+            B->>D: COMMIT
+            B-->>F: 201 Created [orders with their payment]
+            F->>F: Clear local cart
+            F-->>C: Confirmation page
+        end
     end
