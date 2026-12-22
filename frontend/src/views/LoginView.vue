@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
+import AuthLayout from '@/components/auth/AuthLayout.vue'
+import { UiButton, UiInput } from '@/components/ui'
 import { redirectAfterLogin } from '@/router/redirect'
 import { useAuthStore } from '@/stores/auth'
 
@@ -35,36 +37,91 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <section>
-    <h1>Connexion</h1>
+  <AuthLayout>
+    <form class="auth-form" novalidate @submit.prevent="submit">
+      <h1 class="title">Bon <span class="serif">retour.</span></h1>
 
-    <form class="form" novalidate @submit.prevent="submit">
-      <p v-if="error" role="alert" class="form__error">{{ error }}</p>
+      <p v-if="error" role="alert" class="error">{{ error }}</p>
 
-      <label class="field">
-        Email
-        <input v-model="email" type="email" name="email" autocomplete="email" required />
-      </label>
+      <UiInput
+        v-model="email"
+        label="Email"
+        type="email"
+        name="email"
+        autocomplete="email"
+        placeholder="prenom.nom@etud.univ-pau.fr"
+        required
+      />
+      <UiInput
+        v-model="password"
+        label="Mot de passe"
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        required
+      />
 
-      <label class="field">
-        Mot de passe
-        <input
-          v-model="password"
-          type="password"
-          name="password"
-          autocomplete="current-password"
-          required
-        />
-      </label>
-
-      <button type="submit" class="button" :disabled="submitting || !email || !password">
+      <UiButton type="submit" size="lg" :loading="submitting" :disabled="!email || !password">
         {{ submitting ? 'Connexion…' : 'Se connecter' }}
-      </button>
+      </UiButton>
 
-      <p class="form__footer">
+      <p class="footer">
         Pas encore de compte ?
         <RouterLink :to="{ name: 'register', query: route.query }">Créer un compte</RouterLink>
       </p>
     </form>
-  </section>
+  </AuthLayout>
 </template>
+
+<style scoped>
+.auth-form {
+  display: grid;
+  gap: 18px;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2.5rem, 5vw, 3.25rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--color-primary);
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 480px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.footer {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+}
+
+.footer a {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+</style>

@@ -3,6 +3,8 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
+import AuthLayout from '@/components/auth/AuthLayout.vue'
+import { UiButton, UiInput } from '@/components/ui'
 import { redirectAfterLogin } from '@/router/redirect'
 import { useAuthStore } from '@/stores/auth'
 
@@ -64,59 +66,118 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <section>
-    <h1>Créer un compte</h1>
+  <AuthLayout>
+    <form class="auth-form" novalidate @submit.prevent="submit">
+      <h1 class="title">Rejoins <span class="serif">le campus.</span></h1>
 
-    <form class="form" novalidate @submit.prevent="submit">
-      <p v-if="error" role="alert" class="form__error">{{ error }}</p>
+      <p v-if="error" role="alert" class="error">{{ error }}</p>
 
-      <div class="form__row">
-        <label class="field">
-          Prénom
-          <input v-model="form.firstName" name="firstName" autocomplete="given-name" required />
-        </label>
-        <label class="field">
-          Nom
-          <input v-model="form.lastName" name="lastName" autocomplete="family-name" required />
-        </label>
+      <div class="row">
+        <UiInput
+          v-model="form.firstName"
+          label="Prénom"
+          name="firstName"
+          autocomplete="given-name"
+          placeholder="Alice"
+          required
+        />
+        <UiInput
+          v-model="form.lastName"
+          label="Nom"
+          name="lastName"
+          autocomplete="family-name"
+          placeholder="Martin"
+          required
+        />
       </div>
+      <UiInput
+        v-model="form.email"
+        label="Email"
+        type="email"
+        name="email"
+        autocomplete="email"
+        placeholder="prenom.nom@etud.univ-pau.fr"
+        required
+      />
+      <UiInput
+        v-model="form.password"
+        label="Mot de passe"
+        type="password"
+        name="password"
+        autocomplete="new-password"
+        :hint="`Au moins ${PASSWORD_MIN} caractères.`"
+        required
+      />
+      <UiInput
+        v-model="form.confirm"
+        label="Confirmer le mot de passe"
+        type="password"
+        name="confirm"
+        autocomplete="new-password"
+        required
+      />
 
-      <label class="field">
-        Email
-        <input v-model="form.email" type="email" name="email" autocomplete="email" required />
-      </label>
-
-      <label class="field">
-        Mot de passe
-        <input
-          v-model="form.password"
-          type="password"
-          name="password"
-          autocomplete="new-password"
-          required
-        />
-        <span class="field__hint">Au moins {{ PASSWORD_MIN }} caractères.</span>
-      </label>
-
-      <label class="field">
-        Confirmer le mot de passe
-        <input
-          v-model="form.confirm"
-          type="password"
-          name="confirm"
-          autocomplete="new-password"
-          required
-        />
-      </label>
-
-      <button type="submit" class="button" :disabled="submitting">
+      <UiButton type="submit" size="lg" :loading="submitting">
         {{ submitting ? 'Création…' : 'Créer mon compte' }}
-      </button>
+      </UiButton>
 
-      <p class="form__footer">
+      <p class="footer">
         Déjà inscrit ?
         <RouterLink :to="{ name: 'login', query: route.query }">Se connecter</RouterLink>
       </p>
     </form>
-  </section>
+  </AuthLayout>
 </template>
+
+<style scoped>
+.auth-form {
+  display: grid;
+  gap: 18px;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2.5rem, 5vw, 3.25rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--color-primary);
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 480px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.footer {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+}
+
+.footer a {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+</style>
