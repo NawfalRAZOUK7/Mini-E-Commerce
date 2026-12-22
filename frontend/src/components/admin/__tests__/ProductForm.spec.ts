@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 import type { Association, Product } from '@/api/types'
@@ -33,6 +33,19 @@ const associations: Association[] = [
   },
 ]
 
+/** Chooses a file in the photo input (jsdom cannot do it by itself). */
+async function choose(wrapper: VueWrapper, file: File) {
+  const input = wrapper.get('[name="image"]')
+  Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+  await input.trigger('change')
+}
+
+beforeAll(() => {
+  // jsdom has no object URLs
+  URL.createObjectURL = vi.fn<typeof URL.createObjectURL>(() => 'blob:preview')
+  URL.revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>()
+})
+
 async function fill(wrapper: VueWrapper, values: Record<string, string>) {
   for (const [name, value] of Object.entries(values)) {
     await wrapper.get(`[name="${name}"]`).setValue(value)
@@ -56,6 +69,7 @@ describe('ProductForm', () => {
         imageUrl: null,
         associationId: 2,
       },
+      null,
     ])
   })
 
@@ -74,6 +88,7 @@ describe('ProductForm', () => {
         imageUrl: null,
         associationId: 1,
       },
+      null,
     ])
   })
 
@@ -114,5 +129,38 @@ describe('ProductForm', () => {
     await wrapper.get('button[type="button"]').trigger('click')
 
     expect(wrapper.emitted('cancel')).toHaveLength(1)
+  })
+  describe('photo (#82)', () => {
+    it('sends the chosen photo with the product and shows a preview', async () => {
+      const wrapper = mount(ProductForm, { props: { product: mug, associations } })
+      const photo = new File([new Uint8Array(10)], 'mug.png', { type: 'image/png' })
+
+      await choose(wrapper, photo)
+      await fill(wrapper, {})
+
+      expect(wrapper.get('.photo__preview').attributes('src')).toBe('blob:preview')
+      expect(wrapper.emitted('submit')?.[0]?.[1]).toBe(photo)
+    })
+
+    it.each([
+      [new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }), 'JPEG, PNG ou WebP'],
+      [new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' }), '2 Mo'],
+    ])('refuses a photo the API would refuse (%#)', async (file, message) => {
+      const wrapper = mount(ProductForm, { props: { product: mug, associations } })
+
+      await choose(wrapper, file)
+      await fill(wrapper, {})
+
+      expect(wrapper.text()).toContain(message)
+      expect(wrapper.emitted('submit')).toBeUndefined()
+    })
+
+    it('shows the current photo of the product', () => {
+      const wrapper = mount(ProductForm, {
+        props: { product: { ...mug, imageUrl: '/api/uploads/a.png' }, associations },
+      })
+
+      expect(wrapper.get('.photo__preview').attributes('src')).toBe('/api/uploads/a.png')
+    })
   })
 })

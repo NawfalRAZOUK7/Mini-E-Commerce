@@ -7,7 +7,9 @@ import {
   fetchManagedProducts,
   reactivateProduct,
   updateProduct,
+  uploadProductImage,
 } from '@/api/admin'
+import { ApiError } from '@/api/http'
 import { fetchAssociations } from '@/api/associations'
 import type { Association, ManagedProduct } from '@/api/types'
 import AdminProductsView from '../AdminProductsView.vue'
@@ -21,6 +23,7 @@ vi.mock('@/api/admin', () => ({
   updateProduct: vi.fn<typeof updateProduct>(),
   deleteProduct: vi.fn<typeof deleteProduct>(),
   reactivateProduct: vi.fn<typeof reactivateProduct>(),
+  uploadProductImage: vi.fn<typeof uploadProductImage>(),
 }))
 
 const mug: ManagedProduct = {
@@ -67,6 +70,7 @@ describe('AdminProductsView', () => {
     vi.mocked(fetchAssociations).mockReset().mockResolvedValue(associations)
     vi.mocked(createProduct).mockReset()
     vi.mocked(updateProduct).mockReset()
+    vi.mocked(uploadProductImage).mockReset()
     vi.mocked(deleteProduct).mockReset()
     vi.mocked(reactivateProduct).mockReset()
   })
@@ -105,6 +109,46 @@ describe('AdminProductsView', () => {
     expect(wrapper.text()).toContain('« Gourde » a été ajouté.')
     expect(wrapper.find('form').exists()).toBe(false)
     expect(fetchManagedProducts).toHaveBeenCalledTimes(2)
+    expect(uploadProductImage).not.toHaveBeenCalled()
+  })
+
+  describe('photo (#82)', () => {
+    const photo = new File([new Uint8Array(10)], 'mug.png', { type: 'image/png' })
+
+    async function editWithPhoto() {
+      URL.createObjectURL = vi.fn<typeof URL.createObjectURL>(() => 'blob:preview')
+      URL.revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>()
+      vi.mocked(updateProduct).mockResolvedValue(mug)
+      const wrapper = mount(AdminProductsView)
+      await flushPromises()
+      await wrapper.findAll('tbody tr')[0]?.get('button').trigger('click')
+      const input = wrapper.get('[name="image"]')
+      Object.defineProperty(input.element, 'files', { value: [photo] })
+      await input.trigger('change')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      return wrapper
+    }
+
+    it('uploads the photo once the product is saved', async () => {
+      vi.mocked(uploadProductImage).mockResolvedValue(mug)
+
+      const wrapper = await editWithPhoto()
+
+      expect(uploadProductImage).toHaveBeenCalledWith(1, photo)
+      expect(wrapper.text()).toContain('« Mug UPPA » a été modifié.')
+    })
+
+    it('says when the product is saved but not its photo', async () => {
+      vi.mocked(uploadProductImage).mockRejectedValue(
+        new ApiError(400, 'Le fichier doit être une image JPEG, PNG ou WebP.'),
+      )
+
+      const wrapper = await editWithPhoto()
+
+      expect(wrapper.text()).toContain('« Mug UPPA » est enregistré, mais pas sa photo')
+      expect(wrapper.find('form').exists()).toBe(false)
+    })
   })
 
   it('edits a product', async () => {

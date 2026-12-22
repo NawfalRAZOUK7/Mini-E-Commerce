@@ -7,6 +7,7 @@ import {
   fetchManagedProducts,
   reactivateProduct,
   updateProduct,
+  uploadProductImage,
 } from '@/api/admin'
 import { fetchAssociations } from '@/api/associations'
 import { ApiError } from '@/api/http'
@@ -79,23 +80,41 @@ async function load(): Promise<void> {
   }
 }
 
-async function save(input: ProductInput): Promise<void> {
+async function save(input: ProductInput, image: File | null = null): Promise<void> {
   saving.value = true
   error.value = null
   try {
+    let saved: Product | null = null
     if (editing.value === 'new') {
-      const created = await createProduct(input)
-      notice.value = `« ${created.name} » a été ajouté.`
+      saved = await createProduct(input)
+      notice.value = `« ${saved.name} » a été ajouté.`
     } else if (editing.value) {
-      const updated = await updateProduct(editing.value.id, input)
-      notice.value = `« ${updated.name} » a été modifié.`
+      saved = await updateProduct(editing.value.id, input)
+      notice.value = `« ${saved.name} » a été modifié.`
     }
+    // The photo goes once the product exists (it needs its id)
+    const photoProblem = saved && image ? await sendImage(saved, image) : null
     editing.value = null
     await load()
+    if (photoProblem) {
+      notice.value = null
+      error.value = photoProblem
+    }
   } catch (e) {
     error.value = messageOf(e, 'L’enregistrement a échoué.')
   } finally {
     saving.value = false
+  }
+}
+
+/** The product is saved even if its photo is refused: returns what to say then. */
+async function sendImage(product: Product, image: File): Promise<string | null> {
+  try {
+    await uploadProductImage(product.id, image)
+    return null
+  } catch (e) {
+    const why = messageOf(e, 'l’envoi a échoué.')
+    return `« ${product.name} » est enregistré, mais pas sa photo : ${why}`
   }
 }
 
