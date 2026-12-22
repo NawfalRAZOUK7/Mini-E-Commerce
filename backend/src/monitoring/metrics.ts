@@ -33,6 +33,12 @@ export const revenueEuros = new Counter({
   registers: [registry],
 });
 
+export const paymentsDeclined = new Counter({
+  name: 'shop_payments_declined_total',
+  help: 'Checkouts refused because the simulated payment was declined',
+  registers: [registry],
+});
+
 export const ordersCancelled = new Counter({
   name: 'shop_orders_cancelled_total',
   help: 'Orders cancelled, by the customer or by the association',

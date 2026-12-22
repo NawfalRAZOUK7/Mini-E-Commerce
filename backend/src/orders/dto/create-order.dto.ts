@@ -4,6 +4,7 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsInt,
+  Matches,
   Max,
   Min,
   ValidateNested,
@@ -22,9 +23,10 @@ export class OrderItemDto {
 }
 
 /**
- * Body of POST /api/orders (US4): the content of the local cart.
- * No prices (BR3: the server reads them) and no payment data (BR5): any
- * extra field is rejected with 400 by the global ValidationPipe.
+ * Body of POST /api/orders (US4): the content of the local cart and a payment token.
+ * No prices (BR3: the server reads them) and no card data (BR5): the browser turns the
+ * card into a token of the simulated gateway. Any extra field is rejected with 400
+ * by the global ValidationPipe.
  */
 export class CreateOrderDto {
   @IsArray()
@@ -33,4 +35,10 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
   items: OrderItemDto[];
+
+  /** BR15: token of the simulated gateway (tok_visa...), never a card number. */
+  @Matches(/^tok_[a-z_]{1,40}$/, {
+    message: 'paymentToken must be a payment token',
+  })
+  paymentToken: string;
 }

@@ -9,6 +9,8 @@ import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import { OrderItem } from './order-item.entity';
 import { Order, OrderStatus } from './order.entity';
+import { PaymentGateway } from '../payments/payment-gateway';
+import { Payment, PaymentStatus } from '../payments/payment.entity';
 import { NEXT_STATUSES, OrdersService } from './orders.service';
 
 /**
@@ -24,6 +26,7 @@ describe('OrdersService – statuses (BR14)', () => {
   let order: Order;
   let increments: { productId: number; quantity: number }[];
   let updates: Partial<Order>[];
+  let refunds: object[];
   let service: OrdersService;
 
   beforeEach(() => {
@@ -40,6 +43,7 @@ describe('OrdersService – statuses (BR14)', () => {
     } as Order;
     increments = [];
     updates = [];
+    refunds = [];
 
     const items = [
       { orderId: 42, productId: 3, quantity: 2 },
@@ -81,7 +85,11 @@ describe('OrdersService – statuses (BR14)', () => {
         },
       ),
       update: jest.fn(
-        (_entity: unknown, _where: unknown, changes: Partial<Order>) => {
+        (entity: unknown, where: object, changes: Partial<Order>) => {
+          if (entity === Payment) {
+            refunds.push({ where, changes });
+            return Promise.resolve();
+          }
           updates.push(changes);
           Object.assign(order, changes);
           return Promise.resolve();
@@ -96,6 +104,7 @@ describe('OrdersService – statuses (BR14)', () => {
     service = new OrdersService(
       dataSource as unknown as DataSource,
       {} as Repository<Order>,
+      new PaymentGateway(),
     );
   });
 
@@ -124,6 +133,20 @@ describe('OrdersService – statuses (BR14)', () => {
       ]);
     });
 
+    it('refunds the payment of the cancelled order (BR15)', async () => {
+      await service.cancelByCustomer(7, 42);
+
+      expect(refunds).toEqual([
+        {
+          where: { orderId: 42, status: PaymentStatus.PAID },
+          changes: {
+            status: PaymentStatus.REFUNDED,
+            refundedAt: expect.any(Date) as Date,
+          },
+        },
+      ]);
+    });
+
     it("answers 404 for someone else's order", async () => {
       await expect(service.cancelByCustomer(8, 42)).rejects.toThrow(
         NotFoundException,
@@ -138,6 +161,7 @@ describe('OrdersService – statuses (BR14)', () => {
         ConflictException,
       );
       expect(increments).toEqual([]);
+      expect(refunds).toEqual([]);
     });
   });
 

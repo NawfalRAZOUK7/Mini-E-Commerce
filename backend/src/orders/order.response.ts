@@ -2,6 +2,7 @@ import {
   type AssociationSummary,
   toAssociationSummary,
 } from '../associations/association.response';
+import type { PaymentStatus } from '../payments/payment.entity';
 import type { Order, OrderStatus } from './order.entity';
 
 export interface OrderItemResponse {
@@ -23,10 +24,18 @@ export interface OrderResponse {
   /** The association that prepares the order (and where it is collected). */
   association: AssociationSummary & { pickupLocation: string | null };
   items: OrderItemResponse[];
+  /** BR15: null for the orders placed before payments existed. */
+  payment: {
+    reference: string;
+    brand: string;
+    status: PaymentStatus;
+    refundedAt: Date | null;
+  } | null;
 }
 
-/** Requires order.association and order.items[].product to be loaded. */
+/** Requires order.association, order.items[].product and order.payments to be loaded. */
 export function toOrderResponse(order: Order): OrderResponse {
+  const payment = order.payments?.[0];
   return {
     id: order.id,
     status: order.status,
@@ -45,6 +54,14 @@ export function toOrderResponse(order: Order): OrderResponse {
       quantity: item.quantity,
       unitPrice: item.unitPrice,
     })),
+    payment: payment
+      ? {
+          reference: payment.reference,
+          brand: payment.brand,
+          status: payment.status,
+          refundedAt: payment.refundedAt ?? null,
+        }
+      : null,
   };
 }
 

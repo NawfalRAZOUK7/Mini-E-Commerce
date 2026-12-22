@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
+import { PaymentGateway } from '../payments/payment-gateway';
+import { Payment, PaymentStatus } from '../payments/payment.entity';
 import { Product } from '../products/product.entity';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
@@ -39,7 +41,11 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   [OrderStatus.CANCELLED]: [],
 };
 
-const RELATIONS = { association: true, items: { product: true } } as const;
+const RELATIONS = {
+  association: true,
+  items: { product: true },
+  payments: true,
+} as const;
 
 /** Money is added in cents, so 0.1 + 0.2 never becomes 0.30000000000000004. */
 const toCents = (euros: number) => Math.round(euros * 100);
@@ -49,12 +55,15 @@ export class OrdersService {
   constructor(
     private readonly dataSource: DataSource,
     @InjectRepository(Order) private readonly orders: Repository<Order>,
+    private readonly payments: PaymentGateway,
   ) {}
 
   /**
    * US4 - simulated checkout. Everything happens in ONE transaction:
-   * either every order is created and every stock is decreased, or nothing changes.
+   * either every order is created and paid and every stock is decreased, or nothing changes.
    * BR13: the cart is split into one order per association, in the order of the cart.
+   * BR15: the whole cart is charged once, after the stock check; a declined card (402)
+   * rolls everything back. Each order keeps its share of the payment.
    */
   checkout(userId: number, dto: CreateOrderDto): Promise<OrderResponse[]> {
     const quantities = mergeCartItems(dto.items);
@@ -119,6 +128,11 @@ export class OrdersService {
         );
       }
 
+      let totalCents = 0;
+      for (const group of groups.values()) totalCents += group.cents;
+      // Throws before anything is written: the cart and the stock stay as they were
+      const charge = this.payments.charge(dto.paymentToken, totalCents / 100);
+
       await manager.save(products);
 
       const orders: OrderResponse[] = [];
@@ -128,12 +142,23 @@ export class OrdersService {
             userId,
             associationId,
             association: group.association,
-            // BR5: no real payment, the order is confirmed right away
+            // Paid: the order is confirmed right away (BR5, BR15)
             status: OrderStatus.CONFIRMED,
             totalAmount: group.cents / 100,
             items: group.items, // saved together with the order (cascade insert)
           }),
         );
+        order.payments = [
+          await manager.save(
+            manager.create(Payment, {
+              orderId: order.id,
+              reference: charge.reference,
+              brand: charge.brand,
+              amount: order.totalAmount,
+              status: PaymentStatus.PAID,
+            }),
+          ),
+        ];
         orders.push(toOrderResponse(order));
       }
       return orders;
@@ -240,6 +265,12 @@ export class OrdersService {
     if (status === OrderStatus.PICKED_UP) changes.pickedUpAt = now;
     if (status === OrderStatus.CANCELLED) {
       changes.cancelledAt = now;
+      // BR15: a cancelled order is refunded (simulated: nothing to call)
+      await manager.update(
+        Payment,
+        { orderId: order.id, status: PaymentStatus.PAID },
+        { status: PaymentStatus.REFUNDED, refundedAt: now },
+      );
       const items = await manager
         .getRepository(OrderItem)
         .findBy({ orderId: order.id });
