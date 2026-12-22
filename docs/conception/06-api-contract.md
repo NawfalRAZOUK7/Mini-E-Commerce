@@ -18,7 +18,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | PATCH | `/associations/:id` | Admin | Update it; `isActive: false` hides it and its products (BR11) | 200 |
 | GET | `/users` | Admin | Every account with its role and association | 200 |
 | PATCH | `/users/:id/role` | Admin | `{ role, associationId? }`; a manager needs an active association (BR11); never my own role (400) | 200 |
-| GET | `/products` | Public | List active products of active associations, each with its `association` (id, name, slug, initials); `?association=<slug>` keeps one association | 200 |
+| GET | `/products` | Public | One page of the active products of active associations, each with its `association` (id, name, slug, initials). Optional `?q=` (words in the name or description), `?association=<slug>`, `?sort=name\|price_asc\|price_desc\|newest`, `?page=` (from 1), `?limit=` (1–100, default 100). The body is an array; the number of matching products is in the `X-Total-Count` header. 400 for an invalid or unknown parameter | 200 |
 | GET | `/products/manage` | Admin, manager | Every product I can manage, active or not: all for an admin, those of my association for a manager (BR12) | 200 |
 | GET | `/products/:id` | Public | Product details, with its `association` | 200 |
 | POST | `/products` | Admin, manager | Create a product. Admin: `associationId` required. Manager: own association (default), 403 for another one | 201 |

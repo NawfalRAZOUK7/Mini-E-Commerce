@@ -199,6 +199,14 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products/$own/image" \
             -H "Authorization: Bearer $manager_token" -F "image=@fake.png;type=image/png")" = "400"
 
+          echo "15. Catalog: search, sort and pages, total in X-Total-Count (#86)"
+          test "$(curl -fsS "$api/products?q=MUG" | jq '[.[].name] == ["Mug UPPA"]')" = "true"
+          curl -fsS -D headers.txt -o page.json "$api/products?sort=price_asc&limit=3&page=2"
+          grep -qi '^x-total-count: 10' headers.txt
+          test "$(jq length page.json)" -eq 3
+          test "$(jq '[.[].price] | . == sort' page.json)" = "true"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$api/products?limit=500")" = "400"
+
           echo "All smoke tests passed"
 
       - name: Show the container logs (on failure)
