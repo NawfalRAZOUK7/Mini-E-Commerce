@@ -1,59 +1,127 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 
+import { fetchAssociations } from '@/api/associations'
 import { ApiError } from '@/api/http'
-import { fetchProducts } from '@/api/products'
-import type { AssociationSummary, Product } from '@/api/types'
+import { fetchCatalog, type CatalogSort } from '@/api/products'
+import type { Association, Product } from '@/api/types'
 import ProductCard from '@/components/ProductCard.vue'
-import { UiButton, UiChip } from '@/components/ui'
+import { UiButton, UiChip, UiSelect } from '@/components/ui'
 
-/** Placeholder cards shown while the catalog loads. */
-const SKELETONS = 6
+/** Products per page (#86); also the number of placeholder cards while loading. */
+const PAGE_SIZE = 12
+/** Wait for the customer to stop typing before searching. */
+const SEARCH_DELAY = 300
+
+const SORTS: ReadonlyArray<{ value: CatalogSort; label: string }> = [
+  { value: 'name', label: 'Nom (A → Z)' },
+  { value: 'price_asc', label: 'Prix croissant' },
+  { value: 'price_desc', label: 'Prix décroissant' },
+  { value: 'newest', label: 'Nouveautés' },
+]
 
 const route = useRoute()
 const router = useRouter()
 
 const products = ref<Product[]>([])
+const total = ref(0)
+const associations = ref<Association[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
-/** Associations that sell at least one product, in alphabetical order. */
-const associations = computed<AssociationSummary[]>(() => {
-  const bySlug = new Map(products.value.map((p) => [p.association.slug, p.association]))
-  return [...bySlug.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+/* Every filter lives in the URL: it survives a reload and can be shared. */
+function text(name: string): string {
+  const value = route.query[name]
+  return typeof value === 'string' ? value : ''
+}
+const q = computed(() => text('q').trim())
+const selected = computed(() => text('association') || null)
+const sort = computed<CatalogSort>(() => {
+  const value = text('sort')
+  return SORTS.some((s) => s.value === value) ? (value as CatalogSort) : 'name'
 })
-
-/** The filter lives in the URL (?association=slug): it survives a reload and can be shared. */
-const selected = computed(() => {
-  const value = route.query.association
-  return typeof value === 'string' ? value : null
+const page = computed(() => {
+  const value = Number.parseInt(text('page'), 10)
+  return Number.isInteger(value) && value > 1 ? value : 1
 })
+const pages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
+const filtered = computed(() => q.value !== '' || selected.value !== null)
 
-const shown = computed(() =>
-  selected.value
-    ? products.value.filter((p) => p.association.slug === selected.value)
-    : products.value,
-)
-
-function select(slug: string | null): void {
-  void router.replace({ query: { ...route.query, association: slug ?? undefined } })
+/** Changes some filters; any change but the page itself starts again at page 1. */
+function update(changes: Record<string, string | number | null>): void {
+  const query: LocationQueryRaw = { ...route.query }
+  if (!('page' in changes)) delete query.page
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null || value === '' || (key === 'page' && value === 1)) delete query[key]
+    else query[key] = String(value)
+  }
+  void router.replace({ query })
 }
 
+const searchText = ref(q.value)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+function onSearch(): void {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => update({ q: searchText.value.trim() || null }), SEARCH_DELAY)
+}
+// Back / forward in the browser: the box follows the URL
+watch(q, (value) => {
+  if (value !== searchText.value.trim()) searchText.value = value
+})
+onBeforeUnmount(() => clearTimeout(searchTimer))
+
+const sortModel = computed({
+  get: () => sort.value,
+  set: (value: string | number) => update({ sort: value === 'name' ? null : String(value) }),
+})
+
+function clearFilters(): void {
+  clearTimeout(searchTimer)
+  searchText.value = ''
+  update({ q: null, association: null })
+}
+
+function goTo(target: number): void {
+  update({ page: target })
+  window.scrollTo?.({ top: 0, behavior: 'smooth' })
+}
+
+/** Only the answer to the latest request is shown (typing fast sends several). */
+let latest = 0
 async function load(): Promise<void> {
+  const ticket = ++latest
   loading.value = true
   error.value = null
   try {
-    products.value = await fetchProducts()
+    const result = await fetchCatalog({
+      q: q.value || undefined,
+      association: selected.value ?? undefined,
+      sort: sort.value === 'name' ? undefined : sort.value,
+      page: page.value,
+      limit: PAGE_SIZE,
+    })
+    if (ticket !== latest) return
+    products.value = result.items
+    total.value = result.total
   } catch (e) {
+    if (ticket !== latest) return
     error.value =
       e instanceof ApiError && e.status === 0 ? e.message : 'Impossible de charger le catalogue.'
   } finally {
-    loading.value = false
+    if (ticket === latest) loading.value = false
   }
 }
 
-onMounted(load)
+watch([q, selected, sort, page], load, { immediate: true })
+
+onMounted(async () => {
+  try {
+    associations.value = await fetchAssociations()
+  } catch {
+    // Without the list, the catalog still works: no association chips
+  }
+})
 </script>
 
 <template>
@@ -65,8 +133,47 @@ onMounted(load)
       </p>
     </header>
 
-    <div v-if="loading" class="grid" aria-hidden="true">
-      <div v-for="n in SKELETONS" :key="n" class="skeleton" />
+    <div class="toolbar">
+      <label class="search">
+        <span class="sr-only">Rechercher un produit</span>
+        <svg class="search__icon" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="m13 13 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        <input
+          v-model="searchText"
+          name="q"
+          type="search"
+          maxlength="100"
+          placeholder="Rechercher un sweat, un mug…"
+          class="search__input"
+          @input="onSearch"
+        />
+      </label>
+      <UiSelect v-model="sortModel" label="Trier par" name="sort" :options="SORTS" class="sort" />
+    </div>
+
+    <div
+      v-if="associations.length > 1"
+      class="filters"
+      role="group"
+      aria-label="Filtrer par association"
+    >
+      <UiChip :selected="selected === null" @update:selected="update({ association: null })">
+        Toutes
+      </UiChip>
+      <UiChip
+        v-for="association in associations"
+        :key="association.slug"
+        :selected="selected === association.slug"
+        @update:selected="update({ association: association.slug })"
+      >
+        {{ association.name }}
+      </UiChip>
+    </div>
+
+    <div v-if="loading" class="grid grid--loading" aria-hidden="true">
+      <div v-for="n in PAGE_SIZE" :key="n" class="skeleton" />
     </div>
     <p v-if="loading" role="status" class="sr-only">Chargement des produits…</p>
 
@@ -75,39 +182,34 @@ onMounted(load)
       <UiButton @click="load">Réessayer</UiButton>
     </div>
 
-    <p v-else-if="products.length === 0" class="state">
-      Aucun produit pour le moment. Revenez bientôt !
-    </p>
+    <div v-else-if="total === 0 && filtered" class="state">
+      <p>Aucun produit ne correspond à votre recherche.</p>
+      <UiButton variant="ghost" @click="clearFilters">Effacer les filtres</UiButton>
+    </div>
+
+    <p v-else-if="total === 0" class="state">Aucun produit pour le moment. Revenez bientôt !</p>
 
     <template v-else>
-      <div
-        v-if="associations.length > 1"
-        class="filters"
-        role="group"
-        aria-label="Filtrer par association"
-      >
-        <UiChip :selected="selected === null" @update:selected="select(null)">Toutes</UiChip>
-        <UiChip
-          v-for="association in associations"
-          :key="association.slug"
-          :selected="selected === association.slug"
-          @update:selected="select(association.slug)"
-        >
-          {{ association.name }}
-        </UiChip>
-      </div>
-
       <p class="count" aria-live="polite">
-        {{ shown.length }} produit{{ shown.length > 1 ? 's' : '' }}
+        {{ total }} produit{{ total > 1 ? 's' : '' }}
+        <template v-if="pages > 1"> · page {{ page }} sur {{ pages }}</template>
       </p>
 
-      <p v-if="shown.length === 0" class="state">Aucun produit pour cette association.</p>
-
-      <ul v-else class="grid">
-        <li v-for="product in shown" :key="product.id">
+      <ul class="grid">
+        <li v-for="product in products" :key="product.id">
           <ProductCard :product="product" />
         </li>
       </ul>
+
+      <nav v-if="pages > 1" class="pager" aria-label="Pages du catalogue">
+        <UiButton variant="ghost" :disabled="page <= 1" @click="goTo(page - 1)">
+          ← Précédente
+        </UiButton>
+        <span class="pager__info">Page {{ page }} sur {{ pages }}</span>
+        <UiButton variant="ghost" :disabled="page >= pages" @click="goTo(page + 1)">
+          Suivante →
+        </UiButton>
+      </nav>
     </template>
   </section>
 </template>
@@ -143,16 +245,77 @@ onMounted(load)
   color: var(--color-muted);
 }
 
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.search {
+  position: relative;
+  flex: 1 1 280px;
+}
+
+.search__icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.search__input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 var(--space-4) 0 42px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.search__input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.sort {
+  flex: 0 0 200px;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.pager__info {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
 .count {
   margin: var(--space-5) 0 var(--space-4);
   font-size: var(--text-sm);
   color: var(--color-muted);
+}
+
+.grid--loading {
+  margin-top: var(--space-5);
 }
 
 .grid {
@@ -196,6 +359,7 @@ onMounted(load)
 }
 
 .state {
+  margin-top: var(--space-5);
   padding: var(--space-6) var(--space-5);
   text-align: center;
   color: var(--color-muted);
@@ -208,7 +372,7 @@ onMounted(load)
   color: var(--color-danger);
 }
 
-.state--error p {
+.state p {
   margin-top: 0;
 }
 

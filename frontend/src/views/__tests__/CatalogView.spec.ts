@@ -1,16 +1,35 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
-import { fetchProducts } from '@/api/products'
-import type { Product } from '@/api/types'
+import { fetchAssociations } from '@/api/associations'
+import { fetchCatalog } from '@/api/products'
+import type { Association, Product } from '@/api/types'
 import CatalogView from '../CatalogView.vue'
 
-vi.mock('@/api/products', () => ({ fetchProducts: vi.fn<typeof fetchProducts>() }))
-const fetchProductsMock = vi.mocked(fetchProducts)
+vi.mock('@/api/products', () => ({ fetchCatalog: vi.fn<typeof fetchCatalog>() }))
+vi.mock('@/api/associations', () => ({ fetchAssociations: vi.fn<typeof fetchAssociations>() }))
+const fetchCatalogMock = vi.mocked(fetchCatalog)
 
-const bds = { id: 2, name: 'BDS Anglet', slug: 'bds-anglet', initials: 'BDS' }
+const associations: Association[] = [
+  {
+    id: 1,
+    name: 'BDE Sciences',
+    slug: 'bde-sciences',
+    initials: 'BDE',
+    description: null,
+    pickupLocation: null,
+  },
+  {
+    id: 2,
+    name: 'BDS Anglet',
+    slug: 'bds-anglet',
+    initials: 'BDS',
+    description: null,
+    pickupLocation: null,
+  },
+]
 
 const products: Product[] = [
   {
@@ -45,17 +64,19 @@ function mountCatalog() {
   return mount(CatalogView, { global: { plugins: [router] } })
 }
 
-describe('CatalogView', () => {
-  // Start the router on a page, otherwise RouterLink warns about an empty location
-  beforeAll(() => router.push('/'))
+/** The query of the last call to the API. */
+function lastQuery() {
+  return fetchCatalogMock.mock.lastCall?.[0]
+}
 
-  beforeEach(() => {
-    fetchProductsMock.mockReset()
+describe('CatalogView', () => {
+  beforeEach(async () => {
+    await router.replace('/')
+    fetchCatalogMock.mockReset().mockResolvedValue({ items: products, total: 2 })
+    vi.mocked(fetchAssociations).mockReset().mockResolvedValue(associations)
   })
 
   it('shows a loading message, then one card per product', async () => {
-    fetchProductsMock.mockResolvedValue(products)
-
     const wrapper = mountCatalog()
     expect(wrapper.text()).toContain('Chargement des produits')
 
@@ -64,10 +85,11 @@ describe('CatalogView', () => {
     expect(wrapper.text()).toContain('Mug UPPA')
     expect(wrapper.text()).toContain('Épuisé')
     expect(wrapper.text()).toContain('2 produits')
+    expect(lastQuery()).toEqual({ page: 1, limit: 12 })
   })
 
   it('says so when the catalog is empty', async () => {
-    fetchProductsMock.mockResolvedValue([])
+    fetchCatalogMock.mockResolvedValue({ items: [], total: 0 })
 
     const wrapper = mountCatalog()
     await flushPromises()
@@ -76,21 +98,21 @@ describe('CatalogView', () => {
   })
 
   it('shows an error and loads again on retry', async () => {
-    fetchProductsMock.mockRejectedValueOnce(new ApiError(500, 'Internal server error'))
-    fetchProductsMock.mockResolvedValueOnce(products)
+    fetchCatalogMock.mockRejectedValueOnce(new ApiError(500, 'Internal server error'))
 
     const wrapper = mountCatalog()
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toContain('Impossible de charger le catalogue.')
+    const alert = wrapper.get('[role="alert"]')
+    expect(alert.text()).toContain('Impossible de charger le catalogue.')
 
-    await wrapper.get('button').trigger('click')
+    await alert.get('button').trigger('click')
     await flushPromises()
-    expect(fetchProductsMock).toHaveBeenCalledTimes(2)
+    expect(fetchCatalogMock).toHaveBeenCalledTimes(2)
     expect(wrapper.findAll('article')).toHaveLength(2)
   })
 
   it('explains when the server cannot be reached', async () => {
-    fetchProductsMock.mockRejectedValue(new ApiError(0, 'Le serveur est injoignable.'))
+    fetchCatalogMock.mockRejectedValue(new ApiError(0, 'Le serveur est injoignable.'))
 
     const wrapper = mountCatalog()
     await flushPromises()
@@ -99,10 +121,6 @@ describe('CatalogView', () => {
   })
 
   it('filters by association and keeps the choice in the URL', async () => {
-    fetchProductsMock.mockResolvedValue([
-      ...products,
-      { ...products[0]!, id: 3, name: 'Gourde inox', association: bds },
-    ])
     const wrapper = mountCatalog()
     await flushPromises()
 
@@ -111,14 +129,82 @@ describe('CatalogView', () => {
 
     await chips[2]!.trigger('click')
     await flushPromises()
-
     expect(router.currentRoute.value.query.association).toBe('bds-anglet')
-    expect(wrapper.findAll('article')).toHaveLength(1)
-    expect(wrapper.text()).toContain('1 produit')
+    expect(lastQuery()).toMatchObject({ association: 'bds-anglet' })
 
     await chips[0]!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.association).toBeUndefined()
-    expect(wrapper.findAll('article')).toHaveLength(3)
+    expect(lastQuery()?.association).toBeUndefined()
+  })
+
+  it('searches once the customer stops typing, from page 1', async () => {
+    await router.replace('/?page=3')
+    const wrapper = mountCatalog()
+    await flushPromises()
+
+    await wrapper.get('[name="q"]').setValue('  sweat ')
+    expect(router.currentRoute.value.query.q).toBeUndefined()
+
+    // Real timers: the search waits 300 ms
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ q: 'sweat' })
+    expect(lastQuery()).toMatchObject({ q: 'sweat', page: 1 })
+  })
+
+  it('sorts and keeps the sort in the URL', async () => {
+    const wrapper = mountCatalog()
+    await flushPromises()
+
+    await wrapper.get('select[name="sort"]').setValue('price_asc')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.sort).toBe('price_asc')
+    expect(lastQuery()).toMatchObject({ sort: 'price_asc' })
+  })
+
+  it('starts from the filters of the URL', async () => {
+    await router.replace('/?q=mug&association=bde-sciences&sort=newest&page=2')
+    const wrapper = mountCatalog()
+    await flushPromises()
+
+    expect(lastQuery()).toEqual({
+      q: 'mug',
+      association: 'bde-sciences',
+      sort: 'newest',
+      page: 2,
+      limit: 12,
+    })
+    expect((wrapper.get('[name="q"]').element as HTMLInputElement).value).toBe('mug')
+  })
+
+  it('goes from page to page', async () => {
+    fetchCatalogMock.mockResolvedValue({ items: products, total: 30 })
+    const wrapper = mountCatalog()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Page 1 sur 3')
+    const [previous, next] = wrapper.findAll('nav[aria-label="Pages du catalogue"] button')
+    expect(previous!.attributes('disabled')).toBeDefined()
+
+    await next!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.page).toBe('2')
+    expect(lastQuery()).toMatchObject({ page: 2 })
+  })
+
+  it('offers to clear the filters when nothing matches', async () => {
+    await router.replace('/?q=zzz')
+    fetchCatalogMock.mockResolvedValue({ items: [], total: 0 })
+    const wrapper = mountCatalog()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Aucun produit ne correspond à votre recherche.')
+    const clear = wrapper.findAll('button').find((b) => b.text() === 'Effacer les filtres')
+    await clear!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({})
   })
 })

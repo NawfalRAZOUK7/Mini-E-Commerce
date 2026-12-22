@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { api, ApiError, configureApi } from '../http'
+import { api, ApiError, configureApi, requestPage } from '../http'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -115,5 +115,23 @@ describe('api client', () => {
 
     await expect(api.post('/auth/login', {})).rejects.toMatchObject({ status: 401 })
     expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+  describe('requestPage (#86)', () => {
+    it('returns the page and the total of the X-Total-Count header', async () => {
+      fetchMock.mockResolvedValue(
+        new Response(JSON.stringify([{ id: 1 }]), { headers: { 'X-Total-Count': '42' } }),
+      )
+
+      await expect(requestPage('/products?page=2')).resolves.toEqual({
+        items: [{ id: 1 }],
+        total: 42,
+      })
+    })
+
+    it('counts the items when the header is missing', async () => {
+      fetchMock.mockResolvedValue(jsonResponse([{ id: 1 }, { id: 2 }]))
+
+      await expect(requestPage('/products')).resolves.toMatchObject({ total: 2 })
+    })
   })
 })
