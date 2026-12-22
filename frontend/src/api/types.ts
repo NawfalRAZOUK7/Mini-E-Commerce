@@ -70,6 +70,11 @@ export interface Product {
   association: AssociationSummary
 }
 
+/** Back office view of a product: also the ones removed from the catalog (BR6). */
+export interface ManagedProduct extends Product {
+  isActive: boolean
+}
+
 /** BR14: CONFIRMED -> READY -> PICKED_UP, or CANCELLED. */
 export type OrderStatus = 'CONFIRMED' | 'READY' | 'PICKED_UP' | 'CANCELLED'
 
