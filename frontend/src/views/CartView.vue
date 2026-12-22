@@ -1,164 +1,429 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 
-import { maxQuantity, useCartStore } from '@/stores/cart'
+import ProductArt from '@/components/ProductArt.vue'
+import { UiButton } from '@/components/ui'
+import { groupByAssociation, maxQuantity, useCartStore } from '@/stores/cart'
 import { formatPrice } from '@/utils/format'
+import { ART_TINTS, productArtKind } from '@/utils/productArt'
 
 const cart = useCartStore()
 const { items, count, total, isEmpty } = storeToRefs(cart)
 
-function onQuantityChange(productId: number, event: Event): void {
-  const input = event.target as HTMLInputElement
-  cart.setQuantity(productId, Number(input.value))
-  // Show the value kept by the store (it may have been capped by the stock)
-  const kept = cart.quantityOf(productId)
-  if (kept > 0) input.value = String(kept)
+/** One order per association at checkout (BR13): the cart shows the same split. */
+const groups = computed(() => groupByAssociation(items.value))
+
+function initialsOf(name: string, initials?: string): string {
+  return initials ?? name.slice(0, 3).toUpperCase()
 }
 </script>
 
 <template>
-  <section>
-    <h1>Panier</h1>
+  <section class="page">
+    <header class="intro">
+      <h1 class="intro__title">Ton <span class="serif">panier</span></h1>
+      <p class="intro__text">Les prix et le stock sont vérifiés au moment de la commande.</p>
+    </header>
 
     <div v-if="isEmpty" class="state">
-      <p>Votre panier est vide.</p>
-      <RouterLink :to="{ name: 'catalog' }" class="button">Voir le catalogue</RouterLink>
+      <p>Ton panier est vide.</p>
+      <UiButton :to="{ name: 'catalog' }">Voir le catalogue</UiButton>
     </div>
 
-    <div v-else class="cart">
-      <ul class="lines">
-        <li v-for="item in items" :key="item.productId" class="line">
-          <RouterLink :to="{ name: 'product', params: { id: item.productId } }" class="line__name">
-            {{ item.name }}
-          </RouterLink>
-          <span class="line__unit">{{ formatPrice(item.price) }}</span>
-          <input
-            type="number"
-            class="line__quantity"
-            min="1"
-            :max="maxQuantity(item)"
-            :value="item.quantity"
-            :aria-label="`Quantité de ${item.name}`"
-            @change="onQuantityChange(item.productId, $event)"
-          />
-          <span class="line__total">{{ formatPrice(item.price * item.quantity) }}</span>
-          <button
-            type="button"
-            class="button button--ghost"
-            :aria-label="`Retirer ${item.name} du panier`"
-            @click="cart.remove(item.productId)"
-          >
-            Retirer
-          </button>
-        </li>
-      </ul>
+    <div v-else class="layout">
+      <div class="groups">
+        <section v-for="group in groups" :key="group.key" class="group">
+          <h2 class="group__title">
+            <span class="group__initials" aria-hidden="true">{{
+              initialsOf(group.name, group.items[0]?.association?.initials)
+            }}</span>
+            {{ group.name }}
+            <span class="group__subtotal">Sous-total {{ formatPrice(group.subtotal) }}</span>
+          </h2>
 
-      <aside class="summary">
-        <p class="summary__count">{{ count }} article{{ count > 1 ? 's' : '' }}</p>
+          <ul class="lines">
+            <li v-for="item in group.items" :key="item.productId" class="line">
+              <div
+                class="line__art"
+                :style="{ background: ART_TINTS[productArtKind(item.name)] }"
+                aria-hidden="true"
+              >
+                <img v-if="item.imageUrl" :src="item.imageUrl" alt="" />
+                <div v-else class="line__drawing">
+                  <ProductArt :kind="productArtKind(item.name)" />
+                </div>
+              </div>
+
+              <div class="line__info">
+                <RouterLink
+                  :to="{ name: 'product', params: { id: item.productId } }"
+                  class="line__name"
+                >
+                  {{ item.name }}
+                </RouterLink>
+                <div class="line__unit">{{ formatPrice(item.price) }} l’unité</div>
+              </div>
+
+              <div class="stepper" role="group" :aria-label="`Quantité de ${item.name}`">
+                <button
+                  type="button"
+                  :aria-label="`Retirer un ${item.name}`"
+                  :disabled="item.quantity <= 1"
+                  @click="cart.setQuantity(item.productId, item.quantity - 1)"
+                >
+                  −
+                </button>
+                <span class="stepper__value">{{ item.quantity }}</span>
+                <button
+                  type="button"
+                  :aria-label="`Ajouter un ${item.name}`"
+                  :disabled="item.quantity >= maxQuantity(item)"
+                  @click="cart.setQuantity(item.productId, item.quantity + 1)"
+                >
+                  +
+                </button>
+              </div>
+
+              <span class="line__total">{{ formatPrice(item.price * item.quantity) }}</span>
+
+              <button
+                type="button"
+                class="line__remove"
+                :aria-label="`Retirer ${item.name} du panier`"
+                @click="cart.remove(item.productId)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                </svg>
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <UiButton variant="secondary" @click="cart.clear()">Vider le panier</UiButton>
+      </div>
+
+      <aside class="summary" aria-labelledby="summary-title">
+        <h2 id="summary-title" class="summary__title">Récapitulatif</h2>
+        <dl class="summary__rows">
+          <div>
+            <dt>{{ count }} article{{ count > 1 ? 's' : '' }}</dt>
+            <dd>{{ formatPrice(total) }}</dd>
+          </div>
+          <div>
+            <dt>Retrait sur le campus</dt>
+            <dd class="summary__free">Gratuit</dd>
+          </div>
+        </dl>
         <p class="summary__total">
-          Total <strong>{{ formatPrice(total) }}</strong>
+          <span>Total</span><strong>{{ formatPrice(total) }}</strong>
         </p>
-        <p class="summary__note">Les prix et le stock sont vérifiés au moment de la commande.</p>
-        <RouterLink :to="{ name: 'checkout' }" class="button">Passer la commande</RouterLink>
-        <button type="button" class="button button--ghost" @click="cart.clear()">
-          Vider le panier
-        </button>
+        <p v-if="groups.length > 1" class="summary__split">
+          Ton panier contient des produits de <strong>{{ groups.length }} associations</strong> : tu
+          recevras <strong>{{ groups.length }} commandes</strong>, une par association.
+        </p>
+        <UiButton :to="{ name: 'checkout' }" size="lg" block>Passer la commande →</UiButton>
+        <RouterLink :to="{ name: 'catalog' }" class="summary__more"
+          >Continuer mes achats</RouterLink
+        >
       </aside>
     </div>
   </section>
 </template>
 
 <style scoped>
+.page {
+  padding: var(--space-6) 0 var(--space-7);
+}
+
+.intro__title {
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 3.75rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--color-primary);
+}
+
+.intro__text {
+  margin: var(--space-3) 0 0;
+  max-width: 560px;
+  font-size: var(--text-lg);
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+
 .state {
-  padding: var(--space-5);
+  margin-top: var(--space-6);
+  padding: var(--space-6) var(--space-5);
   text-align: center;
   color: var(--color-muted);
   background: var(--color-surface);
   border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
 
-.cart {
+.state p {
+  margin-top: 0;
+}
+
+.layout {
+  margin-top: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+}
+
+.groups {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.group {
+  margin-bottom: 26px;
+}
+
+.group__title {
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  letter-spacing: 0;
+}
+
+.group__initials {
+  /* Visible edge in dark mode, where the ink square meets a dark background */
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   display: grid;
-  gap: var(--space-5);
-  align-items: start;
+  place-items: center;
+  background: var(--color-ink);
+  color: var(--color-lime);
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 700;
 }
 
-@media (min-width: 900px) {
-  .cart {
-    grid-template-columns: 1fr 280px;
-  }
+.group__subtotal {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-weight: 500;
+  font-size: var(--text-sm);
 }
 
 .lines {
   list-style: none;
   margin: 0;
   padding: 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  display: grid;
+  gap: 12px;
 }
 
 .line {
-  display: grid;
-  grid-template-columns: 1fr auto 5rem auto auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  gap: 18px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
 
-.line + .line {
-  border-top: 1px solid var(--color-border);
+.line__art {
+  position: relative;
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.line__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.line__drawing {
+  position: absolute;
+  inset: 16%;
+}
+
+.line__info {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .line__name {
   font-weight: 600;
-  color: var(--color-text);
+  color: inherit;
   text-decoration: none;
 }
 
+.line__name:hover {
+  text-decoration: underline;
+}
+
 .line__unit {
+  margin-top: 4px;
+  font-size: var(--text-sm);
   color: var(--color-muted);
 }
 
-.line__quantity {
-  width: 100%;
-  padding: var(--space-1) var(--space-2);
+.stepper {
+  display: flex;
+  align-items: center;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
+  border-radius: var(--radius-pill);
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stepper__value {
+  width: 28px;
+  text-align: center;
+  font-weight: 700;
 }
 
 .line__total {
-  font-weight: 700;
-  min-width: 6rem;
+  width: 96px;
   text-align: right;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--text-lg);
+}
+
+.line__remove {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.line__remove:hover {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.line__remove svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  flex: 1 1 320px;
+  align-self: flex-start;
+  position: sticky;
+  top: calc(var(--header-height) + var(--space-4));
+  padding: 28px;
+  border-radius: 28px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 
-.summary p {
+.summary__title {
+  margin: 0 0 18px;
+  font-size: 1.5rem;
+}
+
+.summary__rows {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 0.9375rem;
+}
+
+.summary__rows div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.summary__rows dt {
+  color: var(--color-muted);
+}
+
+.summary__rows dd {
   margin: 0;
 }
 
-.summary__count,
-.summary__note {
-  color: var(--color-muted);
-  font-size: 0.9rem;
+.summary__free {
+  color: var(--color-success);
+  font-weight: 600;
 }
 
 .summary__total {
+  margin: 18px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
   display: flex;
   justify-content: space-between;
-  font-size: 1.2rem;
+  align-items: baseline;
+  font-weight: 600;
+}
+
+.summary__total strong {
+  font-family: var(--font-heading);
+  font-size: 2.125rem;
+}
+
+.summary__split {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-primary-soft);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.summary :deep(.ui-button) {
+  margin-top: 20px;
+}
+
+.summary__more {
+  display: block;
+  margin-top: 14px;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--color-primary);
+}
+
+@media (max-width: 560px) {
+  .line__total {
+    width: auto;
+    margin-left: auto;
+  }
 }
 </style>

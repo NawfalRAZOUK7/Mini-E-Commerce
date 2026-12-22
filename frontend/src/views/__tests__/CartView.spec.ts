@@ -50,7 +50,7 @@ describe('CartView', () => {
     const { mountView } = mountCart()
     const wrapper = mountView()
 
-    expect(wrapper.text()).toContain('Votre panier est vide')
+    expect(wrapper.text()).toContain('Ton panier est vide')
     expect(wrapper.get('a').attributes('href')).toBe('/')
   })
 
@@ -61,22 +61,38 @@ describe('CartView', () => {
 
     const wrapper = mountView()
 
-    expect(wrapper.findAll('li')).toHaveLength(2)
+    expect(wrapper.findAll('li.line')).toHaveLength(2)
     expect(wrapper.text()).toMatch(/16,00\s€/)
     expect(wrapper.text()).toContain('3 articles')
     expect(wrapper.get('.summary__total').text()).toMatch(/31,00\s€/)
   })
 
-  it('changes a quantity, capped by the stock', async () => {
+  it('changes a quantity with the − and + buttons, capped by the stock', async () => {
     const { cart, mountView } = mountCart()
     cart.add(tshirt)
     const wrapper = mountView()
+    const plus = () => wrapper.get('button[aria-label="Ajouter un T-shirt BDE"]')
+    const minus = () => wrapper.get('button[aria-label="Retirer un T-shirt BDE"]')
 
-    const input = wrapper.get<HTMLInputElement>('input[type="number"]')
-    await input.setValue('10')
+    expect(minus().attributes('disabled')).toBeDefined()
+    await plus().trigger('click')
+    await plus().trigger('click')
 
     expect(cart.quantityOf(tshirt.id)).toBe(3)
-    expect(input.element.value).toBe('3')
+    expect(plus().attributes('disabled')).toBeDefined()
+
+    await minus().trigger('click')
+    expect(cart.quantityOf(tshirt.id)).toBe(2)
+  })
+
+  it('groups the lines by association, with a subtotal each', () => {
+    const { cart, mountView } = mountCart()
+    cart.add(mug, 2)
+    cart.add(tshirt)
+    const wrapper = mountView()
+
+    expect(wrapper.findAll('.group')).toHaveLength(1)
+    expect(wrapper.get('.group__subtotal').text()).toMatch(/31,00\s€/)
   })
 
   it('removes a line', async () => {
@@ -87,7 +103,7 @@ describe('CartView', () => {
 
     await wrapper.get('button[aria-label="Retirer Mug UPPA du panier"]').trigger('click')
 
-    expect(wrapper.findAll('li')).toHaveLength(1)
+    expect(wrapper.findAll('li.line')).toHaveLength(1)
     expect(wrapper.text()).not.toContain('Mug UPPA')
   })
 
@@ -99,7 +115,7 @@ describe('CartView', () => {
     const clear = wrapper.findAll('button').find((b) => b.text() === 'Vider le panier')
     await clear?.trigger('click')
 
-    expect(wrapper.text()).toContain('Votre panier est vide')
+    expect(wrapper.text()).toContain('Ton panier est vide')
   })
 
   it('links to the checkout', () => {
@@ -108,7 +124,7 @@ describe('CartView', () => {
 
     const link = mountView()
       .findAll('a')
-      .find((a) => a.text() === 'Passer la commande')
+      .find((a) => a.text() === 'Passer la commande →')
 
     expect(link?.attributes('href')).toBe('/checkout')
   })

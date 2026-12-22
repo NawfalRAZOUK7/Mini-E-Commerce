@@ -300,6 +300,8 @@ watch(() => props.id, load)
 }
 
 .asso__initials {
+  /* Visible edge in dark mode, where the ink square meets a dark background */
+  box-shadow: inset 0 0 0 1px var(--color-border);
   width: 30px;
   height: 30px;
   border-radius: 9px;
