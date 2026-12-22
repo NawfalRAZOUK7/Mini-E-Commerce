@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 
 const auth = useAuthStore()
-const { user, isAuthenticated, isAdmin } = storeToRefs(auth)
+const { user, isAuthenticated, isAdmin, isManager } = storeToRefs(auth)
 const { count: cartCount } = storeToRefs(useCartStore())
 const router = useRouter()
 const route = useRoute()
@@ -110,13 +110,19 @@ async function logout(): Promise<void> {
             </RouterLink>
             <RouterLink :to="{ name: 'admin-users' }" class="nav__link">Utilisateurs</RouterLink>
           </template>
+          <template v-else-if="isManager">
+            <RouterLink :to="{ name: 'manager-products' }" class="nav__link"
+              >Mes produits</RouterLink
+            >
+          </template>
           <RouterLink v-else-if="isAuthenticated" :to="{ name: 'orders' }" class="nav__link">
             Mes commandes
           </RouterLink>
         </nav>
 
         <div class="account">
-          <RouterLink v-if="!isAdmin" :to="{ name: 'cart' }" class="pill">
+          <!-- Only customers can order (the API refuses the checkout to the staff) -->
+          <RouterLink v-if="!isAdmin && !isManager" :to="{ name: 'cart' }" class="pill">
             Panier
             <span v-if="cartCount > 0" class="badge" :aria-label="`${cartCount} articles`">{{
               cartCount

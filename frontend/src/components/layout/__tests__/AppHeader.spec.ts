@@ -21,6 +21,7 @@ const ROUTE_NAMES = [
   'admin-orders',
   'admin-associations',
   'admin-users',
+  'manager-products',
 ]
 
 const customer: User = {
@@ -85,6 +86,14 @@ describe('AppHeader', () => {
 
     expect(wrapper.text()).toContain('Produits')
     expect(wrapper.text()).toContain('Commandes')
+    expect(wrapper.text()).not.toContain('Panier')
+  })
+
+  it('shows the manager links instead of the cart and the orders', async () => {
+    const { wrapper } = await mountHeader({ ...customer, role: 'MANAGER', associationId: 1 })
+
+    expect(wrapper.text()).toContain('Mes produits')
+    expect(wrapper.text()).not.toContain('Mes commandes')
     expect(wrapper.text()).not.toContain('Panier')
   })
 

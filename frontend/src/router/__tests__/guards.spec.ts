@@ -47,6 +47,16 @@ describe('checkAccess', () => {
     expect(checkAccess(route({ roles: ['ADMIN'] }), asCustomer)).toEqual({ name: 'catalog' })
   })
 
+  it('keeps managers in the manager pages', () => {
+    const asManager: SessionState = {
+      isAuthenticated: true,
+      user: { ...customer, id: 3, role: 'MANAGER', associationId: 1 },
+    }
+    expect(checkAccess(route({ roles: ['MANAGER'] }), asManager)).toBe(true)
+    expect(checkAccess(route({ roles: ['ADMIN'] }), asManager)).toEqual({ name: 'catalog' })
+    expect(checkAccess(route({ roles: ['MANAGER'] }), asCustomer)).toEqual({ name: 'catalog' })
+  })
+
   it('lets admins into admin pages', () => {
     expect(checkAccess(route({ roles: ['ADMIN'] }), asAdmin)).toBe(true)
   })
