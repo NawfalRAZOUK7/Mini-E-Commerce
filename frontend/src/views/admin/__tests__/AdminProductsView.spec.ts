@@ -1,23 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
-import { createProduct, deleteProduct, updateProduct } from '@/api/admin'
+import {
+  createProduct,
+  deleteProduct,
+  fetchManagedProducts,
+  reactivateProduct,
+  updateProduct,
+} from '@/api/admin'
 import { fetchAssociations } from '@/api/associations'
-import { fetchProducts } from '@/api/products'
-import type { Association, Product } from '@/api/types'
+import type { Association, ManagedProduct } from '@/api/types'
 import AdminProductsView from '../AdminProductsView.vue'
 
-vi.mock('@/api/products', () => ({ fetchProducts: vi.fn<typeof fetchProducts>() }))
 vi.mock('@/api/associations', () => ({
   fetchAssociations: vi.fn<typeof fetchAssociations>(),
 }))
 vi.mock('@/api/admin', () => ({
+  fetchManagedProducts: vi.fn<typeof fetchManagedProducts>(),
   createProduct: vi.fn<typeof createProduct>(),
   updateProduct: vi.fn<typeof updateProduct>(),
   deleteProduct: vi.fn<typeof deleteProduct>(),
+  reactivateProduct: vi.fn<typeof reactivateProduct>(),
 }))
 
-const mug: Product = {
+const mug: ManagedProduct = {
   id: 1,
   name: 'Mug UPPA',
   description: null,
@@ -25,8 +31,10 @@ const mug: Product = {
   stock: 60,
   imageUrl: null,
   association: { id: 1, name: 'BDE Sciences', slug: 'bde-sciences', initials: 'BDE' },
+  isActive: true,
 }
-const tshirt: Product = { ...mug, id: 2, name: 'T-shirt BDE', price: 15, stock: 2 }
+const tshirt: ManagedProduct = { ...mug, id: 2, name: 'T-shirt BDE', price: 15, stock: 2 }
+const oldCap: ManagedProduct = { ...mug, id: 4, name: 'Casquette 2025', isActive: false }
 
 const associations: Association[] = [
   {
@@ -55,11 +63,12 @@ function buttonByText(wrapper: ReturnType<typeof mount>, text: string) {
 
 describe('AdminProductsView', () => {
   beforeEach(() => {
-    vi.mocked(fetchProducts).mockReset().mockResolvedValue([mug, tshirt])
+    vi.mocked(fetchManagedProducts).mockReset().mockResolvedValue([mug, tshirt])
     vi.mocked(fetchAssociations).mockReset().mockResolvedValue(associations)
     vi.mocked(createProduct).mockReset()
     vi.mocked(updateProduct).mockReset()
     vi.mocked(deleteProduct).mockReset()
+    vi.mocked(reactivateProduct).mockReset()
   })
 
   it('lists the products and flags the low stock', async () => {
@@ -95,7 +104,7 @@ describe('AdminProductsView', () => {
     })
     expect(wrapper.text()).toContain('« Gourde » a été ajouté.')
     expect(wrapper.find('form').exists()).toBe(false)
-    expect(fetchProducts).toHaveBeenCalledTimes(2)
+    expect(fetchManagedProducts).toHaveBeenCalledTimes(2)
   })
 
   it('edits a product', async () => {
@@ -125,5 +134,65 @@ describe('AdminProductsView', () => {
 
     expect(deleteProduct).toHaveBeenCalledWith(1)
     expect(wrapper.text()).toContain('« Mug UPPA » a été retiré du catalogue.')
+  })
+
+  it('shows the association of each product to the admin', async () => {
+    const wrapper = mount(AdminProductsView)
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('Gestion des produits')
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toContain('Association')
+  })
+
+  it('lists the removed products apart and puts one back on sale', async () => {
+    vi.mocked(fetchManagedProducts).mockResolvedValue([mug, oldCap])
+    vi.mocked(reactivateProduct).mockResolvedValue(oldCap)
+    const wrapper = mount(AdminProductsView)
+    await flushPromises()
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.get('.removed').text()).toContain('Casquette 2025')
+
+    await wrapper.get('button[aria-label="Remettre en vente Casquette 2025"]').trigger('click')
+    await flushPromises()
+
+    expect(reactivateProduct).toHaveBeenCalledWith(4)
+    expect(wrapper.text()).toContain('« Casquette 2025 » est de nouveau en vente.')
+  })
+
+  describe('manager page', () => {
+    it('shows the association in the title and no association column', async () => {
+      const wrapper = mount(AdminProductsView, { props: { associationId: 1 } })
+      await flushPromises()
+
+      expect(wrapper.get('h1').text()).toBe('Produits de BDE Sciences')
+      expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Association')
+    })
+
+    it('creates a product for the own association without asking for it', async () => {
+      vi.mocked(createProduct).mockResolvedValue({ ...mug, id: 3, name: 'Gourde' })
+      const wrapper = mount(AdminProductsView, { props: { associationId: 1 } })
+      await flushPromises()
+
+      await buttonByText(wrapper, 'Nouveau produit').trigger('click')
+      const options = wrapper.findAll('[name="associationId"] option:not([disabled])')
+      expect(options.map((o) => o.text())).toEqual(['BDE Sciences'])
+
+      await wrapper.get('[name="name"]').setValue('Gourde')
+      await wrapper.get('[name="price"]').setValue('18')
+      await wrapper.get('[name="stock"]').setValue('30')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      expect(createProduct).toHaveBeenCalledWith(expect.objectContaining({ associationId: 1 }))
+    })
+
+    it('says when the association has no product yet', async () => {
+      vi.mocked(fetchManagedProducts).mockResolvedValue([])
+      const wrapper = mount(AdminProductsView, { props: { associationId: 1 } })
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Ton association n’a encore aucun produit en vente.')
+    })
   })
 })

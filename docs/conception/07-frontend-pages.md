@@ -2,7 +2,8 @@
 
 | Route | Page | Access | Use cases |
 |---|---|---|---|
-| `/` | Catalog | Public | UC1 |
+| `/` | Home | Public | |
+| `/catalogue` | Catalog | Public | UC1 |
 | `/products/:id` | Product details | Public | UC2 |
 | `/cart` | Cart | Public | UC3 |
 | `/register` | Register | Public | UC4 |
@@ -11,11 +12,14 @@
 | `/orders` | My orders | Customer | UC7 |
 | `/admin/products` | Product management | Admin | UC8 |
 | `/admin/orders` | All orders | Admin | UC9 |
+| `/admin/associations` | Associations | Admin | |
+| `/admin/users` | Users and roles | Admin | |
+| `/manager/products` | Products of my association (same page as `/admin/products`, BR12) | Manager | UC8 |
 
 ## Navigation
 
-- **Navbar**: Catalog · Cart (item count) · Log in / My account · Admin (admins only)
-- **Route guards**: `/checkout` and `/orders` redirect to `/login?redirect=...` when not logged in. `/admin/*` is reserved to admins.
+- **Navbar**: Catalog · Cart (item count) · Log in / My account · Admin links (admins) · My products (managers, no cart)
+- **Route guards**: `/checkout` and `/orders` redirect to `/login?redirect=...` when not logged in. `/admin/*` is reserved to admins, `/manager/*` to association managers.
 
 ## State (Pinia)
 

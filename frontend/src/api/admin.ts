@@ -4,6 +4,7 @@ import type {
   AdminOrder,
   AdminUser,
   AssociationInput,
+  ManagedProduct,
   Order,
   OrderStatus,
   Product,
@@ -11,7 +12,15 @@ import type {
   UserRole,
 } from './types'
 
-/** Admin endpoints: the API answers 403 to anyone else (RolesGuard). */
+/** Back office endpoints: the API answers 403 to anyone without the role (RolesGuard). */
+
+/**
+ * GET /api/products/manage: every product I can manage, removed ones included
+ * (admin: all of them; manager: those of their association, BR12).
+ */
+export function fetchManagedProducts(): Promise<ManagedProduct[]> {
+  return api.get<ManagedProduct[]>('/products/manage')
+}
 
 export function createProduct(input: ProductInput): Promise<Product> {
   return api.post<Product>('/products', input)
@@ -24,6 +33,11 @@ export function updateProduct(id: number, input: Partial<ProductInput>): Promise
 /** Soft delete: the product leaves the catalog, past orders keep it (BR6). */
 export function deleteProduct(id: number): Promise<void> {
   return api.delete(`/products/${id}`)
+}
+
+/** PATCH /api/products/:id with isActive: the product is back in the catalog. */
+export function reactivateProduct(id: number): Promise<Product> {
+  return api.patch<Product>(`/products/${id}`, { isActive: true })
 }
 
 /** GET /api/orders: orders with their customer, newest first (all for an admin). */

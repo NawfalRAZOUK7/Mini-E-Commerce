@@ -45,6 +45,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => token.value !== null && user.value !== null)
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
+  const isManager = computed(() => user.value?.role === 'MANAGER')
 
   function startSession(response: AuthResponse): void {
     token.value = response.accessToken
@@ -77,5 +78,5 @@ export const useAuthStore = defineStore('auth', () => {
   // Every API call reads the token from this store
   configureApi({ getToken: () => token.value, onUnauthorized: logout })
 
-  return { token, user, isAuthenticated, isAdmin, login, register, logout, refreshUser }
+  return { token, user, isAuthenticated, isAdmin, isManager, login, register, logout, refreshUser }
 })

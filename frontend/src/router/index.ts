@@ -73,6 +73,16 @@ const router = createRouter({
       meta: { roles: ['ADMIN'] },
     },
 
+    // Association managers: same pages, limited to their association (BR12)
+    { path: '/manager', redirect: { name: 'manager-products' } },
+    {
+      path: '/manager/products',
+      name: 'manager-products',
+      component: () => import('@/views/admin/AdminProductsView.vue'),
+      meta: { roles: ['MANAGER'] },
+      props: () => ({ associationId: useAuthStore().user?.associationId ?? null }),
+    },
+
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
