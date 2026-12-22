@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { Association } from '../associations/association.entity';
 import { decimalTransformer } from '../common/decimal.transformer';
+import { Payment } from '../payments/payment.entity';
 import { User } from '../users/user.entity';
 import { OrderItem } from './order-item.entity';
 
@@ -49,7 +50,7 @@ export class Order {
   })
   association: Relation<Association>;
 
-  /** Payment is simulated, so an order is CONFIRMED as soon as it is created (BR5). */
+  /** An order is created CONFIRMED, once its simulated payment succeeded (BR5, BR15). */
   @Column({ type: 'enum', enum: OrderStatus, default: OrderStatus.CONFIRMED })
   status: OrderStatus;
 
@@ -87,4 +88,8 @@ export class Order {
 
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: ['insert'] })
   items: Relation<OrderItem[]>;
+
+  /** BR15: the simulated payment of the order (none for orders placed before v0.7.0). */
+  @OneToMany(() => Payment, (payment) => payment.order)
+  payments: Relation<Payment[]>;
 }
