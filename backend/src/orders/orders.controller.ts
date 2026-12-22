@@ -6,10 +6,12 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  StreamableFile,
 } from '@nestjs/common';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { buildInvoice, invoiceNumber } from '../invoices/invoice';
 import {
   ordersCancelled,
   ordersPlaced,
@@ -76,6 +78,26 @@ export class OrdersController {
     @CurrentUser() user: JwtPayload,
   ): Promise<AdminOrderResponse[]> {
     return this.orders.findForStaff(await this.users.findActor(user.sub));
+  }
+
+  /**
+   * GET /api/orders/:id/invoice -> 200 PDF file (#89)
+   * 404 unknown, or another customer's order | 403 a manager of another association
+   */
+  @Roles(UserRole.CUSTOMER, UserRole.MANAGER, UserRole.ADMIN)
+  @Get(':id/invoice')
+  async invoice(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<StreamableFile> {
+    const order = await this.orders.findForInvoice(
+      id,
+      await this.users.findActor(user.sub),
+    );
+    return new StreamableFile(buildInvoice(order), {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${invoiceNumber(order)}.pdf"`,
+    });
   }
 
   /**

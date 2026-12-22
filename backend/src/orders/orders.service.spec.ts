@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   HttpStatus,
   NotFoundException,
 } from '@nestjs/common';
@@ -68,7 +69,7 @@ describe('OrdersService', () => {
   let productsInDb: Product[];
   let find: jest.Mock;
   let manager: { getRepository: jest.Mock; create: jest.Mock; save: jest.Mock };
-  let ordersRepository: { find: jest.Mock };
+  let ordersRepository: { find: jest.Mock; findOne: jest.Mock };
   let service: OrdersService;
 
   beforeEach(() => {
@@ -113,7 +114,7 @@ describe('OrdersService', () => {
         work(manager),
       ),
     };
-    ordersRepository = { find: jest.fn() };
+    ordersRepository = { find: jest.fn(), findOne: jest.fn() };
     service = new OrdersService(
       dataSource as unknown as DataSource,
       ordersRepository as unknown as Repository<Order>,
@@ -354,6 +355,79 @@ describe('OrdersService', () => {
       expect(ordersRepository.find.mock.calls[1][0].where).toEqual({
         associationId: 3,
       });
+    });
+  });
+
+  describe('findForInvoice (#89)', () => {
+    const stored = {
+      id: 42,
+      userId: 5,
+      associationId: 1,
+      status: OrderStatus.CONFIRMED,
+      totalAmount: 8,
+      createdAt: new Date('2026-12-18'),
+      readyAt: null,
+      pickedUpAt: null,
+      cancelledAt: null,
+      association: bde,
+      items: [],
+      payments: [],
+      user: {
+        id: 5,
+        email: 'alice@example.com',
+        firstName: 'Alice',
+        lastName: 'Martin',
+      },
+    } as unknown as Order;
+
+    beforeEach(() => ordersRepository.findOne.mockResolvedValue(stored));
+
+    it('gives the customer their own order, with its customer', async () => {
+      const order = await service.findForInvoice(42, {
+        id: 5,
+        role: UserRole.CUSTOMER,
+        associationId: null,
+      });
+
+      expect(order.customer.email).toBe('alice@example.com');
+      expect(order.payment).toBeNull();
+    });
+
+    it("answers 404 for another customer's order or an unknown one", async () => {
+      await expect(
+        service.findForInvoice(42, {
+          id: 6,
+          role: UserRole.CUSTOMER,
+          associationId: null,
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      ordersRepository.findOne.mockResolvedValue(null);
+      await expect(
+        service.findForInvoice(99, {
+          id: 1,
+          role: UserRole.ADMIN,
+          associationId: null,
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('lets a manager read only the orders of their association', async () => {
+      await expect(
+        service.findForInvoice(42, {
+          id: 2,
+          role: UserRole.MANAGER,
+          associationId: 1,
+        }),
+      ).resolves.toMatchObject({ id: 42 });
+
+      await expect(
+        service.findForInvoice(42, {
+          id: 3,
+          role: UserRole.MANAGER,
+          associationId: 2,
+        }),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 });

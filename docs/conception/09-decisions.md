@@ -110,3 +110,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: the same flow and the same security rule as a real provider (the card number never reaches our server, BR5), with no secret to manage. The UI says clearly that the payment is simulated.
 - **Consequence**: replacing it with Stripe means swapping `PaymentGateway.charge` and the browser tokenizer; the orders, payments table and tests stay. Declined payments are counted (`shop_payments_declined_total`).
 
+### D18 — Invoices drawn by our own small PDF writer
+
+- **Context**: the customer downloads the invoice of an order (#89). PDF libraries (pdfkit, puppeteer) add dependencies to install, audit and update, or a whole browser in the image.
+- **Decision**: a minimal PDF writer in the backend (`invoices/pdf-document.ts`, about 150 lines): one A4 page, the standard Helvetica fonts, text, rectangles and lines. The invoice is built from the order response and served by `GET /orders/:id/invoice`.
+- **Why**: an invoice is simple text and lines; no new dependency, no font file, a file of a few kilobytes, and the writer is fully unit-tested (exact cross-reference offsets, escaping, WinAnsi characters such as €).
+- **Consequence**: only Latin characters are supported (others print as "?"), which covers French names. A richer layout would justify a library later.
+

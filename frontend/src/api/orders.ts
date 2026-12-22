@@ -1,4 +1,4 @@
-import { api } from './http'
+import { api, requestFile } from './http'
 import type { Order } from './types'
 
 export interface OrderItemInput {
@@ -24,4 +24,9 @@ export function cancelOrder(id: number): Promise<Order> {
 /** GET /api/orders/me: the orders of the logged-in customer, newest first. */
 export function fetchMyOrders(): Promise<Order[]> {
   return api.get<Order[]>('/orders/me')
+}
+
+/** GET /api/orders/:id/invoice: the PDF invoice (customer: own orders; staff: their orders). */
+export function fetchInvoice(id: number): Promise<Blob> {
+  return requestFile(`/orders/${id}/invoice`, 'application/pdf')
 }

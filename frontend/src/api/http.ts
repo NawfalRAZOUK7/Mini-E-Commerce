@@ -46,8 +46,14 @@ async function readErrorMessage(response: Response): Promise<string> {
   return `Erreur ${response.status}`
 }
 
-export async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+/** Sends the request with the token; throws ApiError for a network error or a non-2xx answer. */
+async function send(
+  method: HttpMethod,
+  path: string,
+  body: unknown,
+  accept: string,
+): Promise<Response> {
+  const headers: Record<string, string> = { Accept: accept }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
   const token = options.getToken()
@@ -70,8 +76,18 @@ export async function request<T>(method: HttpMethod, path: string, body?: unknow
   if (!response.ok) {
     throw new ApiError(response.status, await readErrorMessage(response))
   }
+  return response
+}
+
+export async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+  const response = await send(method, path, body, 'application/json')
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+/** GET of a file (a PDF...): the body as a Blob, with the token like any other call. */
+export async function requestFile(path: string, accept: string): Promise<Blob> {
+  return (await send('GET', path, undefined, accept)).blob()
 }
 
 export const api = {
