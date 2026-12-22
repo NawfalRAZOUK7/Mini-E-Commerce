@@ -27,6 +27,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | POST | `/orders` | Customer | Checkout with a payment token: returns **one paid order per association** of the cart (BR13, BR15; 402 card declined) | 201 |
 | GET | `/orders/me` | Customer | My orders, each with its `association` (and pickup location) | 200 |
 | GET | `/orders` | Admin, manager | Orders with their `customer` (id, email, first and last name): all for an admin, those of my association for a manager | 200 |
+| GET | `/orders/export` | Admin, manager | The same orders as `GET /orders`, as a CSV file for a spreadsheet (`;` separator, decimal comma, UTF-8 with BOM, formulas neutralised) | 200 |
 | GET | `/orders/:id/invoice` | Customer, manager, admin | PDF invoice of the order (`FAC-2026-000042.pdf`): my orders for a customer (404 otherwise), my association's for a manager (403 otherwise) | 200 |
 | PATCH | `/orders/:id/cancel` | Customer | Cancel my order while it is CONFIRMED, stock given back (404 not mine, 409 too late) | 200 |
 | PATCH | `/orders/:id/status` | Admin, manager | `{ "status": "READY" \| "PICKED_UP" \| "CANCELLED" }`, next step only (BR14; 403 another association, 409 step not allowed) | 200 |
