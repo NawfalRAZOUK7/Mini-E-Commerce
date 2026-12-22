@@ -1,0 +1,173 @@
+# Docker images: build (with a layer cache), Trivy scan, then the whole stack and its smoke tests.
+# Called by ci.yml on every change, and by security.yml every night (scan only).
+
+name: Docker
+
+on:
+  workflow_call:
+    inputs:
+      smoke-tests:
+        description: Start the stack and run the smoke tests after the scan
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: Build, scan${{ inputs.smoke-tests && ' and smoke-test' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create the .env for Docker Compose (throwaway values)
+        run: |
+          cat > .env <<'ENV'
+          DB_PASSWORD=ci-password
+          DB_ROOT_PASSWORD=ci-root-password
+          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
+          SEED_ADMIN_PASSWORD=ci-admin-password
+          SEED_MANAGER_PASSWORD=ci-manager-password
+          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
+          ENV
+          # Also exported to the next steps: Bake reads docker-compose.yml, whose
+          # required variables (${VAR:?...}) must be set
+          cat .env >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Same images as "docker compose build", but each Dockerfile layer is kept in the
+      # GitHub Actions cache: only the layers whose files changed are built again.
+      # The tags are the names Docker Compose gives to these images.
+      - name: Build the images (with the layer cache)
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: backend,frontend
+          load: true
+          set: |
+            backend.tags=mini-ecommerce-backend
+            frontend.tags=mini-ecommerce-frontend
+            backend.cache-from=type=gha,scope=backend
+            backend.cache-to=type=gha,scope=backend,mode=max
+            frontend.cache-from=type=gha,scope=frontend
+            frontend.cache-to=type=gha,scope=frontend,mode=max
+
+      # Trivy runs in a container and reads the freshly built images through the Docker socket
+      - name: Scan the images with Trivy (report HIGH and CRITICAL)
+        run: |
+          for image in mini-ecommerce-backend mini-ecommerce-frontend; do
+            echo "::group::Trivy report for $image"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+              image --scanners vuln --severity HIGH,CRITICAL --no-progress "$image"
+            echo "::endgroup::"
+          done
+
+      - name: Fail on fixable CRITICAL vulnerabilities in the images
+        run: |
+          failed=""
+          for image in mini-ecommerce-backend mini-ecommerce-frontend; do
+            echo "Checking $image for fixable CRITICAL vulnerabilities..."
+            if ! docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"; then
+              echo "::error::$image contains fixable CRITICAL vulnerabilities"
+              failed="$failed $image"
+            fi
+          done
+          # Both images are always scanned, then the step fails if one of them failed
+          test -z "$failed"
+
+      - name: Start the stack and wait until every service is healthy
+        if: inputs.smoke-tests
+        run: docker compose up -d --no-build --wait --wait-timeout 180
+
+      - name: Smoke tests
+        if: inputs.smoke-tests
+        run: |
+          set -euo pipefail
+          api=http://localhost:3000/api
+          web=http://localhost:8081
+
+          echo "1. The backend answers"
+          curl -fsS "$api" | grep -q "Hello World"
+
+          echo "2. Nginx serves the Vue app"
+          curl -fsS "$web/" | grep -q '<div id="app">'
+
+          echo "3. Nginx proxies /api to the backend"
+          curl -fsS "$web/api" | grep -q "Hello World"
+
+          echo "4. Migrations and seeds ran: 6 associations, 10 products, each sold by an association"
+          test "$(curl -fsS "$api/associations" | jq length)" -eq 6
+          test "$(curl -fsS "$api/products" | jq length)" -eq 10
+          test "$(curl -fsS "$api/products" | jq '[.[] | select(.association.slug == null)] | length')" -eq 0
+
+          echo "5. The seeded admin can log in"
+          token=$(curl -fsS -X POST "$api/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"admin@mini-ecommerce.local","password":"ci-admin-password"}' \
+            | jq -r .accessToken)
+          test "$(curl -fsS "$api/auth/me" -H "Authorization: Bearer $token" | jq -r .role)" = "ADMIN"
+
+          echo "5b. The seeded manager can log in and belongs to an association"
+          manager=$(curl -fsS -X POST "$api/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"manager@mini-ecommerce.local","password":"ci-manager-password"}' \
+            | jq -c .user)
+          test "$(echo "$manager" | jq -r .role)" = "MANAGER"
+          test "$(echo "$manager" | jq -r .associationId)" != "null"
+
+          echo "5c. A manager cannot edit a product of another association (BR12)"
+          manager_token=$(curl -fsS -X POST "$api/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"manager@mini-ecommerce.local","password":"ci-manager-password"}' \
+            | jq -r .accessToken)
+          other=$(curl -fsS "$api/products?association=bds-anglet" | jq '.[0].id')
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$api/products/$other" \
+            -H "Authorization: Bearer $manager_token" -H 'Content-Type: application/json' \
+            -d '{"stock":1}')" = "403"
+
+          echo "6. Protected routes refuse anonymous requests"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products")" = "401"
+
+          echo "7. The health check sees the database"
+          test "$(curl -fsS "$api/health" | jq -r .database)" = "up"
+
+          echo "8. The backend exposes Prometheus metrics, but not through Nginx"
+          # Saved first: "grep -q" stops reading at the first match, curl then fails
+          # writing the rest of this long page (exit 23) and pipefail fails the step
+          curl -fsS "$api/metrics" -o metrics.txt
+          grep -q "http_request_duration_seconds" metrics.txt
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$web/api/metrics")" = "404"
+
+          echo "9. Prometheus scrapes the backend (up == 1)"
+          for i in $(seq 1 12); do
+            up=$(curl -fsS 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22backend%22%7D' \
+              | jq -r '.data.result[0].value[1] // "0"')
+            [ "$up" = "1" ] && break
+            sleep 5
+          done
+          test "$up" = "1"
+
+          echo "10. Grafana is up and has the dashboard"
+          for i in $(seq 1 12); do
+            curl -fsS http://localhost:3001/api/health >/dev/null && break
+            sleep 5
+          done
+          curl -fsS -u admin:ci-grafana-password 'http://localhost:3001/api/search?query=Mini' \
+            | jq -e 'map(.uid) | index("mini-ecommerce")' >/dev/null
+
+          echo "All smoke tests passed"
+
+      - name: Show the container logs (on failure)
+        if: failure() && inputs.smoke-tests
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always() && inputs.smoke-tests
+        run: docker compose down -v
