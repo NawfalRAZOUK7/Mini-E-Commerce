@@ -41,6 +41,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | last_name | VARCHAR(100) | NOT NULL |
 | role | ENUM('CUSTOMER','MANAGER','ADMIN') | NOT NULL, default `CUSTOMER` |
 | association_id | INT | FK → associations.id, NULL; required for managers (CHECK, BR11) |
+| deleted_at | DATETIME | NULL; set when the customer deleted their account: the row is then anonymised (BR17) |
 | created_at / updated_at | DATETIME | NOT NULL |
 
 ### `products`

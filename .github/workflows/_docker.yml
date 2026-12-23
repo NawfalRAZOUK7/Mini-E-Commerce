@@ -213,6 +213,15 @@ jobs:
           test "$(curl -fsS "$api/associations/bds-anglet" | jq -r .name)" = "BDS Anglet"
           test "$(curl -s -o /dev/null -w '%{http_code}' "$api/associations/nope")" = "404"
 
+          echo "15c. GDPR: a customer exports their data, then deletes their account (#124)"
+          gdpr=$(curl -fsS -X POST "$api/auth/register" -H 'Content-Type: application/json' \
+            -d '{"email":"gdpr@example.com","password":"gdpr-password","firstName":"Gaby","lastName":"Test"}' \
+            | jq -r .accessToken)
+          test "$(curl -fsS "$api/account/export" -H "Authorization: Bearer $gdpr" | jq -r .account.email)" = "gdpr@example.com"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$api/account" -H "Authorization: Bearer $gdpr" \
+            -H 'Content-Type: application/json' -d '{"password":"gdpr-password"}')" = "204"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$api/auth/me" -H "Authorization: Bearer $gdpr")" = "401"
+
           echo "16. Sizes: the manager adds two, a customer must pick one and buys it (#118)"
           test "$(curl -fsS "$api/products?q=T-shirt" | jq -c '[.[0].variants[].label]')" = '["S","M","L","XL"]'
           sized=$(curl -fsS "$api/products/manage" -H "Authorization: Bearer $manager_token" \

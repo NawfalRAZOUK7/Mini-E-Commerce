@@ -131,3 +131,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: no breaking change for the current callers; the header is a common REST convention; `LIKE` is enough for a few hundred products and needs no extra index or service.
 - **Consequence**: a much larger catalog would need a FULLTEXT index (or a search engine) instead of `LIKE '%…%'`.
 
+### D21 — A deleted account is anonymised, not erased
+
+- **Context**: GDPR gives the customer the right to delete their account (#124), but each order belongs to an association that needs its history (who ordered what, its revenue).
+- **Decision**: `DELETE /account` replaces the email (`deleted-<id>@deleted.invalid`), the name and the password hash, and sets `deleted_at`. The row stays, so the orders keep their customer, now anonymous. The JWT guard reads the account on every request, so the tokens of a deleted account stop working at once. Deletion is refused while an order is still to collect, and for staff accounts.
+- **Why**: it removes every personal data without breaking the foreign keys of the orders nor the figures of the associations; it is what real shops do (legal obligation to keep invoices). Checking the account in the guard costs one indexed query per request.
+- **Consequence**: the same email can register again (a new, empty account). A deleted account cannot be restored.
+
