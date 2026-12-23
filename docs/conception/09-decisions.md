@@ -173,3 +173,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: one MySQL started by the CI already exists for the migrations: the API tests reuse it instead of a second job. Testing through HTTP also checks the validation pipe, the guards and the serialization, which unit tests skip.
 - **Consequence**: the integration tests need a running database (an explicit error says so). They do not count in the coverage threshold, which measures the unit tests only. The rate limit of #94 is raised for them; the smoke tests check it.
 
+### D27 — Daily backups by a Compose service, restore tested in the CI
+
+- **Context**: a mistake (a product deleted, a bad migration) or a broken volume would lose the orders of the associations; a backup that was never restored may not work (#108).
+- **Decision**: a `backup` service, from the same `mysql:8.4` image as the database, runs `docker/backup/backup.sh`: a `mysqldump --single-transaction` (one consistent snapshot, the shop keeps working) compressed with gzip, and a copy of the `uploads` volume, at start and then daily, kept 7 days in a `backups` volume. `restore.sh` refuses to run without `--yes` and checks the dump is complete before touching anything. The CI job "Database" backs up its MySQL, restores into an empty database and compares every table; the smoke tests check the service made its first backup. The steps are in `docs/runbook.md`.
+- **Why**: same image as the database, so the same `mysqldump` version and nothing to build; plain shell scripts, run the same way by Compose and by the CI. A copy of the photos instead of an archive: the photos are already compressed, and the image has no `tar`.
+- **Consequence**: the backups stay on the same machine; copying them elsewhere (`docker compose cp`) is a manual step of the runbook. A restore loses what was done after the backup (up to one day).
+

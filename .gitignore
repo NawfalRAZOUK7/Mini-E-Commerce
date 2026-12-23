@@ -20,3 +20,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Backups copied out of the Docker volume (docs/runbook.md)
+/backups/

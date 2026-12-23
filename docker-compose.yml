@@ -79,6 +79,32 @@ services:
     ports:
       - "${FRONTEND_PORT:-8081}:80"
 
+  # Daily backups (#108): a dump of the database and a copy of the photos,
+  # kept BACKUP_KEEP_DAYS days in the "backups" volume. Restore: docs/runbook.md
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    entrypoint: ["bash", "/scripts/backup.sh", "--daemon"]
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-mini_ecommerce}
+      DB_USER: ${DB_USER:-app}
+      DB_PASSWORD: ${DB_PASSWORD}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      BACKUP_INTERVAL: ${BACKUP_INTERVAL:-86400}
+      UPLOADS_DIR: /uploads
+    volumes:
+      - ./docker/backup:/scripts:ro
+      - backups:/backups
+      # Read-write: the restore script puts the photos back
+      - uploads:/uploads
+    # After the backend: its migrations have created the tables of the first dump
+    depends_on:
+      backend:
+        condition: service_healthy
+
   # Monitoring: Prometheus scrapes /api/metrics, Grafana shows the dashboard
   # Catches every email of the shop (#112): read them on http://localhost:8025.
   # Development and CI only: nothing reaches a real inbox.
@@ -132,5 +158,6 @@ services:
 volumes:
   db_data:
   uploads:
+  backups:
   prometheus_data:
   grafana_data:

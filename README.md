@@ -47,6 +47,9 @@ up with a ready database: 6 associations, 1 admin account, 1 manager account
 
 Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database volume.
 
+The database and the photos are backed up every day by the `backup` service; how to
+restore one is in the [runbook](docs/runbook.md).
+
 ### Run in development mode (hot reload)
 
 Requirements: Node.js **24.9 or later** (the backend tests need it, see D10).

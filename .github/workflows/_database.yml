@@ -96,3 +96,32 @@ jobs:
       # register/login, catalog, checkout split per association, statuses, roles
       - name: API integration tests
         run: npm run test:e2e -- --ci
+
+      # #108: the backup script of the Compose service, then the restore script
+      # into an empty database: every table must come back with all its rows
+      - name: Back up the database and restore it into an empty one
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/backups
+        run: |
+          bash ../docker/backup/backup.sh
+          dump=$(find "$BACKUP_DIR" -name '*.sql.gz')
+          mysql -h 127.0.0.1 -u root -pci-root-password -e \
+            "CREATE DATABASE restore_check; GRANT ALL ON restore_check.* TO 'app'@'%';"
+          DB_NAME=restore_check bash ../docker/backup/restore.sh --yes "$dump"
+
+          count() {
+            mysql -h 127.0.0.1 -u app -pci-password -N -s -e "SELECT COUNT(*) FROM $1"
+          }
+          for table in users associations products product_variants orders order_items payments migrations; do
+            source=$(count "mini_ecommerce.$table")
+            restored=$(count "restore_check.$table")
+            echo "$table: $source -> $restored"
+            test "$source" -eq "$restored" || { echo "::error::$table lost rows in the restore"; exit 1; }
+          done
+          # Smoke query on the restored data: products with their association
+          test "$(count "restore_check.products p JOIN restore_check.associations a ON a.id = p.association_id")" -eq "$(count mini_ecommerce.products)"
+
+          # A cut dump is refused before anything is touched
+          gzip -dc "$dump" | head -n 20 | gzip > "$BACKUP_DIR/cut.sql.gz"
+          ! DB_NAME=restore_check bash ../docker/backup/restore.sh --yes "$BACKUP_DIR/cut.sql.gz"
+
