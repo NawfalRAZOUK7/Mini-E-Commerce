@@ -3,8 +3,8 @@
 | Route | Page | Access | Use cases |
 |---|---|---|---|
 | `/` | Home | Public | |
-| `/catalogue` | Catalog | Public | UC1 |
-| `/products/:id` | Product details | Public | UC2 |
+| `/catalogue` | Catalog: search, sort, filters by association and by category (`?category=<slug>`, #122) | Public | UC1 |
+| `/products/:id` | Product details, with links to its association and its category | Public | UC2 |
 | `/associations` | The associations of the campus: description, pickup place, number of products (#121) | Public | UC1 |
 | `/associations/:slug` | Page of one association: description, pickup place, its products (#121) | Public | UC1 |
 | `/account` | My account: download my data, delete my account (BR17, #124) | Logged in | - |

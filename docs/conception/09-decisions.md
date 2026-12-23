@@ -222,3 +222,9 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: few e2e tests, on the paths that would hurt most if broken: they are slower and more fragile than the others, which keep covering the details (176 + 276 unit tests, 26 integration tests, 13 smoke test steps). Independent tests point to the broken path and can run alone; data created by the API keeps them short.
 - **Consequence**: a change of a text or a button on those pages may need a change of the test. Every test signs up its own customer, so the CI stack has a higher limit of logins (the limit itself is checked by the smoke tests).
 
+### D34 — Categories shared by every association
+
+- **Context**: the catalog could be filtered by association and searched by words, but not by the kind of product: a student looking for a ticket or a T-shirt had to read every page (#122).
+- **Decision**: a `categories` table (name, slug, position), shared by every association, and an optional `category_id` on a product. `GET /categories` lists them with the number of products on sale; `GET /products` takes `?category=<slug>`. The catalog shows a chip per category that has products, beside the chips of the associations, and keeps the choice in its URL; the product form offers the categories in a list, « Sans catégorie » by default; the product page links to its category. The 5 categories are created by the seeds; the admin cannot edit them from the site yet.
+- **Why**: a short, common list keeps the filters the same for everyone, where free tags typed by each manager would split "T-shirt" and "Tshirt". Optional, so the existing products and a manager who does not choose one keep working; `ON DELETE SET NULL` keeps a product when a category is removed. A slug in the URL makes a filtered catalog a link to share.
+- **Consequence**: a new category is added by a seed or a migration until an admin page exists. A product has only one category.

@@ -7,6 +7,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 ## Relationships
 
 - An **association** sells 0..n **products**; a product belongs to exactly 1 association.
+- A **category** (clothes, goodies, tickets…) groups 0..n **products**; a product is in 0..1 category (#122).
 - A **manager** (user with the `MANAGER` role) belongs to exactly 1 association (BR11).
 - A **user** places 0..n **orders**; an order belongs to exactly 1 user.
 - An **order** is prepared by exactly 1 **association**: a cart is split into one order per association (BR13).
@@ -44,12 +45,22 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | deleted_at | DATETIME | NULL; set when the customer deleted their account: the row is then anonymised (BR17) |
 | created_at / updated_at | DATETIME | NOT NULL |
 
+### `categories`
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | INT | PK, auto increment |
+| name | VARCHAR(60) | NOT NULL, UNIQUE |
+| slug | VARCHAR(60) | NOT NULL, UNIQUE (used in the URL of the catalog) |
+| position | INT | NOT NULL, default `0` (order of the filters) |
+
 ### `products`
 
 | Column | Type | Constraints |
 |---|---|---|
 | id | INT | PK, auto increment |
 | association_id | INT | FK → associations.id, NOT NULL, indexed |
+| category_id | INT | FK → categories.id, NULL, indexed; set to NULL if the category is deleted (#122) |
 | name | VARCHAR(150) | NOT NULL |
 | description | TEXT | NULL |
 | price | DECIMAL(10,2) | NOT NULL, ≥ 0 |
@@ -112,9 +123,9 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 
 | | Location | Content |
 |---|---|---|
-| Entities | `backend/src/{associations,users,products,orders,payments}/*.entity.ts` (variants: `products/product-variant.entity.ts`) | The model above, as TypeORM classes |
+| Entities | `backend/src/{associations,categories,users,products,orders,payments}/*.entity.ts` (variants: `products/product-variant.entity.ts`) | The model above, as TypeORM classes |
 | Migrations | `db/migrations/` | Generated from the entities (`npm run migration:generate`), reviewed, then committed |
-| Seeds | `db/seeds/` | 6 associations, 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations, one of them out of stock; sizes S to XL for the sweat and the T-shirt (#118) |
+| Seeds | `db/seeds/` | 6 associations, 5 categories (clothes, goodies, stationery, food, tickets), 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations and the categories, one of them out of stock; sizes S to XL for the sweat and the T-shirt (#118) |
 
 - `synchronize` is disabled: the schema only changes through migrations (D4).
 - Seeds are **idempotent**: an existing association (same slug), user (same email) or product (same name) is skipped; an existing sample product is moved to its association.
