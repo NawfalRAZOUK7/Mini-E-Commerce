@@ -49,6 +49,7 @@ jobs:
               - 'frontend/**'
               - 'docker/**'
               - 'docker-compose*.yml'
+              - 'scripts/ci/smoke/**'
               - '.github/workflows/docker.yml'
 
   images:
@@ -133,246 +134,65 @@ jobs:
         if: ${{ !inputs.scan-only }}
         run: docker compose up -d --no-build --wait --wait-timeout 180
 
-      - name: Smoke tests
+      # One step per area (scripts/ci/smoke/): a red step names what is broken.
+      # They share the stack and hand tokens to each other, so they run in this order.
+      - name: Smoke 1/13 - startup (backend, Nginx, migrations, seeds)
         if: ${{ !inputs.scan-only }}
-        run: |
-          set -euo pipefail
-          api=http://localhost:3000/api
-          web=http://localhost:8081
-          mailpit=http://localhost:8025/api/v1
+        run: bash scripts/ci/smoke/01-startup.sh
 
-          echo "1. The backend answers"
-          curl -fsS "$api" | grep -q "Hello World"
+      - name: Smoke 2/13 - auth and roles
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/02-auth-roles.sh
 
-          echo "2. Nginx serves the Vue app"
-          curl -fsS "$web/" | grep -q '<div id="app">'
+      - name: Smoke 3/13 - monitoring (health, metrics, Prometheus, Grafana)
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/03-monitoring.sh
 
-          echo "3. Nginx proxies /api to the backend"
-          curl -fsS "$web/api" | grep -q "Hello World"
+      - name: Smoke 4/13 - checkout, payment, invoice, CSV export
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/04-checkout.sh
 
-          echo "4. Migrations and seeds ran: 6 associations, 10 products, each sold by an association"
-          test "$(curl -fsS "$api/associations" | jq length)" -eq 6
-          test "$(curl -fsS "$api/products" | jq length)" -eq 10
-          test "$(curl -fsS "$api/products" | jq '[.[] | select(.association.slug == null)] | length')" -eq 0
+      - name: Smoke 5/13 - product photos
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/05-photos.sh
 
-          echo "5. The seeded admin can log in"
-          token=$(curl -fsS -X POST "$api/auth/login" \
-            -H 'Content-Type: application/json' \
-            -d '{"email":"admin@mini-ecommerce.local","password":"ci-admin-password"}' \
-            | jq -r .accessToken)
-          test "$(curl -fsS "$api/auth/me" -H "Authorization: Bearer $token" | jq -r .role)" = "ADMIN"
+      - name: Smoke 6/13 - catalog and association pages
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/06-catalog.sh
 
-          echo "5b. The seeded manager can log in and belongs to an association"
-          manager=$(curl -fsS -X POST "$api/auth/login" \
-            -H 'Content-Type: application/json' \
-            -d '{"email":"manager@mini-ecommerce.local","password":"ci-manager-password"}' \
-            | jq -c .user)
-          test "$(echo "$manager" | jq -r .role)" = "MANAGER"
-          test "$(echo "$manager" | jq -r .associationId)" != "null"
+      - name: Smoke 7/13 - GDPR export and deletion
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/07-gdpr.sh
 
-          echo "5c. A manager cannot edit a product of another association (BR12)"
-          manager_token=$(curl -fsS -X POST "$api/auth/login" \
-            -H 'Content-Type: application/json' \
-            -d '{"email":"manager@mini-ecommerce.local","password":"ci-manager-password"}' \
-            | jq -r .accessToken)
-          other=$(curl -fsS "$api/products?association=bds-anglet" | jq '.[0].id')
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$api/products/$other" \
-            -H "Authorization: Bearer $manager_token" -H 'Content-Type: application/json' \
-            -d '{"stock":1}')" = "403"
+      - name: Smoke 8/13 - pickup code and email
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/08-pickup.sh
 
-          echo "6. Protected routes refuse anonymous requests"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products")" = "401"
+      - name: Smoke 9/13 - sizes and variants
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/09-variants.sh
 
-          echo "7. The health check sees the database"
-          test "$(curl -fsS "$api/health" | jq -r .database)" = "up"
+      - name: Smoke 10/13 - security headers, CORS, API docs
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/10-security.sh
 
-          echo "8. The backend exposes Prometheus metrics, but not through Nginx"
-          # Saved first: "grep -q" stops reading at the first match, curl then fails
-          # writing the rest of this long page (exit 23) and pipefail fails the step
-          curl -fsS "$api/metrics" -o metrics.txt
-          grep -q "http_request_duration_seconds" metrics.txt
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$web/api/metrics")" = "404"
+      - name: Smoke 11/13 - backups
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/11-backup.sh
 
-          echo "9. Prometheus scrapes the backend (up == 1)"
-          for i in $(seq 1 12); do
-            up=$(curl -fsS 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22backend%22%7D' \
-              | jq -r '.data.result[0].value[1] // "0"')
-            [ "$up" = "1" ] && break
-            sleep 5
-          done
-          test "$up" = "1"
+      - name: Smoke 12/13 - JSON logs
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/12-logs.sh
 
-          echo "10. Grafana is up and has the dashboard"
-          for i in $(seq 1 12); do
-            curl -fsS http://localhost:3001/api/health >/dev/null && break
-            sleep 5
-          done
-          curl -fsS -u "admin:$GRAFANA_ADMIN_PASSWORD" 'http://localhost:3001/api/search?query=Mini' \
-            | jq -e 'map(.uid) | index("mini-ecommerce")' >/dev/null
+      - name: Smoke 13/13 - rate limit (last, blocks this IP for a minute)
+        if: ${{ !inputs.scan-only }}
+        run: bash scripts/ci/smoke/13-rate-limit.sh
 
-          echo "11. Checkout: a test token pays the order, a declined card orders nothing (BR15)"
-          customer=$(curl -fsS -X POST "$api/auth/register" \
-            -H 'Content-Type: application/json' \
-            -d '{"email":"smoke@example.com","password":"smoke-password","firstName":"Smoke","lastName":"Test"}' \
-            | jq -r .accessToken)
-          product=$(curl -fsS "$api/products" | jq '[.[] | select(.stock > 1)][0].id')
-          order() {
-            curl -s -o order.json -w '%{http_code}' -X POST "$api/orders" \
-              -H "Authorization: Bearer $customer" -H 'Content-Type: application/json' \
-              -d "{\"paymentToken\":\"$1\",\"items\":[{\"productId\":$product,\"quantity\":1}]}"
-          }
-          test "$(order tok_visa)" = "201"
-          test "$(jq -r '.[0].payment.status' order.json)" = "PAID"
-          # Kept now: the next call writes the 402 error over order.json
-          paid=$(jq '.[0].id' order.json)
-          test "$(order tok_declined)" = "402"
-          test "$(curl -fsS "$api/orders/me" -H "Authorization: Bearer $customer" | jq length)" -eq 1
-
-          echo "12. The customer downloads the PDF invoice of the order (#89)"
-          curl -fsS "$api/orders/$paid/invoice" -H "Authorization: Bearer $customer" -o invoice.pdf
-          test "$(head -c 5 invoice.pdf)" = "%PDF-"
-
-          echo "13. The manager exports the orders of their association as CSV (#83)"
-          curl -fsS "$api/orders/export" -H "Authorization: Bearer $manager_token" -o orders.csv
-          head -1 orders.csv | grep -q "Commande;Date;Client"
-
-          echo "14. The manager uploads a product photo, Nginx serves it from the volume (#82)"
-          printf '\x89PNG\r\n\x1a\nsmoke-test' > photo.png
-          own=$(curl -fsS "$api/products/manage" -H "Authorization: Bearer $manager_token" | jq '.[0].id')
-          image=$(curl -fsS -X POST "$api/products/$own/image" \
-            -H "Authorization: Bearer $manager_token" -F "image=@photo.png;type=image/png" \
-            | jq -r .imageUrl)
-          test "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$web$image")" = "200 image/png"
-          echo '<script>alert(1)</script>' > fake.png
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/products/$own/image" \
-            -H "Authorization: Bearer $manager_token" -F "image=@fake.png;type=image/png")" = "400"
-
-          echo "15. Catalog: search, sort and pages, total in X-Total-Count (#86)"
-          test "$(curl -fsS "$api/products?q=MUG" | jq '[.[].name] == ["Mug UPPA"]')" = "true"
-          curl -fsS -D headers.txt -o page.json "$api/products?sort=price_asc&limit=3&page=2"
-          grep -qi '^x-total-count: 10' headers.txt
-          test "$(jq length page.json)" -eq 3
-          test "$(jq '[.[].price] | . == sort' page.json)" = "true"
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$api/products?limit=500")" = "400"
-
-          echo "15b. Associations list their products on sale; the page of one is public (#121)"
-          test "$(curl -fsS "$api/associations" | jq '[.[].productCount] | add')" -eq 10
-          test "$(curl -fsS "$api/associations/bds-anglet" | jq -r .name)" = "BDS Anglet"
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$api/associations/nope")" = "404"
-
-          echo "15c. GDPR: a customer exports their data, then deletes their account (#124)"
-          gdpr=$(curl -fsS -X POST "$api/auth/register" -H 'Content-Type: application/json' \
-            -d '{"email":"gdpr@example.com","password":"gdpr-password","firstName":"Gaby","lastName":"Test"}' \
-            | jq -r .accessToken)
-          test "$(curl -fsS "$api/account/export" -H "Authorization: Bearer $gdpr" | jq -r .account.email)" = "gdpr@example.com"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$api/account" -H "Authorization: Bearer $gdpr" \
-            -H 'Content-Type: application/json' -d '{"password":"gdpr-password"}')" = "204"
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$api/auth/me" -H "Authorization: Bearer $gdpr")" = "401"
-
-          echo "15d. Pickup: a READY order gets a code, the manager types it to hand the order over (#119)"
-          mug=$(curl -fsS "$api/products?q=Mug" | jq '.[0].id')
-          pickup=$(curl -fsS -X POST "$api/orders" -H "Authorization: Bearer $customer" -H 'Content-Type: application/json' \
-            -d "{\"items\":[{\"productId\":$mug,\"quantity\":1}],\"paymentToken\":\"tok_visa\"}" | jq '.[0].id')
-          curl -fsS -o /dev/null -X PATCH "$api/orders/$pickup/status" -H "Authorization: Bearer $manager_token" \
-            -H 'Content-Type: application/json' -d '{"status":"READY"}'
-          code=$(curl -fsS "$api/orders/me" -H "Authorization: Bearer $customer" | jq -r ".[] | select(.id == $pickup) | .pickupCode")
-          test "${#code}" -eq 6
-          test "$(curl -fsS "$api/orders" -H "Authorization: Bearer $manager_token" | jq -r ".[] | select(.id == $pickup) | .pickupCode")" = "null"
-          echo "15e. The customer got an email with the pickup code, caught by Mailpit (#112)"
-          for _ in $(seq 1 10); do
-            curl -fsS "$mailpit/messages" > mails.json
-            jq -e --arg s "Ta commande n° $pickup est prête" '.messages[] | select(.Subject == $s)' mails.json > /dev/null && break
-            sleep 1
-          done
-          id=$(jq -r --arg s "Ta commande n° $pickup est prête" '.messages[] | select(.Subject == $s) | .ID' mails.json)
-          test "$(jq -r --arg s "Ta commande n° $pickup est prête" '.messages[] | select(.Subject == $s) | .To[0].Address' mails.json)" = "smoke@example.com"
-          curl -fsS "$mailpit/message/$id" | jq -r .Text | grep -q "${code:0:3} ${code:3}"
-
-          test "$(curl -fsS -X POST "$api/orders/pickup" -H "Authorization: Bearer $manager_token" \
-            -H 'Content-Type: application/json' -d "{\"code\":\"$code\"}" | jq -r .status)" = "PICKED_UP"
-
-          echo "16. Sizes: the manager adds two, a customer must pick one and buys it (#118)"
-          test "$(curl -fsS "$api/products?q=T-shirt" | jq -c '[.[0].variants[].label]')" = '["S","M","L","XL"]'
-          sized=$(curl -fsS "$api/products/manage" -H "Authorization: Bearer $manager_token" \
-            | jq '[.[] | select(.isActive and .stock > 0)][0].id')
-          for size in '{"label":"M","stock":3}' '{"label":"XL","stock":1,"priceDelta":2.5}'; do
-            curl -fsS -X POST "$api/products/$sized/variants" -H "Authorization: Bearer $manager_token" \
-              -H 'Content-Type: application/json' -d "$size" > variants.json
-          done
-          xl=$(jq '.[] | select(.label == "XL") | .id' variants.json)
-          test "$(curl -fsS "$api/products/$sized" | jq '[.stock, (.variants | length)]' -c)" = "[4,2]"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/orders" -H "Authorization: Bearer $customer" \
-            -H 'Content-Type: application/json' \
-            -d "{\"items\":[{\"productId\":$sized,\"quantity\":1}],\"paymentToken\":\"tok_visa\"}")" = "400"
-          curl -fsS -X POST "$api/orders" -H "Authorization: Bearer $customer" -H 'Content-Type: application/json' \
-            -d "{\"items\":[{\"productId\":$sized,\"variantId\":$xl,\"quantity\":1}],\"paymentToken\":\"tok_visa\"}" \
-            > sized-order.json
-          test "$(jq -r '.[0].items[0].variantLabel' sized-order.json)" = "XL"
-          test "$(curl -fsS "$api/products/$sized" | jq '[.variants[] | select(.label == "XL") | .stock][0]')" -eq 0
-
-          echo "16b. Security headers of the site and of the API (#111)"
-          curl -fsS -D site.txt -o /dev/null "$web/catalogue"
-          grep -qi "^content-security-policy: default-src 'self'; script-src 'self'" site.txt
-          grep -qi '^x-frame-options: deny' site.txt
-          grep -qi '^x-content-type-options: nosniff' site.txt
-          ! grep -qi '^server: nginx/' site.txt
-          curl -fsS -D api.txt -o /dev/null "$web/api/products"
-          grep -qi "^content-security-policy: default-src 'none'" api.txt
-          ! grep -qi '^x-powered-by' api.txt
-          # CORS: the frontend origin is allowed, another site is not
-          curl -fsS -D cors.txt -o /dev/null "$api/products" -H 'Origin: http://localhost:8081'
-          grep -qi '^access-control-allow-origin: http://localhost:8081' cors.txt
-          curl -fsS -D cors.txt -o /dev/null "$api/products" -H 'Origin: https://evil.example'
-          ! grep -qi '^access-control-allow-origin' cors.txt
-
-          echo "16c. The API documentation is served through Nginx (#93)"
-          curl -fsS -D docs.txt "$web/api/docs" > docs.html
-          grep -qi 'swagger-ui' docs.html
-          grep -qi "^content-security-policy: default-src 'self'" docs.txt
-          curl -fsS "$web/api/docs/openapi.json" > openapi.json
-          test "$(jq -r '.info.title' openapi.json)" = "Mini E-Commerce API"
-          jq -e '.paths["/api/auth/login"].post.security == []' openapi.json > /dev/null
-          jq -e '.paths["/api/orders"].post.security == null' openapi.json > /dev/null
-          jq -e '.components.securitySchemes.jwt.scheme == "bearer"' openapi.json > /dev/null
-
-          echo "16d. The backup service saved the database and the photos at start (#108)"
-          for _ in $(seq 1 10); do
-            docker compose exec -T backup sh -c 'ls /backups/*.sql.gz' > backups.txt 2>/dev/null && break
-            sleep 2
-          done
-          dump=$(head -n 1 backups.txt)
-          docker compose exec -T backup sh -c "gzip -dc $dump" > dump.sql
-          grep -q 'CREATE TABLE `products`' dump.sql
-          tail -n 1 dump.sql | grep -q 'Dump completed'
-          docker compose exec -T backup sh -c 'ls -d /backups/uploads-*' > /dev/null
-
-          echo "16e. One JSON log line per request, with the user and the id given by Nginx (#95)"
-          curl -fsS -D request.txt -o /dev/null "$web/api/products"
-          id=$(grep -i '^x-request-id:' request.txt | cut -d' ' -f2 | tr -d '\r')
-          test "${#id}" -eq 32
-          docker compose logs --no-log-prefix backend > backend.log
-          grep -F "\"requestId\":\"$id\"" backend.log | jq -e '.route == "/api/products" and .status == 200' > /dev/null
-          grep -F '"route":"/api/auth/me"' backend.log | head -n 1 \
-            | jq -e '.userId != null and .role == "ADMIN" and .durationMs >= 0' > /dev/null
-          # The logs of Nest itself are JSON too
-          grep -F '"context":"NestApplication"' backend.log \
-            | jq -e 'select(.message == "Nest application successfully started")' > /dev/null
-
-          # Last: it blocks the login of this IP for a minute
-          echo "17. Too many login attempts are refused with 429 and Retry-After (#94)"
-          for _ in $(seq 1 12); do
-            status=$(curl -s -D limit.txt -o /dev/null -w '%{http_code}' -X POST "$api/auth/login" \
-              -H 'Content-Type: application/json' -d '{"email":"nobody@example.com","password":"wrong-password"}')
-            [ "$status" = "429" ] && break
-          done
-          test "$status" = "429"
-          grep -qi '^retry-after:' limit.txt
-
-          echo "All smoke tests passed"
-
-      - name: Show the container logs (on failure)
+      - name: Show the state and logs of the containers (on failure)
         if: failure() && !inputs.scan-only
-        run: docker compose logs
+        run: |
+          docker compose ps --all
+          docker compose logs --timestamps
 
       - name: Stop the stack
         if: always() && !inputs.scan-only

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Smoke test: Catalog: search, sort, pages; association pages.
+# shellcheck source=scripts/ci/smoke/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+echo "15. Catalog: search, sort and pages, total in X-Total-Count (#86)"
+test "$(curl -fsS "$api/products?q=MUG" | jq '[.[].name] == ["Mug UPPA"]')" = "true"
+curl -fsS -D headers.txt -o page.json "$api/products?sort=price_asc&limit=3&page=2"
+grep -qi '^x-total-count: 10' headers.txt
+test "$(jq length page.json)" -eq 3
+test "$(jq '[.[].price] | . == sort' page.json)" = "true"
+test "$(curl -s -o /dev/null -w '%{http_code}' "$api/products?limit=500")" = "400"
+
+echo "15b. Associations list their products on sale; the page of one is public (#121)"
+test "$(curl -fsS "$api/associations" | jq '[.[].productCount] | add')" -eq 10
+test "$(curl -fsS "$api/associations/bds-anglet" | jq -r .name)" = "BDS Anglet"
+test "$(curl -s -o /dev/null -w '%{http_code}' "$api/associations/nope")" = "404"
