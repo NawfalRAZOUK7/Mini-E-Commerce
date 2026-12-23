@@ -88,11 +88,31 @@ jobs:
     if: ${{ !failure() && !cancelled() && needs.changes.outputs.docker == 'true' }}
     uses: ./.github/workflows/_docker.yml
 
+  # #111: no secret in the code, on every PR and push (whole history)
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the whole history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        env:
+          VERSION: 8.28.0
+        run: |
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz" \
+            | tar -xz gitleaks
+      - name: Scan every commit (checked findings are in .gitleaksignore)
+        run: ./gitleaks git . --redact --no-banner --verbose
+
   ci-ok:
     name: CI OK
     # The only check required by the branch protection: green when every part that had
     # to run succeeded. Skipped parts count as success, failed or cancelled ones do not.
-    needs: [changes, backend, database, frontend, audit, docker]
+    needs: [changes, secrets, backend, database, frontend, audit, docker]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -112,7 +132,7 @@ jobs:
     name: Report results to GitLab
     # Runs even when a job failed: that is exactly when the report matters.
     # Dependabot runs get no repository secrets, so they are skipped.
-    needs: [backend, database, frontend, audit, docker, ci-ok]
+    needs: [secrets, backend, database, frontend, audit, docker, ci-ok]
     if: always() && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -125,6 +145,7 @@ jobs:
       SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       REF: ${{ github.head_ref || github.ref_name }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULT_SECRETS: ${{ needs.secrets.result }}
       RESULT_BACKEND: ${{ needs.backend.result }}
       RESULT_DATABASE: ${{ needs.database.result }}
       RESULT_FRONTEND: ${{ needs.frontend.result }}
@@ -174,6 +195,7 @@ jobs:
             echo "github/$job: $result -> $state"
           }
 
+          report secrets "$RESULT_SECRETS"
           report backend "$RESULT_BACKEND"
           report database "$RESULT_DATABASE"
           report frontend "$RESULT_FRONTEND"

@@ -152,3 +152,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: these two routes are the targets of brute force; limiting the catalog would only slow down real customers. In-memory counting is enough for one backend container.
 - **Consequence**: with several backend replicas the counters would not be shared (a Redis store would be needed). Students behind the same university IP share the limit, hence 10 and not 3.
 
+### D24 — Security headers: Nginx for the site, helmet for the API
+
+- **Context**: the site must resist the common web attacks (injected scripts, clickjacking, MIME sniffing) and no secret may reach the repository (#111).
+- **Decision**: Nginx sends a strict Content Security Policy with the site (`docker/security-headers.conf`): everything from this origin, no inline script or style attribute, no framing; plus `nosniff`, `DENY`, a referrer policy and a permissions policy (camera for this site only, for the pickup desk). The API adds its own with `helmet`: a policy that loads nothing (`default-src 'none'`), since it only answers JSON and files. CORS only allows the frontend origins (`CORS_ORIGINS`). gitleaks scans the whole history on every PR (job of `CI OK`); the findings checked by hand are listed in `.gitleaksignore`.
+- **Why**: the site and the API do not need the same policy; the strictest one for each. The browser test of every page (with the QR codes, the photo preview and the dark theme) showed no blocked resource. A secret found after the merge is already public: it must be stopped before.
+- **Consequence**: a new external resource (a CDN font, an analytics script) must be added to the policy on purpose. `server_tokens off` hides the Nginx version.
+

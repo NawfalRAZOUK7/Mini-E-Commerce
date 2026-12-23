@@ -161,7 +161,7 @@ jobs:
             curl -fsS http://localhost:3001/api/health >/dev/null && break
             sleep 5
           done
-          curl -fsS -u admin:ci-grafana-password 'http://localhost:3001/api/search?query=Mini' \
+          curl -fsS -u "admin:$GRAFANA_ADMIN_PASSWORD" 'http://localhost:3001/api/search?query=Mini' \
             | jq -e 'map(.uid) | index("mini-ecommerce")' >/dev/null
 
           echo "11. Checkout: a test token pays the order, a declined card orders nothing (BR15)"
@@ -263,6 +263,21 @@ jobs:
             > sized-order.json
           test "$(jq -r '.[0].items[0].variantLabel' sized-order.json)" = "XL"
           test "$(curl -fsS "$api/products/$sized" | jq '[.variants[] | select(.label == "XL") | .stock][0]')" -eq 0
+
+          echo "16b. Security headers of the site and of the API (#111)"
+          curl -fsS -D site.txt -o /dev/null "$web/catalogue"
+          grep -qi "^content-security-policy: default-src 'self'; script-src 'self'" site.txt
+          grep -qi '^x-frame-options: deny' site.txt
+          grep -qi '^x-content-type-options: nosniff' site.txt
+          ! grep -qi '^server: nginx/' site.txt
+          curl -fsS -D api.txt -o /dev/null "$web/api/products"
+          grep -qi "^content-security-policy: default-src 'none'" api.txt
+          ! grep -qi '^x-powered-by' api.txt
+          # CORS: the frontend origin is allowed, another site is not
+          curl -fsS -D cors.txt -o /dev/null "$api/products" -H 'Origin: http://localhost:8081'
+          grep -qi '^access-control-allow-origin: http://localhost:8081' cors.txt
+          curl -fsS -D cors.txt -o /dev/null "$api/products" -H 'Origin: https://evil.example'
+          ! grep -qi '^access-control-allow-origin' cors.txt
 
           # Last: it blocks the login of this IP for a minute
           echo "17. Too many login attempts are refused with 429 and Retry-After (#94)"

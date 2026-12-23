@@ -1,9 +1,11 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
 import { AppModule, ObserveInstrument } from './app.module';
 import { httpMetricsMiddleware } from './monitoring/metrics';
 import { uploadsDir, UPLOADS_URL } from './products/product-image';
+import { corsOptions, HELMET_OPTIONS } from './security';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -11,6 +13,10 @@ async function bootstrap() {
   });
 
   app.setGlobalPrefix('api');
+
+  // #111: security headers on every answer (photos included), CORS only for the frontend origins
+  app.use(helmet(HELMET_OPTIONS));
+  app.enableCors(corsOptions((key) => process.env[key]));
 
   // Product photos (#82). Nginx serves them itself in Docker; this covers development
   app.useStaticAssets(uploadsDir(), {
