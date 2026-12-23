@@ -7,7 +7,7 @@
 | `/products/:id` | Product details, with links to its association and its category | Public | UC2 |
 | `/associations` | The associations of the campus: description, pickup place, number of products (#121) | Public | UC1 |
 | `/associations/:slug` | Page of one association: description, pickup place, its products (#121) | Public | UC1 |
-| `/account` | My account: download my data, delete my account (BR17, #124) | Logged in | - |
+| `/account` | My account: change my name and my password (BR18, #87), download my data, delete my account (BR17, #124) | Logged in | - |
 | `/cart` | Cart | Public | UC3 |
 | `/register` | Register | Public | UC4 |
 | `/login` | Log in | Public | UC5 |
