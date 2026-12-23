@@ -81,6 +81,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | total_amount | DECIMAL(10,2) | NOT NULL, ≥ 0 |
 | created_at | DATETIME | NOT NULL |
 | ready_at / picked_up_at / cancelled_at | DATETIME | NULL until the order reaches that step |
+| pickup_code | VARCHAR(8) | NULL until READY, indexed; shown to the customer as a QR code (BR14, #119) |
 
 ### `order_items`
 

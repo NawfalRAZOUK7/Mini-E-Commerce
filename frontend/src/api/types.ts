@@ -129,6 +129,8 @@ export interface Order {
   items: OrderItem[]
   /** Simulated payment (BR15); null for orders placed before payments existed. */
   payment: OrderPayment | null
+  /** #119: shown as a QR code while the order is READY; never sent to the staff. */
+  pickupCode?: string | null
 }
 
 export interface OrderPayment {

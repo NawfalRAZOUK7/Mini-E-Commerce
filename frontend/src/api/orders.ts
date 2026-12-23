@@ -30,3 +30,8 @@ export function fetchMyOrders(): Promise<Order[]> {
 export function fetchInvoice(id: number): Promise<Blob> {
   return requestFile(`/orders/${id}/invoice`, 'application/pdf')
 }
+
+/** POST /api/orders/pickup (staff, #119): hands over the READY order of this code; 404 if none. */
+export function pickUpOrder(code: string): Promise<Order> {
+  return api.post<Order>('/orders/pickup', { code })
+}

@@ -37,6 +37,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | GET | `/orders/:id/invoice` | Customer, manager, admin | PDF invoice of the order (`FAC-2026-000042.pdf`): my orders for a customer (404 otherwise), my association's for a manager (403 otherwise) | 200 |
 | PATCH | `/orders/:id/cancel` | Customer | Cancel my order while it is CONFIRMED, stock given back (404 not mine, 409 too late) | 200 |
 | PATCH | `/orders/:id/status` | Admin, manager | `{ "status": "READY" \| "PICKED_UP" \| "CANCELLED" }`, next step only (BR14; 403 another association, 409 step not allowed) | 200 |
+| POST | `/orders/pickup` | Admin, manager | Hand over the READY order of the pickup code `{ code }` (case and spaces ignored): it becomes PICKED_UP. 404 if no READY order of my association has this code (#119) | 200 |
 | GET | `/health` | Public | Health check (Docker, CI) | 200 |
 | GET | `/metrics` | Internal | Prometheus metrics | 200 |
 

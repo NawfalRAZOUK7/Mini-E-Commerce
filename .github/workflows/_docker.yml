@@ -222,6 +222,18 @@ jobs:
             -H 'Content-Type: application/json' -d '{"password":"gdpr-password"}')" = "204"
           test "$(curl -s -o /dev/null -w '%{http_code}' "$api/auth/me" -H "Authorization: Bearer $gdpr")" = "401"
 
+          echo "15d. Pickup: a READY order gets a code, the manager types it to hand the order over (#119)"
+          mug=$(curl -fsS "$api/products?q=Mug" | jq '.[0].id')
+          pickup=$(curl -fsS -X POST "$api/orders" -H "Authorization: Bearer $customer" -H 'Content-Type: application/json' \
+            -d "{\"items\":[{\"productId\":$mug,\"quantity\":1}],\"paymentToken\":\"tok_visa\"}" | jq '.[0].id')
+          curl -fsS -o /dev/null -X PATCH "$api/orders/$pickup/status" -H "Authorization: Bearer $manager_token" \
+            -H 'Content-Type: application/json' -d '{"status":"READY"}'
+          code=$(curl -fsS "$api/orders/me" -H "Authorization: Bearer $customer" | jq -r ".[] | select(.id == $pickup) | .pickupCode")
+          test "${#code}" -eq 6
+          test "$(curl -fsS "$api/orders" -H "Authorization: Bearer $manager_token" | jq -r ".[] | select(.id == $pickup) | .pickupCode")" = "null"
+          test "$(curl -fsS -X POST "$api/orders/pickup" -H "Authorization: Bearer $manager_token" \
+            -H 'Content-Type: application/json' -d "{\"code\":\"$code\"}" | jq -r .status)" = "PICKED_UP"
+
           echo "16. Sizes: the manager adds two, a customer must pick one and buys it (#118)"
           test "$(curl -fsS "$api/products?q=T-shirt" | jq -c '[.[0].variants[].label]')" = '["S","M","L","XL"]'
           sized=$(curl -fsS "$api/products/manage" -H "Authorization: Bearer $manager_token" \

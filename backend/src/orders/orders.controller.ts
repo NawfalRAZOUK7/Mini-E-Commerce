@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   Patch,
@@ -23,6 +25,7 @@ import { PaymentDeclinedException } from '../payments/payment-gateway';
 import { UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { PickupDto } from './dto/pickup.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { OrderStatus } from './order.entity';
 import type { AdminOrderResponse, OrderResponse } from './order.response';
@@ -130,6 +133,20 @@ export class OrdersController {
     const order = await this.orders.cancelByCustomer(user.sub, id);
     ordersCancelled.inc();
     return order;
+  }
+
+  /**
+   * POST /api/orders/pickup { code } (admin, manager) -> 200 order PICKED_UP (#119)
+   * | 400 not a code | 404 no READY order of my association with this code
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Post('pickup')
+  @HttpCode(HttpStatus.OK)
+  async pickUp(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: PickupDto,
+  ): Promise<OrderResponse> {
+    return this.orders.pickUp(dto.code, await this.users.findActor(user.sub));
   }
 
   /**

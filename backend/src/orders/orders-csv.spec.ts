@@ -11,6 +11,7 @@ const order: AdminOrderResponse = {
   readyAt: null,
   pickedUpAt: null,
   cancelledAt: null,
+  pickupCode: null,
   association: {
     id: 1,
     name: 'BDE Sciences',

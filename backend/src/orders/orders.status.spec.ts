@@ -30,6 +30,7 @@ describe('OrdersService – statuses (BR14)', () => {
   let items: OrderItem[];
   let updates: Partial<Order>[];
   let refunds: object[];
+  let findOrder: jest.Mock;
   let service: OrdersService;
 
   beforeEach(() => {
@@ -54,12 +55,13 @@ describe('OrdersService – statuses (BR14)', () => {
       { orderId: 42, productId: 5, variantId: null, quantity: 1 },
     ] as OrderItem[];
 
+    findOrder = jest.fn(() => Promise.resolve(order));
     const manager = {
       getRepository: jest.fn((entity: unknown) =>
         entity === OrderItem
           ? { findBy: jest.fn(() => Promise.resolve(items)) }
           : {
-              findOne: jest.fn(() => Promise.resolve(order)),
+              findOne: findOrder,
               findOneOrFail: jest.fn(() =>
                 Promise.resolve(
                   Object.assign({}, order, {
@@ -191,6 +193,9 @@ describe('OrdersService – statuses (BR14)', () => {
       );
       expect(ready.status).toBe(OrderStatus.READY);
       expect(ready.readyAt).toBeInstanceOf(Date);
+      // #119: a pickup code comes with the READY status, for the customer only
+      expect(updates[0]?.pickupCode).toMatch(/^[A-Z2-9]{6}$/);
+      expect(ready.pickupCode).toBe(updates[0]?.pickupCode);
 
       const done = await service.changeStatus(
         42,
@@ -231,6 +236,48 @@ describe('OrdersService – statuses (BR14)', () => {
       await expect(
         service.changeStatus(42, OrderStatus.READY, admin),
       ).resolves.toMatchObject({ status: OrderStatus.READY });
+    });
+  });
+
+  describe('pickUp (#119)', () => {
+    beforeEach(() => {
+      order.status = OrderStatus.READY;
+      order.pickupCode = 'K7M2QX';
+    });
+
+    it('hands over the ready order of the code, for its association', async () => {
+      const done = await service.pickUp(' k7m 2qx ', bdeManager);
+
+      expect(findOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            pickupCode: 'K7M2QX',
+            status: OrderStatus.READY,
+            associationId: 1,
+          },
+        }),
+      );
+      expect(done.status).toBe(OrderStatus.PICKED_UP);
+      expect(done.pickedUpAt).toBeInstanceOf(Date);
+    });
+
+    it('searches every association for an admin', async () => {
+      await service.pickUp('K7M2QX', admin);
+
+      expect(findOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { pickupCode: 'K7M2QX', status: OrderStatus.READY },
+        }),
+      );
+    });
+
+    it('answers 404 for an unknown code, or one of another association', async () => {
+      findOrder.mockResolvedValue(null);
+
+      await expect(service.pickUp('AAAAAA', bdsManager)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(updates).toEqual([]);
     });
   });
 });
