@@ -208,3 +208,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: the summary is the first page of a run, read in seconds. Pinning Trivy by version and checksum matters: in March 2026, stolen credentials were used to publish malicious Trivy releases and images, `latest` included; a pinned checksum refuses a replaced file. Parallel jobs shorten the Docker workflow, the longest one.
 - **Consequence**: Trivy is updated by hand (version and checksum together). The smoke test job builds the images again from the layer cache written by the scan jobs.
 
+### D32 — Weekly grouped dependency updates, merged by themselves
+
+- **Context**: Dependabot opened PRs that waited to be merged by hand; the images of `docker-compose.yml` were not watched; once the security features of the repository were on, 26 known vulnerabilities showed in the backend dependencies and 5 in the frontend ones, all in development tools (#157).
+- **Decision**: Dependabot runs every Monday morning with a cooldown of 7 days, groups the minor and patch updates (and the security updates) into one PR per ecosystem, and also watches `docker-compose.yml` and the composite actions. Its PR titles follow the Conventional Commits format of the PR title check. A workflow turns on auto-merge for the PRs with only minor or patch updates: they are merged once `CI OK` is green; a major update waits for a review. The mirror also runs daily, since a merge made by the GITHUB_TOKEN starts no workflow. The vulnerabilities are fixed: the unused `@nestjs/mau` removed, `npm audit fix`, and npm `overrides` forcing glob 15 and minimatch 11 under Jest and @vue/test-utils, whose latest versions still pin vulnerable ones.
+- **Why**: a fixed day and a cooldown make updates predictable and skip a release broken (or hijacked) in its first days; security updates are not delayed. The CI is the safety net: an update merges only if every workflow is green. Majors may change behaviour, so a person reads them.
+- **Consequence**: the `overrides` must be removed once Jest and @vue/test-utils catch up (runbook). The GitLab mirror can lag a few hours behind an automatic merge.
+

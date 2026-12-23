@@ -24,6 +24,24 @@ of `scripts/ci/smoke/`. To run it on your machine, start the stack with the valu
 `bash scripts/ci/smoke/01-startup.sh`, `bash scripts/ci/smoke/02-auth-roles.sh`... Each step
 hands its tokens to the next ones through a temporary folder (`SMOKE_STATE`).
 
+## Dependency updates (#157)
+
+Nothing to do for most of them: every Monday morning Dependabot opens its PRs, the CI checks them,
+and the minor and patch updates are merged by themselves once `CI OK` is green. GitLab gets them
+with the daily run of the mirror (05:47 UTC), or with the next push.
+
+- **A major update** (its PR has a notice "Major update ... to review"): read its release notes
+  (linked in the PR), then merge it by hand if the CI is green, or fix what it breaks on its branch.
+- **A Dependabot PR is red**: open it like any other red PR (see "The CI failed"). If it cannot
+  be fixed now, close it with a comment: Dependabot opens a new one with the next release.
+- **A security alert** (Security tab, "Dependabot"): a security PR follows at once if a fixed
+  version exists. If the vulnerable package is pinned by another one (as glob and minimatch under
+  Jest), force the fixed version with `overrides` in `package.json`, then run all the tests.
+
+The `overrides` of `backend/package.json` and `frontend/package.json` (glob 15, minimatch 11) can be
+removed once Jest and @vue/test-utils depend on these versions: remove them, run `npm install`
+and `npm audit`.
+
 ## Logs (#95)
 
 With `LOG_FORMAT=json` (the default in Docker Compose), the backend writes one JSON line per

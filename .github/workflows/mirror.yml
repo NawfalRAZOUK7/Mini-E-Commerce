@@ -16,6 +16,10 @@ on:
     branches: ['**']
     tags: ['**']
   delete:
+  # A PR merged by GitHub auto-merge for Dependabot is merged with the GITHUB_TOKEN,
+  # and a push made with it starts no workflow: this run catches up every day (#157)
+  schedule:
+    - cron: '47 5 * * *'
   workflow_dispatch:
 
 # One mirror at a time, in order

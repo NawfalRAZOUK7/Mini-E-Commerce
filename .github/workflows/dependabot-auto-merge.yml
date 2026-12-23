@@ -1,0 +1,50 @@
+# Dependabot auto-merge (#157): a Dependabot PR with only minor or patch updates gets
+# GitHub auto-merge, so it is merged by itself as soon as "CI OK" is green (the branch
+# ruleset still requires it). A major update is left for a review, with a notice.
+
+name: Dependabot auto-merge
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  auto-merge:
+    name: Auto-merge minor and patch updates
+    # Only the PRs opened by Dependabot itself
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # merge the PR
+      pull-requests: write # turn on its auto-merge
+    steps:
+      - name: Read what the PR updates
+        id: meta
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Turn on auto-merge (minor and patch updates)
+        if: >-
+          steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+          steps.meta.outputs.update-type == 'version-update:semver-patch'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE: ${{ steps.meta.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          gh pr merge --auto --merge "$PR_URL"
+          echo "Auto-merge on ($UPDATE): $DEPENDENCIES" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Leave a major update for a review
+        if: steps.meta.outputs.update-type == 'version-update:semver-major'
+        env:
+          DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          echo "::notice::Major update of $DEPENDENCIES: read its release notes, then merge it by hand"
+          echo "Major update, to review: $DEPENDENCIES" >> "$GITHUB_STEP_SUMMARY"
