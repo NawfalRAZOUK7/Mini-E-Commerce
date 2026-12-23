@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import { fetchAllOrders, fetchOrdersCsv, updateOrderStatus } from '@/api/admin'
 import { ApiError } from '@/api/http'
+import { pickUpOrder } from '@/api/orders'
 import type { AdminOrder } from '@/api/types'
 import AdminOrdersView from '../AdminOrdersView.vue'
 
@@ -11,6 +12,7 @@ vi.mock('@/api/admin', () => ({
   updateOrderStatus: vi.fn<typeof updateOrderStatus>(),
   fetchOrdersCsv: vi.fn<typeof fetchOrdersCsv>(),
 }))
+vi.mock('@/api/orders', () => ({ pickUpOrder: vi.fn<typeof pickUpOrder>() }))
 vi.mock('@/utils/download', () => ({
   saveFile: vi.fn<typeof import('@/utils/download').saveFile>(),
 }))
@@ -202,5 +204,55 @@ describe('AdminOrdersView', () => {
       csv,
       expect.stringMatching(/^commandes-\d{4}-\d{2}-\d{2}\.csv$/),
     )
+  })
+
+  it('offers the pickup desk when an order is ready, and updates its row (#119)', async () => {
+    fetchAllOrdersMock.mockResolvedValue([{ ...orders[0]!, id: 44, status: 'READY' }])
+    vi.mocked(pickUpOrder).mockResolvedValue({
+      ...orders[0]!,
+      id: 44,
+      status: 'PICKED_UP',
+      pickedUpAt: '2026-12-23T10:00:00Z',
+    })
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+
+    await wrapper.get('[name="pickupCode"]').setValue('K7M2QX')
+    await wrapper.get('.desk form').trigger('submit')
+    await flushPromises()
+
+    expect(pickUpOrder).toHaveBeenCalledWith('K7M2QX')
+    expect(wrapper.text()).toContain('Commande n° 44 remise au client.')
+    expect(wrapper.text()).toContain('Retirée')
+  })
+
+  it('hides the pickup desk while no order is ready', async () => {
+    fetchAllOrdersMock.mockResolvedValue([{ ...orders[0]!, status: 'CONFIRMED' }])
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+
+    expect(wrapper.find('.desk').exists()).toBe(false)
+  })
+
+  it('shows the size of each item (#118)', async () => {
+    fetchAllOrdersMock.mockResolvedValue([
+      {
+        ...orders[0]!,
+        items: [
+          {
+            productId: 3,
+            variantId: 12,
+            variantLabel: 'XL',
+            name: 'Sweat BDE',
+            quantity: 1,
+            unitPrice: 37,
+          },
+        ],
+      },
+    ])
+    const wrapper = mount(AdminOrdersView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('1 × Sweat BDE (XL)')
   })
 })

@@ -253,4 +253,17 @@ describe('OrdersView', () => {
     expect(fetchInvoice).toHaveBeenCalledWith(42)
     expect(saveFile).toHaveBeenCalledWith(pdf, expect.stringMatching(/^FAC-\d{4}-000042\.pdf$/))
   })
+
+  it('shows the QR code of a ready order, and of no other (#119)', async () => {
+    fetchMyOrdersMock.mockResolvedValue([
+      { ...orders[0]!, status: 'READY', readyAt: '2026-12-19T09:00:00Z', pickupCode: 'K7M2QX' },
+      orders[1]!,
+    ])
+    const wrapper = await mountOrders()
+    await flushPromises()
+
+    const qr = wrapper.findAll('.pickup')
+    expect(qr).toHaveLength(1)
+    expect(qr[0]!.text()).toContain('K7M 2QX')
+  })
 })

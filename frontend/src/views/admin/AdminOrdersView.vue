@@ -3,11 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 
 import { fetchAllOrders, fetchOrdersCsv, updateOrderStatus } from '@/api/admin'
 import { ApiError } from '@/api/http'
-import type { AdminOrder, OrderStatus } from '@/api/types'
+import type { AdminOrder, Order, OrderStatus } from '@/api/types'
+import PickupDesk from '@/components/admin/PickupDesk.vue'
 import { UiAlert, UiBadge, UiButton, UiChip } from '@/components/ui'
 import { saveFile } from '@/utils/download'
 import { formatDate, formatPrice } from '@/utils/format'
 import { nextStaffStep, STATUS_LABELS } from '@/utils/orderStatus'
+import { withVariant } from '@/utils/variant'
 
 /**
  * Orders of the back office, shared by two pages:
@@ -122,6 +124,16 @@ async function advance(order: AdminOrder): Promise<void> {
   }
 }
 
+/** #119: the desk stays once used, so its confirmation stays readable. */
+const deskUsed = ref(false)
+
+/** #119: an order handed over at the desk: same row, new status. */
+function onPickedUp(updated: Order): void {
+  deskUsed.value = true
+  const order = orders.value.find((o) => o.id === updated.id)
+  if (order) Object.assign(order, { status: updated.status, pickedUpAt: updated.pickedUpAt })
+}
+
 onMounted(load)
 </script>
 
@@ -158,6 +170,8 @@ onMounted(load)
 
     <template v-else>
       <UiAlert v-if="actionError" tone="danger">{{ actionError }}</UiAlert>
+
+      <PickupDesk v-if="countOf('READY') > 0 || deskUsed" @picked-up="onPickedUp" />
 
       <dl class="bo-stats stats">
         <div class="bo-stat bo-stat--brand">
@@ -210,8 +224,12 @@ onMounted(load)
               </td>
               <td v-if="!managerPage">{{ order.association.name }}</td>
               <td class="bo-muted">
-                <span v-for="item in order.items" :key="item.productId" class="block">
-                  {{ item.quantity }} × {{ item.name }}
+                <span
+                  v-for="item in order.items"
+                  :key="`${item.productId}:${item.variantId ?? ''}`"
+                  class="block"
+                >
+                  {{ item.quantity }} × {{ withVariant(item.name, item.variantLabel) }}
                 </span>
               </td>
               <td class="num strong">{{ formatPrice(order.totalAmount) }}</td>

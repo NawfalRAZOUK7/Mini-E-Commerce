@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { ApiError } from '@/api/http'
 import { cancelOrder, fetchInvoice, fetchMyOrders } from '@/api/orders'
 import type { Order, OrderStatus } from '@/api/types'
+import PickupQr from '@/components/orders/PickupQr.vue'
 import ProductArt from '@/components/ProductArt.vue'
 import { UiBadge, UiButton, UiChip } from '@/components/ui'
 import { formatDate, formatPrice } from '@/utils/format'
@@ -207,6 +208,12 @@ onMounted(load)
               <span>{{ formatPrice(item.unitPrice * item.quantity) }}</span>
             </li>
           </ul>
+
+          <PickupQr
+            v-if="order.status === 'READY' && order.pickupCode"
+            :code="order.pickupCode"
+            :place="order.association.pickupLocation"
+          />
 
           <p v-if="order.status === 'CANCELLED'" class="order__cancelled">
             Annulée le {{ formatDate(order.cancelledAt ?? order.createdAt) }}
