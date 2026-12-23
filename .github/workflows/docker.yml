@@ -57,7 +57,9 @@ jobs:
 
   # Each image built and scanned in its own job, at the same time as the smoke tests
   scan:
-    name: Scan ${{ matrix.service }} (Trivy)
+    # No matrix value in the name: GitHub adds it, "Scan (Trivy) (backend)",
+    # and a skipped job would show the raw expression instead
+    name: Scan (Trivy)
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
