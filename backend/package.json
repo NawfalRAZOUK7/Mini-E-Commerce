@@ -73,5 +73,9 @@
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^6.0.2"
+  },
+  "overrides": {
+    "glob": "^15.0.10",
+    "minimatch": "^11.0.22"
   }
 }
