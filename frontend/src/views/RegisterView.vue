@@ -54,6 +54,8 @@ async function submit(): Promise<void> {
   } catch (e) {
     if (e instanceof ApiError && e.status === 409) {
       error.value = 'Un compte existe déjà avec cet email.'
+    } else if (e instanceof ApiError && e.status === 429) {
+      error.value = 'Trop de tentatives. Réessaie dans une minute.'
     } else if (e instanceof ApiError && (e.status === 400 || e.status === 0)) {
       error.value = e.message
     } else {
