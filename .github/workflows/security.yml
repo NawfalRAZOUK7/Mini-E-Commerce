@@ -1,7 +1,6 @@
-# Security analysis that does not need to block a pull request:
-# - CodeQL: static analysis of the TypeScript/Vue code and of the workflows
-# - every night: the Docker images are rebuilt and scanned again with Trivy,
-#   so a vulnerability published after the last merge is still found
+# CodeQL: static analysis of the TypeScript/Vue code and of the workflows, on every PR,
+# every push to main and every night. It does not block a pull request; the findings
+# are in the Security tab. The nightly image scan is in nightly.yml (#156).
 
 name: Security
 
@@ -47,10 +46,3 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
-
-  nightly-image-scan:
-    name: Nightly image scan
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    uses: ./.github/workflows/_docker.yml
-    with:
-      smoke-tests: false

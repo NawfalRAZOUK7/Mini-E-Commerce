@@ -1,0 +1,23 @@
+# Every night: both Docker images rebuilt and scanned again with Trivy, so a vulnerability
+# published after the last merge is still found (#156). Its own workflow: it no longer
+# shows as a skipped job on every pull request.
+
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *' # every night at 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image-scan:
+    name: Image scan
+    uses: ./.github/workflows/docker.yml
+    permissions:
+      contents: read
+      pull-requests: read # asked by the "Changes" job of docker.yml
+    with:
+      scan-only: true
