@@ -3,7 +3,7 @@ import {
   toAssociationSummary,
 } from '../associations/association.response';
 import type { PaymentStatus } from '../payments/payment.entity';
-import type { Order, OrderStatus } from './order.entity';
+import { type Order, OrderStatus } from './order.entity';
 
 export interface OrderItemResponse {
   productId: number;
@@ -34,6 +34,8 @@ export interface OrderResponse {
   /** The association that prepares the order (and where it is collected). */
   association: AssociationSummary & { pickupLocation: string | null };
   items: OrderItemResponse[];
+  /** #119: only while the order is READY, and only for its customer (null for the staff). */
+  pickupCode: string | null;
   /** BR15: null for the orders placed before payments existed. */
   payment: {
     reference: string;
@@ -52,6 +54,8 @@ export function toOrderResponse(order: Order): OrderResponse {
     totalAmount: order.totalAmount,
     createdAt: order.createdAt,
     readyAt: order.readyAt ?? null,
+    pickupCode:
+      order.status === OrderStatus.READY ? (order.pickupCode ?? null) : null,
     pickedUpAt: order.pickedUpAt ?? null,
     cancelledAt: order.cancelledAt ?? null,
     association: {
@@ -91,6 +95,8 @@ export interface AdminOrderResponse extends OrderResponse {
 export function toAdminOrderResponse(order: Order): AdminOrderResponse {
   return {
     ...toOrderResponse(order),
+    // The staff must get the code from the customer, never from the back office
+    pickupCode: null,
     customer: {
       id: order.user.id,
       email: order.user.email,

@@ -25,6 +25,7 @@ export enum OrderStatus {
 
 @Entity({ name: 'orders' })
 @Index('IDX_orders_association', ['associationId'])
+@Index('IDX_orders_pickup_code', ['pickupCode'])
 export class Order {
   @PrimaryGeneratedColumn()
   id: number;
@@ -85,6 +86,10 @@ export class Order {
     nullable: true,
   })
   cancelledAt: Date | null;
+
+  /** #119: given when the order is READY; the customer shows it (QR code) to collect. */
+  @Column({ name: 'pickup_code', type: 'varchar', length: 8, nullable: true })
+  pickupCode: string | null;
 
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: ['insert'] })
   items: Relation<OrderItem[]>;

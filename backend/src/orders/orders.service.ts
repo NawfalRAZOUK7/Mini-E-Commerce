@@ -15,6 +15,7 @@ import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import type { CreateOrderDto, OrderItemDto } from './dto/create-order.dto';
 import { OrderItem } from './order-item.entity';
+import { newPickupCode, normalizePickupCode } from './pickup-code';
 import { Order, OrderStatus } from './order.entity';
 import {
   type AdminOrderResponse,
@@ -314,6 +315,31 @@ export class OrdersService {
     });
   }
 
+  /**
+   * #119: the association hands a READY order over to its customer, who shows its
+   * pickup code (QR code). Only the orders of the actor's association (all for an
+   * admin) are searched: a code of another association is "not found".
+   */
+  pickUp(code: string, actor: Actor): Promise<OrderResponse> {
+    const pickupCode = normalizePickupCode(code);
+    return this.dataSource.transaction(async (manager) => {
+      const order = await manager.getRepository(Order).findOne({
+        where: {
+          pickupCode,
+          status: OrderStatus.READY,
+          ...(actor.role === UserRole.ADMIN
+            ? {}
+            : { associationId: ownAssociation(actor) }),
+        },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) {
+        throw new NotFoundException('No order ready with this pickup code');
+      }
+      return this.applyStatus(manager, order, OrderStatus.PICKED_UP);
+    });
+  }
+
   /** Reads the order and locks its row until the end of the transaction. */
   private async lockOrder(
     manager: EntityManager,
@@ -337,7 +363,10 @@ export class OrdersService {
   ): Promise<OrderResponse> {
     const now = new Date();
     const changes: Partial<Order> = { status };
-    if (status === OrderStatus.READY) changes.readyAt = now;
+    if (status === OrderStatus.READY) {
+      changes.readyAt = now;
+      changes.pickupCode = newPickupCode(); // #119
+    }
     if (status === OrderStatus.PICKED_UP) changes.pickedUpAt = now;
     if (status === OrderStatus.CANCELLED) {
       changes.cancelledAt = now;

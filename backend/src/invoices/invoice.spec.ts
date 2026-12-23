@@ -12,6 +12,7 @@ const order: AdminOrderResponse = {
   readyAt: null,
   pickedUpAt: null,
   cancelledAt: null,
+  pickupCode: null,
   association: {
     id: 1,
     name: 'BDE Sciences',
@@ -22,6 +23,8 @@ const order: AdminOrderResponse = {
   items: [
     {
       productId: 1,
+      variantId: null,
+      variantLabel: null,
       name: 'Sweat à capuche (BDE)',
       quantity: 2,
       unitPrice: 32.5,
