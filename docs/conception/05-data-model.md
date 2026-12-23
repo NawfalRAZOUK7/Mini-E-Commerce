@@ -112,7 +112,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 |---|---|---|
 | Entities | `backend/src/{associations,users,products,orders,payments}/*.entity.ts` (variants: `products/product-variant.entity.ts`) | The model above, as TypeORM classes |
 | Migrations | `db/migrations/` | Generated from the entities (`npm run migration:generate`), reviewed, then committed |
-| Seeds | `db/seeds/` | 6 associations, 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations, one of them out of stock |
+| Seeds | `db/seeds/` | 6 associations, 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations, one of them out of stock; sizes S to XL for the sweat and the T-shirt (#118) |
 
 - `synchronize` is disabled: the schema only changes through migrations (D4).
 - Seeds are **idempotent**: an existing association (same slug), user (same email) or product (same name) is skipped; an existing sample product is moved to its association.
