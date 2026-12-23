@@ -275,4 +275,25 @@ describe('ProductView', () => {
 
     expect(wrapper.get('a.asso').attributes('href')).toBe('/associations/bde-sciences')
   })
+
+  it('links the category to the filtered catalog (#122)', async () => {
+    fetchProductMock.mockResolvedValue({
+      ...sweat,
+      category: { id: 1, name: 'Vêtements', slug: 'vetements' },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    const link = wrapper.get('a.category')
+    expect(link.text()).toBe('Vêtements')
+    expect(link.attributes('href')).toBe('/?category=vetements')
+  })
+
+  it('shows no category link for a product without one', async () => {
+    fetchProductMock.mockResolvedValue({ ...sweat, category: null })
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('a.category').exists()).toBe(false)
+  })
 })

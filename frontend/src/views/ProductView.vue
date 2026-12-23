@@ -161,15 +161,25 @@ watch(() => props.id, load)
         </div>
 
         <div class="detail__body">
-          <RouterLink
-            :to="{ name: 'association', params: { slug: product.association.slug } }"
-            class="asso"
-          >
-            <span class="asso__initials" aria-hidden="true">{{
-              product.association.initials
-            }}</span>
-            <span class="asso__name">{{ product.association.name }}</span>
-          </RouterLink>
+          <div class="detail__tags">
+            <RouterLink
+              :to="{ name: 'association', params: { slug: product.association.slug } }"
+              class="asso"
+            >
+              <span class="asso__initials" aria-hidden="true">{{
+                product.association.initials
+              }}</span>
+              <span class="asso__name">{{ product.association.name }}</span>
+            </RouterLink>
+            <!-- #122: the other products of the same category -->
+            <RouterLink
+              v-if="product.category"
+              :to="{ name: 'catalog', query: { category: product.category.slug } }"
+              class="category"
+            >
+              {{ product.category.name }}
+            </RouterLink>
+          </div>
 
           <h1 class="detail__name">{{ product.name }}</h1>
           <p class="detail__price">{{ price }}</p>
@@ -342,6 +352,27 @@ watch(() => props.id, load)
 .detail__body {
   flex: 1 1 380px;
   min-width: 0;
+}
+
+.detail__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.category {
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.category:hover {
+  color: var(--color-text);
+  border-color: var(--color-muted);
 }
 
 .asso {
