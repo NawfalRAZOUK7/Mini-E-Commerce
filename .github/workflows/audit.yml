@@ -104,6 +104,20 @@ jobs:
       - name: Scan every commit (checked findings are in .gitleaksignore)
         run: ./gitleaks git . --redact --no-banner --verbose
 
+  # Every shell script of the repository (CI, smoke tests, backups): shellcheck found a
+  # check that could never fail in the smoke tests (#156)
+  shellcheck:
+    name: Shell scripts (shellcheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Check every .sh file
+        run: |
+          shellcheck --version | head -n 2
+          git ls-files '*.sh' | xargs shellcheck --external-sources --severity=warning
+
   # Same format as the commits: "type(scope): description" (Conventional Commits)
   pr-title:
     name: PR title (Conventional Commits)
