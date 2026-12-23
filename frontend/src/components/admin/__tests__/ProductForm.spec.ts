@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
-import type { Association, Product } from '@/api/types'
+import type { Association, ManagedProduct, Product } from '@/api/types'
 import ProductForm from '../ProductForm.vue'
 
 const mug: Product = {
@@ -162,5 +162,27 @@ describe('ProductForm', () => {
 
       expect(wrapper.get('.photo__preview').attributes('src')).toBe('/api/uploads/a.png')
     })
+  })
+
+  it('shows the stock of the sizes on sale, without letting it be typed (#118)', () => {
+    const wrapper = mount(ProductForm, {
+      props: {
+        product: {
+          ...mug,
+          isActive: true,
+          variants: [
+            { id: 1, label: 'M', priceDelta: 0, stock: 3, isActive: true },
+            { id: 2, label: 'L', priceDelta: 0, stock: 2, isActive: true },
+            { id: 3, label: 'XL', priceDelta: 0, stock: 9, isActive: false },
+          ],
+        } satisfies ManagedProduct,
+        associations,
+      },
+    })
+
+    const stock = wrapper.get('[name="stock"]')
+    expect((stock.element as HTMLInputElement).value).toBe('5')
+    expect(stock.attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Somme des tailles en vente')
   })
 })

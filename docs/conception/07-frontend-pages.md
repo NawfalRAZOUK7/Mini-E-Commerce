@@ -15,7 +15,7 @@
 | `/admin/associations` | Associations | Admin | |
 | `/admin/users` | Users and roles | Admin | |
 | `/manager/orders` | Orders of my association: tabs to prepare and to hand over, status steps (same page as `/admin/orders`, BR14) | Manager | UC9 |
-| `/manager/products` | Products of my association (same page as `/admin/products`, BR12) | Manager | UC8 |
+| `/manager/products` | Products of my association (same page as `/admin/products`, BR12); editing a product also edits its sizes and colours, each with its stock (BR16) | Manager | UC8 |
 
 ## Navigation
 

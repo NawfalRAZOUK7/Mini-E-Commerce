@@ -60,6 +60,27 @@ export interface AdminUser {
   createdAt: string
 }
 
+/** #118: a size or colour of a product, with its own stock (BR16). */
+export interface Variant {
+  id: number
+  label: string
+  /** Added to the price of the product. */
+  priceDelta: number
+  stock: number
+}
+
+/** Back office view of a variant: also the ones no longer sold. */
+export interface ManagedVariant extends Variant {
+  isActive: boolean
+}
+
+/** Body of POST /products/:id/variants; PATCH takes any part of it and isActive. */
+export interface VariantInput {
+  label: string
+  stock: number
+  priceDelta: number
+}
+
 export interface Product {
   id: number
   name: string
@@ -68,11 +89,15 @@ export interface Product {
   stock: number
   imageUrl: string | null
   association: AssociationSummary
+  /** Active variants (#118); empty or missing for a product without sizes. */
+  variants?: Variant[]
 }
 
 /** Back office view of a product: also the ones removed from the catalog (BR6). */
 export interface ManagedProduct extends Product {
   isActive: boolean
+  /** Every variant, sold or not. */
+  variants?: ManagedVariant[]
 }
 
 /** BR14: CONFIRMED -> READY -> PICKED_UP, or CANCELLED. */

@@ -13,6 +13,7 @@ import { fetchAssociations } from '@/api/associations'
 import { ApiError } from '@/api/http'
 import type { Association, ManagedProduct, Product, ProductInput } from '@/api/types'
 import ProductForm from '@/components/admin/ProductForm.vue'
+import VariantsEditor from '@/components/admin/VariantsEditor.vue'
 import { UiAlert, UiBadge, UiButton } from '@/components/ui'
 import { formatPrice } from '@/utils/format'
 
@@ -39,7 +40,7 @@ const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
 
 /** null: no form; 'new': create; a product: edit it. */
-const editing = ref<Product | 'new' | null>(null)
+const editing = ref<ManagedProduct | 'new' | null>(null)
 const saving = ref(false)
 /** Product waiting for a second click on "Confirmer". */
 const confirmingId = ref<number | null>(null)
@@ -145,7 +146,19 @@ async function reactivate(product: Product): Promise<void> {
   }
 }
 
-function startEditing(target: Product | 'new'): void {
+/** #118: the variants changed: reload, so the stock (their sum) is up to date. */
+async function onVariantsChanged(): Promise<void> {
+  const id = editing.value !== 'new' ? editing.value?.id : undefined
+  await load()
+  const fresh = products.value.find((p) => p.id === id)
+  if (fresh) editing.value = fresh
+}
+
+function activeVariantCount(product: ManagedProduct): number {
+  return (product.variants ?? []).filter((v) => v.isActive).length
+}
+
+function startEditing(target: ManagedProduct | 'new'): void {
   notice.value = null
   confirmingId.value = null
   editing.value = target
@@ -184,6 +197,14 @@ onMounted(load)
       @submit="save"
       @cancel="editing = null"
     />
+    <VariantsEditor
+      v-if="editing && editing !== 'new'"
+      :product="editing"
+      @changed="onVariantsChanged"
+    />
+    <p v-else-if="editing === 'new'" class="bo-muted variants-hint">
+      Les tailles et couleurs s’ajoutent une fois le produit enregistré.
+    </p>
 
     <p v-if="loading" role="status" class="bo-state">Chargement des produits…</p>
 
@@ -228,7 +249,14 @@ onMounted(load)
           </thead>
           <tbody>
             <tr v-for="product in activeProducts" :key="product.id">
-              <td class="strong">{{ product.name }}</td>
+              <td class="strong">
+                {{ product.name }}
+                <span v-if="activeVariantCount(product) > 0" class="bo-muted sizes">
+                  {{ activeVariantCount(product) }} variante{{
+                    activeVariantCount(product) > 1 ? 's' : ''
+                  }}
+                </span>
+              </td>
               <td v-if="!isManagerPage">{{ product.association.name }}</td>
               <td class="num">{{ formatPrice(product.price) }}</td>
               <td class="num">
@@ -320,5 +348,14 @@ onMounted(load)
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+.sizes {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.variants-hint {
+  margin: var(--space-3) 0 0;
 }
 </style>
