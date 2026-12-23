@@ -15,6 +15,7 @@ const ROUTE_NAMES = [
   'catalog',
   'associations',
   'cart',
+  'account',
   'login',
   'register',
   'orders',
@@ -79,6 +80,7 @@ describe('AppHeader', () => {
     const { wrapper } = await mountHeader(customer)
 
     expect(wrapper.text()).toContain('Bonjour, Alice')
+    expect(wrapper.find('a[href="/account"]').text()).toContain('Bonjour, Alice')
     expect(wrapper.text()).toContain('Mes commandes')
     expect(wrapper.text()).toContain('Panier')
     expect(wrapper.text()).not.toContain('Connexion')

@@ -50,6 +50,13 @@ const router = createRouter({
       component: () => import('@/views/CheckoutView.vue'),
       meta: { roles: ['CUSTOMER'] },
     },
+    // Every logged-in user (#124: GDPR rights)
+    {
+      path: '/account',
+      name: 'account',
+      component: () => import('@/views/AccountView.vue'),
+      meta: { requiresAuth: true },
+    },
     {
       path: '/orders',
       name: 'orders',

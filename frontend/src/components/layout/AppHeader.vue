@@ -134,7 +134,9 @@ async function logout(): Promise<void> {
             }}</span>
           </RouterLink>
           <template v-if="isAuthenticated">
-            <span class="account__name">Bonjour, {{ user?.firstName }}</span>
+            <RouterLink :to="{ name: 'account' }" class="account__name" title="Mon compte">
+              Bonjour, {{ user?.firstName }}
+            </RouterLink>
             <button type="button" class="pill logout" @click="logout">Déconnexion</button>
           </template>
           <template v-else>
@@ -222,6 +224,15 @@ async function logout(): Promise<void> {
   color: var(--color-muted);
   font-size: 0.9rem;
   white-space: nowrap;
+}
+
+a.account__name {
+  text-decoration: none;
+}
+
+a.account__name:hover,
+a.account__name.router-link-active {
+  color: var(--color-primary);
 }
 
 .icon-button,
