@@ -1,6 +1,7 @@
-# Docker: both images built (layer cache), scanned with Trivy, then the whole stack
-# started and smoke-tested (#156). Runs on its own on every PR and push to main, without
-# waiting for the other workflows; "CI OK" (ci.yml) waits for its result.
+# Docker (#156): each image built (layer cache) and scanned with Trivy in its own job,
+# while another job starts the whole stack and runs the smoke tests, all in parallel.
+# Runs on its own on every PR and push to main, without waiting for the other
+# workflows; "CI OK" (ci.yml) waits for its result.
 # Also called by nightly.yml every night, scan only (scan-only: true).
 
 name: Docker
@@ -50,12 +51,69 @@ jobs:
               - 'docker/**'
               - 'docker-compose*.yml'
               - 'scripts/ci/smoke/**'
+              - 'scripts/ci/trivy-report.sh'
+              - '.github/actions/trivy-scan/**'
               - '.github/workflows/docker.yml'
 
-  images:
-    name: Build, scan${{ !inputs.scan-only && ' and smoke-test' || '' }}
+  # Each image built and scanned in its own job, at the same time as the smoke tests
+  scan:
+    name: Scan ${{ matrix.service }} (Trivy)
     needs: changes
     if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # The other image is still scanned: both reports are useful
+      fail-fast: false
+      matrix:
+        service: [backend, frontend]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create the .env for Docker Compose (throwaway values)
+        run: |
+          cat > .env <<'ENV'
+          DB_PASSWORD=ci-password
+          DB_ROOT_PASSWORD=ci-root-password
+          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
+          SEED_ADMIN_PASSWORD=ci-admin-password
+          SEED_MANAGER_PASSWORD=ci-manager-password
+          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
+          ENV
+          # Also exported to the next steps: Bake reads docker-compose.yml, whose
+          # required variables (${VAR:?...}) must be set
+          cat .env >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Same image as "docker compose build", but each Dockerfile layer is kept in the
+      # GitHub Actions cache: only the layers whose files changed are built again.
+      # This job writes the cache, the smoke test job reads it.
+      # ignore-error: if GitHub's cache service fails, the build still counts.
+      - name: Build the image (with the layer cache)
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: ${{ matrix.service }}
+          load: true
+          set: |
+            ${{ matrix.service }}.tags=mini-ecommerce-${{ matrix.service }}
+            ${{ matrix.service }}.cache-from=type=gha,scope=${{ matrix.service }}
+            ${{ matrix.service }}.cache-to=type=gha,scope=${{ matrix.service }},mode=max,ignore-error=true
+
+      - name: Scan with Trivy (fails on a CRITICAL vulnerability that has a fix)
+        uses: ./.github/actions/trivy-scan
+        with:
+          image: mini-ecommerce-${{ matrix.service }}
+
+  # The whole stack and its 13 smoke test steps (not for the nightly scan)
+  smoke:
+    name: Smoke tests
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && !inputs.scan-only
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -87,11 +145,8 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      # Same images as "docker compose build", but each Dockerfile layer is kept in the
-      # GitHub Actions cache: only the layers whose files changed are built again.
-      # The tags are the names Docker Compose gives to these images.
-      # ignore-error: if GitHub's cache service fails, the build still counts (next one is just slower).
-      - name: Build the images (with the layer cache)
+      # From the layer cache written by the scan jobs (or by the last run)
+      - name: Build the images (from the layer cache)
         uses: docker/bake-action@v7
         with:
           source: .
@@ -102,98 +157,58 @@ jobs:
             backend.tags=mini-ecommerce-backend
             frontend.tags=mini-ecommerce-frontend
             backend.cache-from=type=gha,scope=backend
-            backend.cache-to=type=gha,scope=backend,mode=max,ignore-error=true
             frontend.cache-from=type=gha,scope=frontend
-            frontend.cache-to=type=gha,scope=frontend,mode=max,ignore-error=true
-
-      # Trivy runs in a container and reads the freshly built images through the Docker socket
-      - name: Scan the images with Trivy (report HIGH and CRITICAL)
-        run: |
-          for image in mini-ecommerce-backend mini-ecommerce-frontend; do
-            echo "::group::Trivy report for $image"
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
-              image --scanners vuln --severity HIGH,CRITICAL --no-progress "$image"
-            echo "::endgroup::"
-          done
-
-      - name: Fail on fixable CRITICAL vulnerabilities in the images
-        run: |
-          failed=""
-          for image in mini-ecommerce-backend mini-ecommerce-frontend; do
-            echo "Checking $image for fixable CRITICAL vulnerabilities..."
-            if ! docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
-              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"; then
-              echo "::error::$image contains fixable CRITICAL vulnerabilities"
-              failed="$failed $image"
-            fi
-          done
-          # Both images are always scanned, then the step fails if one of them failed
-          test -z "$failed"
 
       - name: Start the stack and wait until every service is healthy
-        if: ${{ !inputs.scan-only }}
         run: docker compose up -d --no-build --wait --wait-timeout 180
 
       # One step per area (scripts/ci/smoke/): a red step names what is broken.
       # They share the stack and hand tokens to each other, so they run in this order.
       - name: Smoke 1/13 - startup (backend, Nginx, migrations, seeds)
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/01-startup.sh
 
       - name: Smoke 2/13 - auth and roles
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/02-auth-roles.sh
 
       - name: Smoke 3/13 - monitoring (health, metrics, Prometheus, Grafana)
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/03-monitoring.sh
 
       - name: Smoke 4/13 - checkout, payment, invoice, CSV export
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/04-checkout.sh
 
       - name: Smoke 5/13 - product photos
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/05-photos.sh
 
       - name: Smoke 6/13 - catalog and association pages
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/06-catalog.sh
 
       - name: Smoke 7/13 - GDPR export and deletion
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/07-gdpr.sh
 
       - name: Smoke 8/13 - pickup code and email
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/08-pickup.sh
 
       - name: Smoke 9/13 - sizes and variants
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/09-variants.sh
 
       - name: Smoke 10/13 - security headers, CORS, API docs
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/10-security.sh
 
       - name: Smoke 11/13 - backups
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/11-backup.sh
 
       - name: Smoke 12/13 - JSON logs
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/12-logs.sh
 
       - name: Smoke 13/13 - rate limit (last, blocks this IP for a minute)
-        if: ${{ !inputs.scan-only }}
         run: bash scripts/ci/smoke/13-rate-limit.sh
 
       - name: Show the state and logs of the containers (on failure)
-        if: failure() && !inputs.scan-only
+        if: failure()
         run: |
           docker compose ps --all
           docker compose logs --timestamps
 
       - name: Stop the stack
-        if: always() && !inputs.scan-only
+        if: always()
         run: docker compose down -v
