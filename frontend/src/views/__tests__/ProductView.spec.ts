@@ -34,6 +34,7 @@ const router = createRouter({
     { path: '/', name: 'catalog', component: { render: () => null } },
     { path: '/cart', name: 'cart', component: { render: () => null } },
     { path: '/products/:id', name: 'product', component: { render: () => null } },
+    { path: '/associations/:slug', name: 'association', component: { render: () => null } },
   ],
 })
 
@@ -265,5 +266,13 @@ describe('ProductView', () => {
 
       expect(addButton(wrapper).text()).toBe('Ajouter au panier')
     })
+  })
+
+  it('links the association to its page (#121)', async () => {
+    fetchProductMock.mockResolvedValue(sweat)
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.get('a.asso').attributes('href')).toBe('/associations/bde-sciences')
   })
 })

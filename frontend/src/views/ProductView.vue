@@ -162,7 +162,7 @@ watch(() => props.id, load)
 
         <div class="detail__body">
           <RouterLink
-            :to="{ name: 'catalog', query: { association: product.association.slug } }"
+            :to="{ name: 'association', params: { slug: product.association.slug } }"
             class="asso"
           >
             <span class="asso__initials" aria-hidden="true">{{

@@ -101,6 +101,10 @@ async function logout(): Promise<void> {
       <div id="main-menu" class="menu" :class="{ 'menu--open': menuOpen }">
         <nav class="nav" aria-label="Navigation principale">
           <RouterLink :to="{ name: 'catalog' }" class="nav__link">Catalogue</RouterLink>
+          <!-- The admin has the back office page of the associations instead -->
+          <RouterLink v-if="!isAdmin" :to="{ name: 'associations' }" class="nav__link">
+            Associations
+          </RouterLink>
 
           <template v-if="isAdmin">
             <RouterLink :to="{ name: 'admin-products' }" class="nav__link">Produits</RouterLink>

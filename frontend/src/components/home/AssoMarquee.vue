@@ -1,9 +1,13 @@
 <script setup lang="ts">
-/** Tilted band where the associations of the campus scroll by. */
-const props = defineProps<{ associations: ReadonlyArray<{ initials: string; name: string }> }>()
+import { computed } from 'vue'
 
-// The list is shown twice so the loop has no gap
-const loop = [...props.associations, ...props.associations]
+/** Tilted band where the associations of the campus scroll by; each links to its page (#121). */
+const props = defineProps<{
+  associations: ReadonlyArray<{ initials: string; name: string; slug?: string }>
+}>()
+
+// The list is shown twice so the loop has no gap; it follows the props (the API answers later)
+const loop = computed(() => [...props.associations, ...props.associations])
 </script>
 
 <template>
@@ -15,8 +19,19 @@ const loop = [...props.associations, ...props.associations]
         class="marquee__item"
         :aria-hidden="index >= associations.length || undefined"
       >
-        <span class="marquee__logo" aria-hidden="true">{{ asso.initials }}</span>
-        {{ asso.name }}
+        <RouterLink
+          v-if="asso.slug"
+          :to="{ name: 'association', params: { slug: asso.slug } }"
+          class="marquee__link"
+          :tabindex="index >= associations.length ? -1 : undefined"
+        >
+          <span class="marquee__logo" aria-hidden="true">{{ asso.initials }}</span>
+          {{ asso.name }}
+        </RouterLink>
+        <template v-else>
+          <span class="marquee__logo" aria-hidden="true">{{ asso.initials }}</span>
+          {{ asso.name }}
+        </template>
       </li>
     </ul>
   </section>
@@ -54,6 +69,25 @@ const loop = [...props.associations, ...props.associations]
   font-family: var(--font-heading);
   font-weight: 700;
   font-size: 1.4rem;
+}
+
+.marquee__link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.marquee__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.marquee__link:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
+  border-radius: 12px;
 }
 
 .marquee__logo {

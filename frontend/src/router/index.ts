@@ -17,6 +17,17 @@ const router = createRouter({
       props: (route) => ({ id: Number(route.params.id) }),
     },
     { path: '/cart', name: 'cart', component: () => import('@/views/CartView.vue') },
+    {
+      path: '/associations',
+      name: 'associations',
+      component: () => import('@/views/AssociationsView.vue'),
+    },
+    {
+      path: '/associations/:slug',
+      name: 'association',
+      component: () => import('@/views/AssociationView.vue'),
+      props: true,
+    },
 
     // Visitors only
     {

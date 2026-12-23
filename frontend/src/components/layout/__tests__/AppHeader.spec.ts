@@ -13,6 +13,7 @@ const Empty = { render: () => null }
 const ROUTE_NAMES = [
   'home',
   'catalog',
+  'associations',
   'cart',
   'login',
   'register',
@@ -71,6 +72,7 @@ describe('AppHeader', () => {
     expect(wrapper.text()).toContain('Créer un compte')
     expect(wrapper.text()).toContain('Panier')
     expect(wrapper.text()).not.toContain('Mes commandes')
+    expect(wrapper.find('a[href="/associations"]').exists()).toBe(true)
   })
 
   it('shows the customer links and name', async () => {
@@ -88,6 +90,8 @@ describe('AppHeader', () => {
     expect(wrapper.text()).toContain('Produits')
     expect(wrapper.text()).toContain('Commandes')
     expect(wrapper.text()).not.toContain('Panier')
+    // The admin gets the back office page of the associations, not the public one
+    expect(wrapper.find('a[href="/associations"]').exists()).toBe(false)
   })
 
   it('shows the manager links instead of the cart and the orders', async () => {

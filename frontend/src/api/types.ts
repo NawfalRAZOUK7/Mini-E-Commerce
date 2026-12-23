@@ -32,6 +32,8 @@ export interface AssociationSummary {
 export interface Association extends AssociationSummary {
   description: string | null
   pickupLocation: string | null
+  /** #121: products on sale; only in the list of GET /api/associations. */
+  productCount?: number
 }
 
 /** GET /api/associations/manage (admin): also says whether it is active. */
