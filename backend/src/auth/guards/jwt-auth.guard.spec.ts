@@ -15,12 +15,12 @@ describe('JwtAuthGuard', () => {
     role: UserRole.CUSTOMER,
   };
   let reflector: { getAllAndOverride: jest.Mock };
-  let users: { isActiveAccount: jest.Mock };
+  let users: { tokenStatus: jest.Mock };
   let guard: JwtAuthGuard;
 
   beforeEach(() => {
     reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) };
-    users = { isActiveAccount: jest.fn().mockResolvedValue(true) };
+    users = { tokenStatus: jest.fn().mockResolvedValue('valid') };
     guard = new JwtAuthGuard(
       jwt,
       reflector as unknown as Reflector,
@@ -42,7 +42,7 @@ describe('JwtAuthGuard', () => {
   it('lets a @Public() route through without a token', async () => {
     reflector.getAllAndOverride.mockReturnValue(true);
     await expect(guard.canActivate(context().ctx)).resolves.toBe(true);
-    expect(users.isActiveAccount).not.toHaveBeenCalled();
+    expect(users.tokenStatus).not.toHaveBeenCalled();
   });
 
   it('accepts a valid token and puts its payload on the request', async () => {
@@ -50,7 +50,7 @@ describe('JwtAuthGuard', () => {
     const { ctx, request } = context(`Bearer ${token}`);
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
     expect(request.user).toMatchObject(payload);
-    expect(users.isActiveAccount).toHaveBeenCalledWith(7);
+    expect(users.tokenStatus).toHaveBeenCalledWith(7, expect.any(Number));
   });
 
   it.each([
@@ -78,10 +78,18 @@ describe('JwtAuthGuard', () => {
   });
 
   it('refuses the token of a deleted account (#124)', async () => {
-    users.isActiveAccount.mockResolvedValue(false);
+    users.tokenStatus.mockResolvedValue('deleted');
     const token = await jwt.signAsync(payload);
     await expect(
       guard.canActivate(context(`Bearer ${token}`).ctx),
     ).rejects.toThrow('This account no longer exists');
+  });
+
+  it('refuses a token issued before the password changed (#87)', async () => {
+    users.tokenStatus.mockResolvedValue('ended');
+    const token = await jwt.signAsync(payload);
+    await expect(
+      guard.canActivate(context(`Bearer ${token}`).ctx),
+    ).rejects.toThrow('The password changed: log in again');
   });
 });
