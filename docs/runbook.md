@@ -1,0 +1,92 @@
+# Runbook
+
+Operations on the Docker Compose stack: what to do, and how to check it worked.
+Commands are run from the root of the repository (PowerShell or bash).
+
+## Backups (#108)
+
+### What is saved, where, how long
+
+The `backup` service of `docker-compose.yml` (scripts in `docker/backup/`) saves, when the
+stack starts and then every `BACKUP_INTERVAL` seconds (default 86400, once a day):
+
+| What | File in the `backups` volume |
+|---|---|
+| The whole database (`mysqldump --single-transaction`, gzip) | `/backups/mini_ecommerce-<date>-<time>.sql.gz` |
+| The product photos (`uploads` volume) | `/backups/uploads-<date>-<time>/` |
+
+Dates are UTC. Backups older than `BACKUP_KEEP_DAYS` days (default 7) are deleted.
+A dump is written as `.part` first and renamed only once complete.
+
+The `backups` volume lives on the same machine as the database: it protects against a
+mistake (a deleted product, a bad migration), not against the loss of the machine.
+Copy the backups elsewhere regularly (see below).
+
+### Check the backups
+
+```bash
+docker compose logs backup              # "database saved to ..." after each backup
+docker compose exec backup ls -lh /backups
+```
+
+### Make a backup now
+
+Before a risky operation (migration by hand, restore, upgrade):
+
+```bash
+docker compose exec backup bash /scripts/backup.sh
+```
+
+### Copy the backups out of Docker
+
+```bash
+docker compose cp backup:/backups ./backups
+```
+
+`backups/` is ignored by git: never commit a dump (it holds the customers' data).
+
+### Restore
+
+The restore replaces every table of the database with the content of the dump, and puts
+the photos of the same backup back. Orders placed after the backup are lost.
+
+1. Make a backup of the current state first (see above): it is the way back.
+2. Stop the backend, so that nobody orders during the restore:
+
+   ```bash
+   docker compose stop backend
+   ```
+
+3. Restore the newest backup, or a given one:
+
+   ```bash
+   docker compose exec backup bash /scripts/restore.sh --yes latest
+   docker compose exec backup bash /scripts/restore.sh --yes /backups/mini_ecommerce-20261223-020000.sql.gz /backups/uploads-20261223-020000
+   ```
+
+   The script checks that the dump is complete before touching the database; without
+   `--yes` it does nothing.
+
+4. Start the backend again: it applies the migrations newer than the dump, if any.
+
+   ```bash
+   docker compose start backend
+   ```
+
+5. Check: `http://localhost:8081` shows the catalog, and `http://localhost:3000/api/health`
+   answers `"database": "up"`.
+
+### Restore a backup copied on your machine
+
+```bash
+docker compose cp ./backups/mini_ecommerce-20261223-020000.sql.gz backup:/backups/
+docker compose exec backup bash /scripts/restore.sh --yes /backups/mini_ecommerce-20261223-020000.sql.gz
+```
+
+### How the restore is tested
+
+On every pull request that changes the backend, the CI job "Database" backs up its seeded
+MySQL with `backup.sh`, restores the dump into an empty database with `restore.sh`, checks that
+every table has the same number of rows and runs a query on the restored data. It also checks
+that a cut dump is refused. The Docker smoke tests check that the service made a complete
+dump of the database and a copy of the photos when the stack started.
