@@ -12,6 +12,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user.entity';
 import {
   type AdminAssociation,
+  type ListedAssociation,
   type PublicAssociation,
   toAdminAssociation,
   toPublicAssociation,
@@ -25,12 +26,18 @@ import { UpdateAssociationDto } from './dto/update-association.dto';
 export class AssociationsController {
   constructor(private readonly associations: AssociationsService) {}
 
-  /** GET /api/associations -> 200 active associations */
+  /** GET /api/associations -> 200 active associations, with their number of products on sale (#121) */
   @Public()
   @Get()
-  async findAll(): Promise<PublicAssociation[]> {
-    const associations = await this.associations.findActive();
-    return associations.map(toPublicAssociation);
+  async findAll(): Promise<ListedAssociation[]> {
+    const [associations, counts] = await Promise.all([
+      this.associations.findActive(),
+      this.associations.countProductsOnSale(),
+    ]);
+    return associations.map((association) => ({
+      ...toPublicAssociation(association),
+      productCount: counts.get(association.id) ?? 0,
+    }));
   }
 
   /**

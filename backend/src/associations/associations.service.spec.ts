@@ -8,7 +8,13 @@ import {
 import { AssociationsService } from './associations.service';
 
 type FakeRepository = Record<
-  'find' | 'findOneBy' | 'existsBy' | 'create' | 'save' | 'merge',
+  | 'find'
+  | 'findOneBy'
+  | 'existsBy'
+  | 'create'
+  | 'save'
+  | 'merge'
+  | 'createQueryBuilder',
   jest.Mock
 >;
 
@@ -34,6 +40,7 @@ describe('AssociationsService', () => {
   beforeEach(() => {
     repository = {
       find: jest.fn(),
+      createQueryBuilder: jest.fn(),
       findOneBy: jest.fn(),
       existsBy: jest.fn(),
       create: jest.fn((data: Partial<Association>) => ({ ...data })),
@@ -56,6 +63,34 @@ describe('AssociationsService', () => {
       where: { isActive: true },
       order: { name: 'ASC' },
     });
+  });
+
+  it('counts the products on sale of each active association (#121)', async () => {
+    const query = {
+      innerJoin: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      groupBy: jest.fn().mockReturnThis(),
+      getRawMany: jest.fn().mockResolvedValue([
+        { id: 1, count: '3' },
+        { id: '2', count: 1 },
+      ]),
+    };
+    repository.createQueryBuilder = jest.fn(() => query);
+
+    const counts = await service.countProductsOnSale();
+
+    expect([...counts]).toEqual([
+      [1, 3],
+      [2, 1],
+    ]);
+    expect(query.innerJoin).toHaveBeenCalledWith(
+      'association.products',
+      'product',
+      'product.isActive = :active',
+      { active: true },
+    );
   });
 
   it('finds an active association by its slug', async () => {
@@ -93,6 +128,7 @@ describe('AssociationsService (admin)', () => {
   beforeEach(() => {
     repository = {
       find: jest.fn(),
+      createQueryBuilder: jest.fn(),
       findOneBy: jest.fn(),
       existsBy: jest.fn().mockResolvedValue(false),
       create: jest.fn((data: Partial<Association>) => ({ ...data })),

@@ -14,6 +14,11 @@ export interface PublicAssociation extends AssociationSummary {
   pickupLocation: string | null;
 }
 
+/** #121: in the list of associations, with the number of products on sale. */
+export interface ListedAssociation extends PublicAssociation {
+  productCount: number;
+}
+
 /** Back office: also says whether the association is active. */
 export interface AdminAssociation extends PublicAssociation {
   isActive: boolean;
