@@ -38,7 +38,7 @@ runs:
 
     # The database changes every day: downloaded once a day, then shared by every scan
     - name: Restore the vulnerability database of the day
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: ~/.cache/trivy
         key: trivy-db-${{ steps.day.outputs.day }}
