@@ -80,6 +80,11 @@ updates:
       timezone: Europe/Paris
     cooldown:
       default-days: 7
+    # MySQL stays on its LTS line (8.4): a new major version is a migration of the
+    # database, decided and tested on purpose, not a weekly update
+    ignore:
+      - dependency-name: mysql
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: build
       include: scope

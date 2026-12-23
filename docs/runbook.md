@@ -32,6 +32,11 @@ with the daily run of the mirror (05:47 UTC), or with the next push.
 
 - **A major update** (its PR has a notice "Major update ... to review"): read its release notes
   (linked in the PR), then merge it by hand if the CI is green, or fix what it breaks on its branch.
+  MySQL is the exception: its major versions are ignored (`dependabot.yml`), the database stays on
+  the 8.4 LTS line. Moving to another major version is a migration: make a backup, test the restore
+  on the new version, then change the image by hand.
+- **An old Dependabot PR is "BLOCKED"** (opened before a change of the CI, so it has no `CI OK`):
+  comment `@dependabot rebase` on it; Dependabot updates it and the CI runs again.
 - **A Dependabot PR is red**: open it like any other red PR (see "The CI failed"). If it cannot
   be fixed now, close it with a comment: Dependabot opens a new one with the next release.
 - **A security alert** (Security tab, "Dependabot"): a security PR follows at once if a fixed
