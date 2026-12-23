@@ -8,6 +8,10 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 STATE=${SMOKE_STATE:-${RUNNER_TEMP:-/tmp}/smoke}
 mkdir -p "$STATE"
+
+# Result of this step for the summary table (summary.sh), written even when it fails
+script=$(basename "$0" .sh)
+trap 'echo "$script $?" >> "$STATE/results"' EXIT
 # Temporary files (order.json, invoice.pdf...) go there, not in the repository
 cd "$STATE"
 

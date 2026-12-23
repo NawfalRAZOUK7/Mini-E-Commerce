@@ -1,0 +1,56 @@
+# Trivy scan of one local Docker image (#156): the full HIGH/CRITICAL report in the log,
+# a summary in the run page, and a failure on any CRITICAL vulnerability that has a fix.
+# Used by the Docker workflow (every PR, every night) and by Release images.
+name: Scan an image with Trivy
+description: Scan a Docker image of the local daemon with a pinned Trivy
+
+inputs:
+  image:
+    description: Name of the image, already built and loaded (e.g. mini-ecommerce-backend)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # A pinned version checked against its SHA-256: in March 2026, stolen credentials were
+    # used to publish malicious Trivy releases and images (v0.69.4 to v0.69.6, and
+    # "latest" during that time). A replaced file would no longer match the checksum.
+    - name: Install Trivy 0.72.0 (checksum verified)
+      shell: bash
+      env:
+        VERSION: 0.72.0
+        SHA256: bbb64b9695866ce4a7a8f5c9592002c5961cab378577fa3f8a040df362b9b2ea
+      run: |
+        dir="$RUNNER_TEMP/trivy-$VERSION"
+        if [ ! -x "$dir/trivy" ]; then
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/trivy.tar.gz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v$VERSION/trivy_${VERSION}_Linux-64bit.tar.gz"
+          echo "$SHA256  $dir/trivy.tar.gz" | sha256sum --check --strict -
+          tar -xzf "$dir/trivy.tar.gz" -C "$dir" trivy
+        fi
+        echo "$dir" >> "$GITHUB_PATH"
+
+    - name: Day of the vulnerability database
+      id: day
+      shell: bash
+      run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+    # The database changes every day: downloaded once a day, then shared by every scan
+    - name: Restore the vulnerability database of the day
+      uses: actions/cache@v5
+      with:
+        path: ~/.cache/trivy
+        key: trivy-db-${{ steps.day.outputs.day }}
+        restore-keys: trivy-db-
+
+    - name: Scan ${{ inputs.image }}
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: |
+        report="$RUNNER_TEMP/trivy-${IMAGE//[^a-zA-Z0-9]/-}.json"
+        # One scan; the list in the log and the summary are made from its report
+        trivy image --scanners vuln --severity HIGH,CRITICAL --no-progress \
+          --format json --output "$report" "$IMAGE"
+        bash scripts/ci/trivy-report.sh "$report" "$IMAGE"

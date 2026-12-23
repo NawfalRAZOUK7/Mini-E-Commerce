@@ -23,3 +23,7 @@ Thumbs.db
 
 # Backups copied out of the Docker volume (docs/runbook.md)
 /backups/
+
+# Test reports written by the CI (scripts/ci/test-summary.mjs)
+test-results.json
+e2e-results.json

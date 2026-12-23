@@ -40,6 +40,7 @@ jobs:
               - 'backend/**'
               - 'db/**'
               - '.node-version'
+              - 'scripts/ci/test-summary.mjs'
               - '.github/workflows/backend.yml'
               - '.github/actions/**'
 
@@ -81,7 +82,12 @@ jobs:
         with:
           directory: backend
       - name: Unit tests with coverage (Jest, threshold in jest.config.ts)
-        run: npm run test:cov -- --ci
+        run: >-
+          npm run test:cov -- --ci --json --outputFile=test-results.json
+          --coverageReporters=text-summary --coverageReporters=json-summary --coverageReporters=lcov
+      - name: Summary of the tests and the coverage
+        if: always()
+        run: node ../scripts/ci/test-summary.mjs "Backend unit tests" test-results.json coverage/coverage-summary.json
       - name: Upload the coverage report
         if: always()
         uses: actions/upload-artifact@v7
