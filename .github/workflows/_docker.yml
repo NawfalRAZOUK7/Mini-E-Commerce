@@ -93,6 +93,7 @@ jobs:
           set -euo pipefail
           api=http://localhost:3000/api
           web=http://localhost:8081
+          mailpit=http://localhost:8025/api/v1
 
           echo "1. The backend answers"
           curl -fsS "$api" | grep -q "Hello World"
@@ -231,6 +232,16 @@ jobs:
           code=$(curl -fsS "$api/orders/me" -H "Authorization: Bearer $customer" | jq -r ".[] | select(.id == $pickup) | .pickupCode")
           test "${#code}" -eq 6
           test "$(curl -fsS "$api/orders" -H "Authorization: Bearer $manager_token" | jq -r ".[] | select(.id == $pickup) | .pickupCode")" = "null"
+          echo "15e. The customer got an email with the pickup code, caught by Mailpit (#112)"
+          for _ in $(seq 1 10); do
+            curl -fsS "$mailpit/messages" > mails.json
+            jq -e --arg s "Ta commande n° $pickup est prête" '.messages[] | select(.Subject == $s)' mails.json > /dev/null && break
+            sleep 1
+          done
+          id=$(jq -r --arg s "Ta commande n° $pickup est prête" '.messages[] | select(.Subject == $s) | .ID' mails.json)
+          test "$(jq -r --arg s "Ta commande n° $pickup est prête" '.messages[] | select(.Subject == $s) | .To[0].Address' mails.json)" = "smoke@example.com"
+          curl -fsS "$mailpit/message/$id" | jq -r .Text | grep -q "${code:0:3} ${code:3}"
+
           test "$(curl -fsS -X POST "$api/orders/pickup" -H "Authorization: Bearer $manager_token" \
             -H 'Content-Type: application/json' -d "{\"code\":\"$code\"}" | jq -r .status)" = "PICKED_UP"
 
