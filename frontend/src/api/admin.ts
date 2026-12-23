@@ -5,11 +5,13 @@ import type {
   AdminUser,
   AssociationInput,
   ManagedProduct,
+  ManagedVariant,
   Order,
   OrderStatus,
   Product,
   ProductInput,
   UserRole,
+  VariantInput,
 } from './types'
 
 /** Back office endpoints: the API answers 403 to anyone without the role (RolesGuard). */
@@ -35,6 +37,20 @@ export function uploadProductImage(id: number, image: File): Promise<Product> {
   const form = new FormData()
   form.append('image', image)
   return upload<Product>(`/products/${id}/image`, form)
+}
+
+/** POST /api/products/:id/variants (#118): returns every variant of the product. */
+export function addVariant(productId: number, input: VariantInput): Promise<ManagedVariant[]> {
+  return api.post<ManagedVariant[]>(`/products/${productId}/variants`, input)
+}
+
+/** PATCH /api/products/:id/variants/:variantId: label, stock, price difference or on sale. */
+export function updateVariant(
+  productId: number,
+  variantId: number,
+  changes: Partial<VariantInput> & { isActive?: boolean },
+): Promise<ManagedVariant[]> {
+  return api.patch<ManagedVariant[]>(`/products/${productId}/variants/${variantId}`, changes)
 }
 
 /** Soft delete: the product leaves the catalog, past orders keep it (BR6). */

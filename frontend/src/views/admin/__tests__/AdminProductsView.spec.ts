@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import {
+  addVariant,
   createProduct,
   deleteProduct,
   fetchManagedProducts,
   reactivateProduct,
   updateProduct,
+  updateVariant,
   uploadProductImage,
 } from '@/api/admin'
 import { ApiError } from '@/api/http'
@@ -24,6 +26,8 @@ vi.mock('@/api/admin', () => ({
   deleteProduct: vi.fn<typeof deleteProduct>(),
   reactivateProduct: vi.fn<typeof reactivateProduct>(),
   uploadProductImage: vi.fn<typeof uploadProductImage>(),
+  addVariant: vi.fn<typeof addVariant>(),
+  updateVariant: vi.fn<typeof updateVariant>(),
 }))
 
 const mug: ManagedProduct = {
@@ -110,6 +114,58 @@ describe('AdminProductsView', () => {
     expect(wrapper.find('form').exists()).toBe(false)
     expect(fetchManagedProducts).toHaveBeenCalledTimes(2)
     expect(uploadProductImage).not.toHaveBeenCalled()
+  })
+
+  describe('variants (#118)', () => {
+    const sized: ManagedProduct = {
+      ...mug,
+      stock: 5,
+      variants: [
+        { id: 11, label: 'M', priceDelta: 0, stock: 5, isActive: true },
+        { id: 12, label: 'L', priceDelta: 0, stock: 0, isActive: false },
+      ],
+    }
+
+    it('counts the variants on sale in the list', async () => {
+      vi.mocked(fetchManagedProducts).mockResolvedValue([sized])
+      const wrapper = mount(AdminProductsView)
+      await flushPromises()
+
+      expect(wrapper.get('tbody tr').text()).toContain('1 variante')
+    })
+
+    it('edits the variants of a saved product, and reloads the stock after a change', async () => {
+      vi.mocked(fetchManagedProducts).mockResolvedValue([sized])
+      vi.mocked(addVariant).mockResolvedValue([
+        ...sized.variants!,
+        { id: 13, label: 'XL', priceDelta: 0, stock: 2, isActive: true },
+      ])
+      const wrapper = mount(AdminProductsView)
+      await flushPromises()
+
+      await wrapper.findAll('tbody tr')[0]?.get('button').trigger('click')
+      expect(wrapper.text()).toContain('Tailles et couleurs')
+
+      await wrapper.get('[name="variantLabel"]').setValue('XL')
+      await wrapper.get('[name="variantStock"]').setValue('2')
+      const add = wrapper.findAll('button').find((b) => b.text() === '+ Ajouter')
+      await add!.trigger('click')
+      await flushPromises()
+
+      expect(addVariant).toHaveBeenCalledWith(1, { label: 'XL', stock: 2, priceDelta: 0 })
+      expect(fetchManagedProducts).toHaveBeenCalledTimes(2)
+      expect(wrapper.text()).toContain('Tailles et couleurs')
+    })
+
+    it('says the variants come once a new product is saved', async () => {
+      const wrapper = mount(AdminProductsView)
+      await flushPromises()
+
+      await buttonByText(wrapper, 'Nouveau produit').trigger('click')
+
+      expect(wrapper.text()).toContain('s’ajoutent une fois le produit enregistré')
+      expect(wrapper.text()).not.toContain('Tailles et couleurs')
+    })
   })
 
   describe('photo (#82)', () => {

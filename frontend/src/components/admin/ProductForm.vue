@@ -50,6 +50,12 @@ onBeforeUnmount(() => {
   if (preview.value) URL.revokeObjectURL(preview.value)
 })
 
+/** BR16: with sizes on sale, the stock is theirs; the field only shows their sum. */
+const variantStock = computed(() => {
+  const active = (props.product?.variants ?? []).filter((v) => !('isActive' in v) || v.isActive)
+  return active.length > 0 ? active.reduce((sum, v) => sum + v.stock, 0) : null
+})
+
 const form = reactive({
   name: props.product?.name ?? '',
   description: props.product?.description ?? '',
@@ -139,7 +145,17 @@ function submit(): void {
       </label>
       <label class="field">
         Stock
-        <input v-model="form.stock" name="stock" inputmode="numeric" required />
+        <input
+          v-if="variantStock === null"
+          v-model="form.stock"
+          name="stock"
+          inputmode="numeric"
+          required
+        />
+        <template v-else>
+          <input :value="variantStock" name="stock" disabled aria-describedby="stock-hint" />
+          <span id="stock-hint" class="field__hint">Somme des tailles en vente</span>
+        </template>
       </label>
     </div>
 
