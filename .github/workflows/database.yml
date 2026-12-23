@@ -51,6 +51,7 @@ jobs:
               - 'db/**'
               - 'docker/backup/**'
               - '.node-version'
+              - 'scripts/ci/test-summary.mjs'
               - '.github/workflows/database.yml'
               - '.github/actions/**'
 
@@ -153,7 +154,10 @@ jobs:
       # #109: the whole API (supertest) on this MySQL: register/login, catalog,
       # checkout split per association, statuses, roles, GDPR
       - name: API integration tests (supertest)
-        run: npm run test:e2e -- --ci
+        run: npm run test:e2e -- --ci --json --outputFile=e2e-results.json
+      - name: Summary of the tests
+        if: always()
+        run: node ../scripts/ci/test-summary.mjs "API integration tests" e2e-results.json
 
   backup-restore:
     name: Backup and restore

@@ -42,6 +42,7 @@ jobs:
             frontend:
               - 'frontend/**'
               - '.node-version'
+              - 'scripts/ci/test-summary.mjs'
               - '.github/workflows/frontend.yml'
               - '.github/actions/**'
 
@@ -85,7 +86,10 @@ jobs:
         with:
           directory: frontend
       - name: Unit tests (Vitest)
-        run: npm run test:unit -- --run
+        run: npm run test:unit -- --run --reporter=default --reporter=json --outputFile.json=test-results.json
+      - name: Summary of the tests
+        if: always()
+        run: node ../scripts/ci/test-summary.mjs "Frontend unit tests" test-results.json
 
   build:
     name: Build
