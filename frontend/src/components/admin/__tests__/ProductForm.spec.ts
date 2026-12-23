@@ -68,6 +68,7 @@ describe('ProductForm', () => {
         stock: 30,
         imageUrl: null,
         associationId: 2,
+        categoryId: null,
       },
       null,
     ])
@@ -87,9 +88,46 @@ describe('ProductForm', () => {
         stock: 12,
         imageUrl: null,
         associationId: 1,
+        categoryId: null,
       },
       null,
     ])
+  })
+
+  describe('category (#122)', () => {
+    const categories = [
+      { id: 1, name: 'Vêtements', slug: 'vetements' },
+      { id: 2, name: 'Goodies', slug: 'goodies' },
+    ]
+
+    it('offers the categories, none chosen for a new product', () => {
+      const wrapper = mount(ProductForm, { props: { associations, categories } })
+
+      const options = wrapper.findAll('[name="categoryId"] option').map((o) => o.text())
+      expect(options).toEqual(['Sans catégorie', 'Vêtements', 'Goodies'])
+      expect((wrapper.get('[name="categoryId"]').element as HTMLSelectElement).value).toBe('')
+    })
+
+    it('sends the chosen category', async () => {
+      const wrapper = mount(ProductForm, { props: { product: mug, associations, categories } })
+
+      await wrapper.get('[name="categoryId"]').setValue('2')
+      await wrapper.get('form').trigger('submit')
+
+      expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ categoryId: 2 })
+    })
+
+    it('starts from the category of the product, and can remove it', async () => {
+      const wrapper = mount(ProductForm, {
+        props: { product: { ...mug, category: categories[1] }, associations, categories },
+      })
+      expect((wrapper.get('[name="categoryId"]').element as HTMLSelectElement).value).toBe('2')
+
+      await wrapper.get('[name="categoryId"]').setValue('')
+      await wrapper.get('form').trigger('submit')
+
+      expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ categoryId: null })
+    })
   })
 
   it.each([
