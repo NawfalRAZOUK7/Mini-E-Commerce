@@ -8,8 +8,8 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 
 | Method | Endpoint | Access | Description | Success |
 |---|---|---|---|---|
-| POST | `/auth/register` | Public | Create a customer account | 201 |
-| POST | `/auth/login` | Public | Log in, returns a JWT | 200 |
+| POST | `/auth/register` | Public | Create a customer account. 429 with `Retry-After` after `AUTH_RATE_LIMIT` attempts (10) per minute and IP (#94) | 201 |
+| POST | `/auth/login` | Public | Log in, returns a JWT. 429 with `Retry-After` after `AUTH_RATE_LIMIT` attempts (10) per minute and IP (#94) | 200 |
 | GET | `/auth/me` | Logged in | Current user (`associationId` is set for managers) | 200 |
 | GET | `/account/export` | Logged in | My data as a JSON file (`mes-donnees.json`): account and orders, never the password hash (BR17) | 200 |
 | DELETE | `/account` | Customer | Delete my account `{ password }`: anonymised, orders kept. 400 wrong password, 403 staff account, 409 order CONFIRMED or READY (BR17) | 204 |
