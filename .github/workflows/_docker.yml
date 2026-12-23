@@ -43,6 +43,7 @@ jobs:
       # Same images as "docker compose build", but each Dockerfile layer is kept in the
       # GitHub Actions cache: only the layers whose files changed are built again.
       # The tags are the names Docker Compose gives to these images.
+      # ignore-error: if GitHub's cache service fails, the build still counts (next one is just slower).
       - name: Build the images (with the layer cache)
         uses: docker/bake-action@v7
         with:
@@ -54,9 +55,9 @@ jobs:
             backend.tags=mini-ecommerce-backend
             frontend.tags=mini-ecommerce-frontend
             backend.cache-from=type=gha,scope=backend
-            backend.cache-to=type=gha,scope=backend,mode=max
+            backend.cache-to=type=gha,scope=backend,mode=max,ignore-error=true
             frontend.cache-from=type=gha,scope=frontend
-            frontend.cache-to=type=gha,scope=frontend,mode=max
+            frontend.cache-to=type=gha,scope=frontend,mode=max,ignore-error=true
 
       # Trivy runs in a container and reads the freshly built images through the Docker socket
       - name: Scan the images with Trivy (report HIGH and CRITICAL)
