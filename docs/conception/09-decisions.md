@@ -194,3 +194,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: GHCR is next to the code and free for a public repository; a release is a deliberate step, unlike a merge. An exact version (`0.8.0`) can be run again or rolled back to; `0.8` follows the patches.
 - **Consequence**: the deployment itself (pulling the images on a server) stays manual, in the runbook, until a host is chosen. Rolling back across a migration needs the backup made before the upgrade.
 
+### D30 — One workflow per part, CI OK waits for all of them
+
+- **Context**: the CI was one workflow calling reusable ones (`_backend.yml`, `_docker.yml`...): their runs only appeared inside "CI", so GitHub listed them as empty workflows; Docker waited for the other parts; the database checks were one long job (#156).
+- **Decision**: Backend, Frontend, Database, Docker and Audit are workflows of their own, started on every PR and push to main, in parallel, with their jobs split (quality, unit tests, build; migrations, integration tests, backup and restore in three jobs on three MySQL services). Each skips its jobs when its files did not change, so it still reports a result. "CI OK" (`ci.yml`) starts with them, waits through the GitHub API until the five have finished for the commit (`scripts/ci/ci-ok.sh`), and is green only if all five are; it stays the only required check, and reports each result to GitLab with a link to its run. Audit adds Dependency Review and a Conventional Commits check of the PR title; the nightly image scan has its own workflow.
+- **Why**: each part has its own history and page, and a failure points to one workflow. A waiting job rather than a `workflow_run` trigger: it runs from the branch of the PR (so a change of the CI is tested by its own PR), attaches its check to the PR commit, and needs no change to the branch ruleset. Waiting costs a runner, free for a public repository.
+- **Consequence**: when a failed workflow is re-run by hand, CI must be re-run too (documented in the runbook). A YAML error in one workflow makes it fail at startup, which CI OK reports as a failure.
+
