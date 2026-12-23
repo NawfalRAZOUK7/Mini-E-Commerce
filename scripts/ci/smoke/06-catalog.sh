@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test: Catalog: search, sort, pages; association pages.
+# Smoke test: Catalog: search, sort, pages; association pages; categories.
 # shellcheck source=scripts/ci/smoke/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -15,3 +15,8 @@ echo "15b. Associations list their products on sale; the page of one is public (
 test "$(curl -fsS "$api/associations" | jq '[.[].productCount] | add')" -eq 10
 test "$(curl -fsS "$api/associations/bds-anglet" | jq -r .name)" = "BDS Anglet"
 test "$(curl -s -o /dev/null -w '%{http_code}' "$api/associations/nope")" = "404"
+
+echo "15a. Categories: listed in order, the catalog filters by one (#122)"
+test "$(curl -fsS "$api/categories" | jq -r '.[0].slug')" = "vetements"
+test "$(curl -fsS "$api/categories" | jq '[.[] | select(.slug == "billetterie") | .productCount][0]')" -eq 2
+test "$(curl -fsS "$api/products?category=billetterie" | jq -c '[.[].category.slug] | unique')" = '["billetterie"]'
