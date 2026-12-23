@@ -7,9 +7,10 @@ import { ApiError } from '@/api/http'
 import { placeOrder } from '@/api/orders'
 import { UiButton, UiInput } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth'
-import { groupByAssociation, useCartStore } from '@/stores/cart'
+import { groupByAssociation, lineKey, useCartStore } from '@/stores/cart'
 import { formatPrice } from '@/utils/format'
 import { declineMessage, formatCardNumber, TEST_CARDS, tokenizeCard } from '@/utils/payment'
+import { withVariant } from '@/utils/variant'
 
 const cart = useCartStore()
 const { items, total, isEmpty } = storeToRefs(cart)
@@ -108,8 +109,8 @@ async function submitOrder(): Promise<void> {
             <span>{{ formatPrice(group.subtotal) }}</span>
           </h2>
           <ul class="order__lines">
-            <li v-for="item in group.items" :key="item.productId">
-              <span>{{ item.quantity }} × {{ item.name }}</span>
+            <li v-for="item in group.items" :key="lineKey(item)">
+              <span>{{ item.quantity }} × {{ withVariant(item.name, item.variantLabel) }}</span>
               <span>{{ formatPrice(item.price * item.quantity) }}</span>
             </li>
           </ul>

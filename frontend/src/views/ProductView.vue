@@ -3,10 +3,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import { ApiError } from '@/api/http'
 import { fetchProduct, fetchProducts } from '@/api/products'
-import type { Product } from '@/api/types'
+import type { Product, Variant } from '@/api/types'
 import ProductArt from '@/components/ProductArt.vue'
 import ProductCard from '@/components/ProductCard.vue'
-import { UiButton } from '@/components/ui'
+import { UiButton, UiChip } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth'
 import { maxQuantity, useCartStore } from '@/stores/cart'
 import { formatPrice } from '@/utils/format'
@@ -31,17 +31,43 @@ const auth = useAuthStore()
 const quantity = ref(1)
 /** Message shown under the button after a click. */
 const cartMessage = ref<string | null>(null)
+/** #118: the size or colour chosen (BR16: each has its own stock and price). */
+const variantId = ref<number | null>(null)
 
 const kind = computed(() => productArtKind(product.value?.name ?? ''))
-const inCart = computed(() => (product.value ? cart.quantityOf(product.value.id) : 0))
+const variants = computed<Variant[]>(() => product.value?.variants ?? [])
+const hasVariants = computed(() => variants.value.length > 0)
+const variant = computed(() => variants.value.find((v) => v.id === variantId.value) ?? null)
+/** What is sold: the chosen variant, or the product itself when it has none. */
+const sold = computed(() => variant.value ?? (hasVariants.value ? null : product.value))
+
+const price = computed(() => {
+  const base = product.value?.price ?? 0
+  if (variant.value) return formatPrice(base + variant.value.priceDelta)
+  const deltas = variants.value.map((v) => v.priceDelta)
+  // Sizes at different prices and none chosen yet: the lowest one
+  return deltas.length > 0 && new Set(deltas).size > 1
+    ? `Dès ${formatPrice(base + Math.min(...deltas))}`
+    : formatPrice(base + (deltas[0] ?? 0))
+})
+
+const inCart = computed(() =>
+  product.value && sold.value ? cart.quantityOf(product.value.id, variant.value?.id ?? null) : 0,
+)
 /** How many more can still go into the cart (stock and per-product limit). */
-const room = computed(() => (product.value ? maxQuantity(product.value) - inCart.value : 0))
+const room = computed(() => (sold.value ? maxQuantity(sold.value) - inCart.value : 0))
 const canAdd = computed(() => room.value > 0)
+
+function choose(id: number): void {
+  variantId.value = id
+  quantity.value = 1
+  cartMessage.value = null
+}
 /** Staff members manage the shop, they do not order (only customers can checkout). */
 const canOrder = computed(() => !auth.isAdmin && !auth.isManager)
 
 const stock = computed(() => {
-  const left = product.value?.stock ?? 0
+  const left = (variant.value ?? product.value)?.stock ?? 0
   if (left === 0) return { tone: 'out', label: 'Rupture de stock' }
   if (left <= LOW_STOCK) return { tone: 'low', label: `Plus que ${left} en stock` }
   return { tone: 'ok', label: `En stock · ${left} disponibles` }
@@ -53,7 +79,7 @@ function step(delta: number): void {
 
 function addToCart(): void {
   if (!product.value) return
-  cartMessage.value = cart.add(product.value, quantity.value)
+  cartMessage.value = cart.add(product.value, quantity.value, variant.value)
     ? 'Ajouté au panier.'
     : 'Quantité maximale atteinte pour ce produit.'
   quantity.value = 1
@@ -75,10 +101,13 @@ async function load(): Promise<void> {
   notFound.value = false
   cartMessage.value = null
   quantity.value = 1
+  variantId.value = null
   product.value = null
   related.value = []
   try {
     product.value = await fetchProduct(props.id)
+    // A single size: nothing to choose
+    if (product.value.variants?.length === 1) variantId.value = product.value.variants[0]!.id
     void loadRelated(product.value)
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {
@@ -143,14 +172,33 @@ watch(() => props.id, load)
           </RouterLink>
 
           <h1 class="detail__name">{{ product.name }}</h1>
-          <p class="detail__price">{{ formatPrice(product.price) }}</p>
+          <p class="detail__price">{{ price }}</p>
           <p class="detail__stock" :class="`detail__stock--${stock.tone}`">
             <span aria-hidden="true">● </span>{{ stock.label }}
           </p>
           <p v-if="product.description" class="detail__description">{{ product.description }}</p>
 
+          <fieldset v-if="hasVariants" class="variants">
+            <legend class="variants__legend">
+              Taille / couleur<span v-if="variant"> : {{ variant.label }}</span>
+            </legend>
+            <div class="variants__list">
+              <UiChip
+                v-for="v in variants"
+                :key="v.id"
+                :selected="v.id === variantId"
+                :disabled="v.stock === 0"
+                :class="{ 'variants__chip--out': v.stock === 0 }"
+                :title="v.stock === 0 ? 'Épuisée' : undefined"
+                @update:selected="choose(v.id)"
+              >
+                {{ v.label }}
+              </UiChip>
+            </div>
+          </fieldset>
+
           <div v-if="canOrder" class="detail__actions">
-            <div v-if="product.stock > 0" class="stepper">
+            <div v-if="sold && sold.stock > 0" class="stepper">
               <button
                 type="button"
                 aria-label="Retirer un"
@@ -170,7 +218,15 @@ watch(() => props.id, load)
               </button>
             </div>
             <UiButton size="lg" class="detail__add" :disabled="!canAdd" @click="addToCart">
-              {{ product.stock === 0 ? 'Indisponible' : 'Ajouter au panier' }}
+              {{
+                product.stock === 0
+                  ? 'Indisponible'
+                  : sold === null
+                    ? 'Choisissez une taille'
+                    : sold.stock === 0
+                      ? 'Indisponible'
+                      : 'Ajouter au panier'
+              }}
             </UiButton>
           </div>
           <p v-if="canOrder && inCart > 0" class="detail__note">
@@ -331,6 +387,31 @@ watch(() => props.id, load)
   font-family: var(--font-heading);
   font-size: 2.25rem;
   font-weight: 700;
+}
+
+.variants {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.variants__legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.variants__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.variants__chip--out {
+  text-decoration: line-through;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .detail__stock {

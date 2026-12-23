@@ -213,4 +213,57 @@ describe('ProductView', () => {
 
     expect(wrapper.find('button').exists()).toBe(false)
   })
+
+  describe('sizes (#118)', () => {
+    const sized: Product = {
+      ...sweat,
+      stock: 6,
+      variants: [
+        { id: 11, label: 'M', priceDelta: 0, stock: 4 },
+        { id: 12, label: 'XL', priceDelta: 2.5, stock: 2 },
+        { id: 13, label: 'XXL', priceDelta: 2.5, stock: 0 },
+      ],
+    }
+
+    function chip(wrapper: ReturnType<typeof mountView>, label: string) {
+      return wrapper.findAll('.variants button').find((b) => b.text() === label)!
+    }
+
+    it('asks for a size before adding to the cart', async () => {
+      fetchProductMock.mockResolvedValue(sized)
+      const wrapper = mountView()
+      await flushPromises()
+
+      expect(wrapper.text()).toMatch(/Dès 35,00\s€/)
+      expect(addButton(wrapper).text()).toBe('Choisissez une taille')
+      expect(addButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(chip(wrapper, 'XXL').attributes('disabled')).toBeDefined()
+    })
+
+    it('adds the chosen size at its price, within its stock', async () => {
+      fetchProductMock.mockResolvedValue(sized)
+      const wrapper = mountView()
+      await flushPromises()
+
+      await chip(wrapper, 'XL').trigger('click')
+      expect(wrapper.text()).toMatch(/37,50\s€/)
+      expect(wrapper.text()).toContain('Plus que 2 en stock')
+      expect(wrapper.get('.variants legend').text()).toContain('XL')
+
+      await addButton(wrapper).trigger('click')
+
+      const cart = useCartStore()
+      expect(cart.items).toEqual([
+        expect.objectContaining({ productId: 3, variantId: 12, variantLabel: 'XL', price: 37.5 }),
+      ])
+    })
+
+    it('chooses the only size by itself', async () => {
+      fetchProductMock.mockResolvedValue({ ...sized, variants: [sized.variants![0]!] })
+      const wrapper = mountView()
+      await flushPromises()
+
+      expect(addButton(wrapper).text()).toBe('Ajouter au panier')
+    })
+  })
 })

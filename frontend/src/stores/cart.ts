@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
-import type { AssociationSummary, Product } from '@/api/types'
+import type { AssociationSummary, Product, Variant } from '@/api/types'
 
 /** The cart is local (US3): it lives in the browser, not on the server. */
 const STORAGE_KEY = 'mini-ecommerce.cart'
@@ -19,6 +19,14 @@ export interface CartItem {
   quantity: number
   /** Seller of the product; missing in carts saved before associations existed. */
   association?: AssociationSummary
+  /** #118: the size or colour chosen; missing or null for a product without variants. */
+  variantId?: number | null
+  variantLabel?: string | null
+}
+
+/** Two sizes of a product are two lines of the cart. */
+export function lineKey(item: Pick<CartItem, 'productId' | 'variantId'>): string {
+  return `${item.productId}:${item.variantId ?? ''}`
 }
 
 /** Lines of the cart grouped by association: each group becomes one order at checkout. */
@@ -84,29 +92,37 @@ export const useCartStore = defineStore('cart', () => {
   )
   const isEmpty = computed(() => items.value.length === 0)
 
-  function find(productId: number): CartItem | undefined {
-    return items.value.find((item) => item.productId === productId)
+  function find(productId: number, variantId: number | null = null): CartItem | undefined {
+    const key = lineKey({ productId, variantId })
+    return items.value.find((item) => lineKey(item) === key)
   }
 
-  function quantityOf(productId: number): number {
-    return find(productId)?.quantity ?? 0
+  function quantityOf(productId: number, variantId: number | null = null): number {
+    return find(productId, variantId)?.quantity ?? 0
   }
 
-  /** Adds a product. Returns false when nothing could be added (stock or limit reached). */
-  function add(product: Product, quantity = 1): boolean {
-    const existing = find(product.id)
+  /**
+   * Adds a product, or one of its sizes (#118: its own price and stock).
+   * Returns false when nothing could be added (stock or limit reached).
+   */
+  function add(product: Product, quantity = 1, variant: Variant | null = null): boolean {
+    const existing = find(product.id, variant?.id ?? null)
+    const stock = variant ? variant.stock : product.stock
     const current = existing?.quantity ?? 0
-    const next = Math.min(current + quantity, maxQuantity(product))
+    const next = Math.min(current + quantity, maxQuantity({ stock }))
     if (next <= current) return false
 
-    const line = {
+    const line: CartItem = {
       productId: product.id,
       name: product.name,
-      price: product.price,
+      // Cents: 15 + 2.5 is exactly 17.5
+      price: (Math.round(product.price * 100) + Math.round((variant?.priceDelta ?? 0) * 100)) / 100,
       imageUrl: product.imageUrl,
-      stock: product.stock,
+      stock,
       quantity: next,
       association: product.association,
+      variantId: variant?.id ?? null,
+      variantLabel: variant?.label ?? null,
     }
     if (existing) Object.assign(existing, line)
     else items.value.push(line)
@@ -114,18 +130,19 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   /** Sets the quantity of a line, kept between 1 and the maximum; 0 or less removes it. */
-  function setQuantity(productId: number, quantity: number): void {
-    const item = find(productId)
+  function setQuantity(productId: number, quantity: number, variantId: number | null = null): void {
+    const item = find(productId, variantId)
     if (!item || !Number.isFinite(quantity)) return
     if (quantity < 1) {
-      remove(productId)
+      remove(productId, variantId)
       return
     }
     item.quantity = Math.min(Math.floor(quantity), maxQuantity(item))
   }
 
-  function remove(productId: number): void {
-    items.value = items.value.filter((item) => item.productId !== productId)
+  function remove(productId: number, variantId: number | null = null): void {
+    const key = lineKey({ productId, variantId })
+    items.value = items.value.filter((item) => lineKey(item) !== key)
   }
 
   function clear(): void {
@@ -133,8 +150,10 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   /** Body of POST /api/orders: only ids and quantities, the server sets the prices. */
-  function toOrderItems(): { productId: number; quantity: number }[] {
-    return items.value.map(({ productId, quantity }) => ({ productId, quantity }))
+  function toOrderItems(): { productId: number; variantId?: number; quantity: number }[] {
+    return items.value.map(({ productId, variantId, quantity }) =>
+      variantId ? { productId, variantId, quantity } : { productId, quantity },
+    )
   }
 
   watch(items, writeCart, { deep: true })

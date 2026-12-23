@@ -4,9 +4,10 @@ import { storeToRefs } from 'pinia'
 
 import ProductArt from '@/components/ProductArt.vue'
 import { UiButton } from '@/components/ui'
-import { groupByAssociation, maxQuantity, useCartStore } from '@/stores/cart'
+import { groupByAssociation, lineKey, maxQuantity, useCartStore } from '@/stores/cart'
 import { formatPrice } from '@/utils/format'
 import { ART_TINTS, productArtKind } from '@/utils/productArt'
+import { withVariant } from '@/utils/variant'
 
 const cart = useCartStore()
 const { items, count, total, isEmpty } = storeToRefs(cart)
@@ -43,7 +44,7 @@ function initialsOf(name: string, initials?: string): string {
           </h2>
 
           <ul class="lines">
-            <li v-for="item in group.items" :key="item.productId" class="line">
+            <li v-for="item in group.items" :key="lineKey(item)" class="line">
               <div
                 class="line__art"
                 :style="{ background: ART_TINTS[productArtKind(item.name)] }"
@@ -62,24 +63,35 @@ function initialsOf(name: string, initials?: string): string {
                 >
                   {{ item.name }}
                 </RouterLink>
+                <div v-if="item.variantLabel" class="line__variant">
+                  Variante : <strong>{{ item.variantLabel }}</strong>
+                </div>
                 <div class="line__unit">{{ formatPrice(item.price) }} l’unité</div>
               </div>
 
-              <div class="stepper" role="group" :aria-label="`Quantité de ${item.name}`">
+              <div
+                class="stepper"
+                role="group"
+                :aria-label="`Quantité de ${withVariant(item.name, item.variantLabel)}`"
+              >
                 <button
                   type="button"
-                  :aria-label="`Retirer un ${item.name}`"
+                  :aria-label="`Retirer un ${withVariant(item.name, item.variantLabel)}`"
                   :disabled="item.quantity <= 1"
-                  @click="cart.setQuantity(item.productId, item.quantity - 1)"
+                  @click="
+                    cart.setQuantity(item.productId, item.quantity - 1, item.variantId ?? null)
+                  "
                 >
                   −
                 </button>
                 <span class="stepper__value">{{ item.quantity }}</span>
                 <button
                   type="button"
-                  :aria-label="`Ajouter un ${item.name}`"
+                  :aria-label="`Ajouter un ${withVariant(item.name, item.variantLabel)}`"
                   :disabled="item.quantity >= maxQuantity(item)"
-                  @click="cart.setQuantity(item.productId, item.quantity + 1)"
+                  @click="
+                    cart.setQuantity(item.productId, item.quantity + 1, item.variantId ?? null)
+                  "
                 >
                   +
                 </button>
@@ -90,8 +102,8 @@ function initialsOf(name: string, initials?: string): string {
               <button
                 type="button"
                 class="line__remove"
-                :aria-label="`Retirer ${item.name} du panier`"
-                @click="cart.remove(item.productId)"
+                :aria-label="`Retirer ${withVariant(item.name, item.variantLabel)} du panier`"
+                @click="cart.remove(item.productId, item.variantId ?? null)"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
@@ -273,6 +285,11 @@ function initialsOf(name: string, initials?: string): string {
 
 .line__name:hover {
   text-decoration: underline;
+}
+
+.line__variant {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 
 .line__unit {

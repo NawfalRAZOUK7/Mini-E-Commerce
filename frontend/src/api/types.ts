@@ -105,6 +105,9 @@ export type OrderStatus = 'CONFIRMED' | 'READY' | 'PICKED_UP' | 'CANCELLED'
 
 export interface OrderItem {
   productId: number
+  /** #118: the size or colour bought, null for a product without variants. */
+  variantId?: number | null
+  variantLabel?: string | null
   name: string
   quantity: number
   unitPrice: number
