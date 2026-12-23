@@ -117,3 +117,54 @@ MySQL with `backup.sh`, restores the dump into an empty database with `restore.s
 every table has the same number of rows and runs a query on the restored data. It also checks
 that a cut dump is refused. The Docker smoke tests check that the service made a complete
 dump of the database and a copy of the photos when the stack started.
+
+## Releases (#33)
+
+### Publish a release
+
+1. Check that `main` is green and that the milestone has no open issue left.
+2. Create the release on GitHub, from `main`, with a new tag `vMAJOR.MINOR.PATCH`:
+
+   ```bash
+   gh release create v0.8.0 --target main --title "v0.8.0" --generate-notes
+   ```
+
+3. The workflow "Release images" starts by itself. It builds both images from the tag, refuses to
+   publish fixable CRITICAL vulnerabilities (Trivy), then pushes them to GitHub Container Registry:
+
+   | Image | Tags |
+   |---|---|
+   | `ghcr.io/nawfalrazouk7/mini-ecommerce-backend` | `0.8.0`, `0.8`, `latest` |
+   | `ghcr.io/nawfalrazouk7/mini-ecommerce-frontend` | `0.8.0`, `0.8`, `latest` |
+
+   A pre-release never moves `latest`. Follow it with `gh run watch`.
+
+4. The first time only: the packages are private when GitHub creates them. To let anyone pull
+   them, open each package (profile, "Packages"), "Package settings", "Change visibility": Public.
+
+If the run failed for a temporary reason, publish the same tag again:
+`gh workflow run release.yml -f tag=v0.8.0`.
+
+### Run a release
+
+The `.env` and the volumes stay the same; only the two images change. Make a backup first.
+
+```powershell
+docker compose exec backup bash /scripts/backup.sh
+$env:APP_VERSION = "0.8.0"
+docker compose -f docker-compose.yml -f docker-compose.release.yml up -d
+```
+
+(bash: `export APP_VERSION=0.8.0`.) The backend applies the migrations of the new version when it
+starts. Check `http://localhost:3000/api/docs`: the version is shown next to the title.
+
+### Go back to the previous version
+
+```powershell
+$env:APP_VERSION = "0.7.0"
+docker compose -f docker-compose.yml -f docker-compose.release.yml up -d
+```
+
+If the new version added a migration that the old one does not know, restore the backup made
+before the upgrade (see "Restore" above): an old backend on a newer schema is not supported.
+
