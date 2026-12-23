@@ -138,3 +138,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: it removes every personal data without breaking the foreign keys of the orders nor the figures of the associations; it is what real shops do (legal obligation to keep invoices). Checking the account in the guard costs one indexed query per request.
 - **Consequence**: the same email can register again (a new, empty account). A deleted account cannot be restored.
 
+### D22 — Emails through SMTP, caught by Mailpit outside production
+
+- **Context**: the customer must know when their order is ready (#112), without a real email account for development or the CI.
+- **Decision**: the backend sends emails with `nodemailer` to the SMTP server of `MAIL_HOST`. Docker Compose runs Mailpit, which keeps every email and shows it on http://localhost:8025; the CI reads them through its API (smoke test 15e). The email is sent after the status change is committed, without waiting for it; a failure is logged and counted (`shop_mails_failed_total`).
+- **Why**: SMTP is the standard, so going to production is only a matter of `MAIL_HOST`; Mailpit makes the emails visible and testable without any risk of mailing real people.
+- **Consequence**: no retry: an email lost while the server is down is not sent again (a queue would be the next step).
+

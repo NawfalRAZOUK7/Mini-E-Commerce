@@ -7,6 +7,7 @@ flowchart LR
         D[("MySQL<br/>:3306")]
         P["Prometheus<br/>:9090"]
         G["Grafana<br/>:3001"]
+        M["Mailpit<br/>:8025"]
     end
 
     U -->|HTTP| F
@@ -14,5 +15,6 @@ flowchart LR
     B -->|TypeORM| D
     P -->|scrape /metrics| B
     G -->|query| P
+    B -->|SMTP emails| M
 
     GH[GitHub repo] -->|push / PR| CI["CI/CD pipeline<br/>lint, test, build, images"]
