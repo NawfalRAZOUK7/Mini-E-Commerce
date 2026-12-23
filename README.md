@@ -193,7 +193,7 @@ changes ──┬─► backend ──┐
 |---|---|---|
 | `changes` | `ci.yml` | Which folders the pull request touches (`backend/`, `db/`, `frontend/`, Docker files) |
 | `backend` | [`_backend.yml`](.github/workflows/_backend.yml) | Lint, formatting, unit tests with a coverage threshold, build (NestJS + `/db`) |
-| `database` | [`_database.yml`](.github/workflows/_database.yml) | On a fresh MySQL: migrations apply, entities match the schema, `down()` works, seeds are idempotent |
+| `database` | [`_database.yml`](.github/workflows/_database.yml) | On a fresh MySQL: migrations apply, entities match the schema, `down()` works, seeds are idempotent, API integration tests, backup and restore |
 | `frontend` | [`_frontend.yml`](.github/workflows/_frontend.yml) | Lint, formatting, type-check, unit tests (Vitest), build |
 | `audit` | [`_audit.yml`](.github/workflows/_audit.yml) | `npm audit` on production dependencies (fails on critical vulnerabilities) |
 | `docker` | [`_docker.yml`](.github/workflows/_docker.yml) | Builds both images with a layer cache, scans them with Trivy, starts the whole stack and runs smoke tests |
@@ -210,6 +210,11 @@ Speed (D16):
 Other automation:
 - **Security** ([`security.yml`](.github/workflows/security.yml)): CodeQL analysis of the code and the workflows,
   and every night the Docker images are rebuilt and scanned again with Trivy.
+- **Release images** ([`release.yml`](.github/workflows/release.yml)), the CD: when a GitHub release
+  is published, the backend and frontend images are built from its tag, scanned with Trivy and pushed
+  to GitHub Container Registry (`ghcr.io/nawfalrazouk7/mini-ecommerce-backend:0.8.0`, also `0.8` and
+  `latest`), with an SBOM and their provenance. `docker-compose.release.yml` runs them instead of
+  building ([runbook](docs/runbook.md#run-a-release)).
 - **Mirror** ([`mirror.yml`](.github/workflows/mirror.yml)): every push to GitHub is replicated to GitLab.
   GitHub is the source of truth: never push to GitLab directly.
 - **Dependabot** ([`dependabot.yml`](.github/dependabot.yml)): weekly update PRs for npm packages,

@@ -37,6 +37,14 @@ jobs:
           # required variables (${VAR:?...}) must be set
           cat .env >> "$GITHUB_ENV"
 
+      # #33: the file that runs the published images must stay valid
+      - name: Check docker-compose.release.yml
+        run: |
+          APP_VERSION=0.0.0 docker compose -f docker-compose.yml -f docker-compose.release.yml config > release.yml
+          grep -q 'image: ghcr.io/nawfalrazouk7/mini-ecommerce-backend:0.0.0' release.yml
+          grep -q 'image: ghcr.io/nawfalrazouk7/mini-ecommerce-frontend:0.0.0' release.yml
+          ! grep -q 'dockerfile: backend/Dockerfile' release.yml
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 

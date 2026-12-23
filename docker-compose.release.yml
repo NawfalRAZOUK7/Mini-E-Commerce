@@ -1,0 +1,17 @@
+# Runs the images published by a GitHub release (#33) instead of building them:
+#
+#   $env:APP_VERSION="0.8.0"   (PowerShell)   or   export APP_VERSION=0.8.0   (bash)
+#   docker compose -f docker-compose.yml -f docker-compose.release.yml up -d
+#
+# Same configuration (.env, volumes, other services), only the two images change.
+# See docs/runbook.md, "Run a release".
+services:
+  backend:
+    image: ghcr.io/${IMAGE_OWNER:-nawfalrazouk7}/mini-ecommerce-backend:${APP_VERSION:?Set APP_VERSION, e.g. 0.8.0}
+    build: !reset null
+    pull_policy: always
+
+  frontend:
+    image: ghcr.io/${IMAGE_OWNER:-nawfalrazouk7}/mini-ecommerce-frontend:${APP_VERSION:?Set APP_VERSION, e.g. 0.8.0}
+    build: !reset null
+    pull_policy: always

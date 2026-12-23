@@ -187,3 +187,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: one JSON object per line is what log collectors (Loki, ELK, CloudWatch) read without any parsing rule; the route pattern groups the requests like the Prometheus metrics do. No extra library: Nest has a JSON mode, and the middleware is a few lines.
 - **Consequence**: no body, query string, token or email is logged (personal data, GDPR); the user is only an id. Development keeps readable text logs with `LOG_FORMAT=text`.
 
+### D29 — CD: images published to GitHub Container Registry on release
+
+- **Context**: the stack could only be run by building it from the sources; nothing tied a version of the project to the images that run (#33).
+- **Decision**: publishing a GitHub release (`vMAJOR.MINOR.PATCH`) starts `release.yml`: each image is built from the tag with the same Bake build and cache as the CI, scanned with Trivy (a fixable CRITICAL vulnerability stops the release), then pushed to `ghcr.io/<owner>/mini-ecommerce-<service>` as `0.8.0`, `0.8` and `latest` (not for a pre-release), with an SBOM, the build provenance and the OCI labels (source, version, commit). The push uses the `GITHUB_TOKEN` (`packages: write`), no personal token. `docker-compose.release.yml` runs the published images with the same configuration; the backend shows its version (`APP_VERSION`) in the API documentation.
+- **Why**: GHCR is next to the code and free for a public repository; a release is a deliberate step, unlike a merge. An exact version (`0.8.0`) can be run again or rolled back to; `0.8` follows the patches.
+- **Consequence**: the deployment itself (pulling the images on a server) stays manual, in the runbook, until a host is chosen. Rolling back across a migration needs the backup made before the upgrade.
+

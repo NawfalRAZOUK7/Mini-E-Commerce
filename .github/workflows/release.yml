@@ -1,0 +1,146 @@
+# CD (#33): when a release is published on GitHub, the backend and frontend images are
+# built from its tag, scanned with Trivy, then pushed to GitHub Container Registry:
+#   ghcr.io/<owner>/mini-ecommerce-backend:0.8.0 (also 0.8 and latest)
+# Run them with docker-compose.release.yml (docs/runbook.md, "Run a release").
+
+name: Release images
+
+on:
+  release:
+    types: [published]
+  # To publish the images of an existing tag again (e.g. after a failed run)
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release (e.g. v0.8.0)
+        required: true
+        type: string
+
+concurrency:
+  group: release-images-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build, scan and push ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io with the GITHUB_TOKEN, no personal token
+    strategy:
+      # One image without the other would be an incomplete release
+      fail-fast: true
+      matrix:
+        service: [backend, frontend]
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      PRERELEASE: ${{ github.event.release.prerelease || false }}
+    steps:
+      - name: Check the tag is a version (vMAJOR.MINOR.PATCH)
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a version tag like v0.8.0"
+            exit 1
+          fi
+
+      - name: Checkout the tag
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      # Registry names are lowercase; the owner is not (NawfalRAZOUK7)
+      - name: Image name and tags
+        run: |
+          service="${{ matrix.service }}"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mini-ecommerce-$service"
+          version="${TAG#v}"
+          tags=("$image:$version" "$image:${version%.*}")
+          # A pre-release never becomes "latest"
+          if [ "$PRERELEASE" != "true" ]; then tags+=("$image:latest"); fi
+          {
+            echo "IMAGE=$image"
+            echo "VERSION=$version"
+            echo "TAGS=${tags[*]}"
+            # One "--set" line per tag for Bake: the first replaces, the next ones add (+=)
+            echo "BAKE_TAGS<<EOF"
+            echo "$service.tags=${tags[0]}"
+            for tag in "${tags[@]:1}"; do echo "$service.tags+=$tag"; done
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+          echo "Will push: ${tags[*]}"
+
+      # Bake reads docker-compose.yml, whose required variables must be set;
+      # nothing here is used by the images themselves
+      - name: Variables required by docker-compose.yml
+        run: |
+          {
+            echo "DB_PASSWORD=unused"
+            echo "DB_ROOT_PASSWORD=unused"
+            echo "JWT_SECRET=unused"
+            echo "GRAFANA_ADMIN_PASSWORD=unused"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Same build as the CI (same cache), loaded locally to be scanned first
+      - name: Build the image
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: ${{ matrix.service }}
+          load: true
+          set: |
+            ${{ matrix.service }}.tags=release-candidate
+            ${{ matrix.service }}.args.APP_VERSION=${{ env.VERSION }}
+            ${{ matrix.service }}.cache-from=type=gha,scope=${{ matrix.service }}
+
+      - name: Refuse to publish fixable CRITICAL vulnerabilities
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+            image --scanners vuln --severity HIGH,CRITICAL --no-progress release-candidate
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+            image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet release-candidate
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Built again from the cache (same layers), pushed with an SBOM and the
+      # provenance (which commit and workflow built it). The source label links the
+      # package to this repository on GitHub.
+      - name: Push the image
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: ${{ matrix.service }}
+          push: true
+          provenance: mode=max
+          sbom: true
+          set: |
+            ${{ env.BAKE_TAGS }}
+            ${{ matrix.service }}.args.APP_VERSION=${{ env.VERSION }}
+            ${{ matrix.service }}.cache-from=type=gha,scope=${{ matrix.service }}
+            ${{ matrix.service }}.labels.org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            ${{ matrix.service }}.labels.org.opencontainers.image.version=${{ env.VERSION }}
+            ${{ matrix.service }}.labels.org.opencontainers.image.revision=${{ github.sha }}
+            ${{ matrix.service }}.labels.org.opencontainers.image.title=mini-ecommerce-${{ matrix.service }}
+
+      - name: Summary
+        run: |
+          {
+            echo "### mini-ecommerce-${{ matrix.service }} $VERSION"
+            echo
+            echo "Pushed: $TAGS"
+            echo
+            echo '```bash'
+            echo "docker pull $IMAGE:$VERSION"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

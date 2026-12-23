@@ -33,6 +33,9 @@ COPY --chown=node:node backend/package.json backend/docker-entrypoint.sh ./
 # Product photos (#82): a volume is mounted here, writable by the node user
 RUN mkdir -p /app/uploads && chown node:node /app/uploads
 ENV UPLOADS_DIR=/app/uploads
+# Version of the release (#33): shown in the API documentation, "dev" otherwise
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
