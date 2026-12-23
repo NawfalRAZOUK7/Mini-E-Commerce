@@ -4,13 +4,21 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
 import { fetchAssociations } from '@/api/associations'
+import { fetchCategories } from '@/api/categories'
 import { fetchCatalog } from '@/api/products'
-import type { Association, Product } from '@/api/types'
+import type { Association, Category, Product } from '@/api/types'
 import CatalogView from '../CatalogView.vue'
 
 vi.mock('@/api/products', () => ({ fetchCatalog: vi.fn<typeof fetchCatalog>() }))
 vi.mock('@/api/associations', () => ({ fetchAssociations: vi.fn<typeof fetchAssociations>() }))
+vi.mock('@/api/categories', () => ({ fetchCategories: vi.fn<typeof fetchCategories>() }))
 const fetchCatalogMock = vi.mocked(fetchCatalog)
+
+const categories: Category[] = [
+  { id: 1, name: 'Vêtements', slug: 'vetements', productCount: 3 },
+  { id: 2, name: 'Alimentation', slug: 'alimentation', productCount: 0 },
+  { id: 3, name: 'Billetterie', slug: 'billetterie', productCount: 2 },
+]
 
 const associations: Association[] = [
   {
@@ -74,6 +82,7 @@ describe('CatalogView', () => {
     await router.replace('/')
     fetchCatalogMock.mockReset().mockResolvedValue({ items: products, total: 2 })
     vi.mocked(fetchAssociations).mockReset().mockResolvedValue(associations)
+    vi.mocked(fetchCategories).mockReset().mockResolvedValue(categories)
   })
 
   it('shows a loading message, then one card per product', async () => {
@@ -162,6 +171,46 @@ describe('CatalogView', () => {
 
     expect(router.currentRoute.value.query.sort).toBe('price_asc')
     expect(lastQuery()).toMatchObject({ sort: 'price_asc' })
+  })
+
+  describe('categories (#122)', () => {
+    const chips = (wrapper: ReturnType<typeof mountCatalog>) =>
+      wrapper.findAll('[aria-label="Filtrer par catégorie"] button')
+
+    it('filters by category, without the empty ones, and keeps it in the URL', async () => {
+      const wrapper = mountCatalog()
+      await flushPromises()
+
+      expect(chips(wrapper).map((c) => c.text())).toEqual(['Tout', 'Vêtements', 'Billetterie'])
+
+      await chips(wrapper)[2]!.trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.category).toBe('billetterie')
+      expect(lastQuery()).toMatchObject({ category: 'billetterie' })
+
+      await chips(wrapper)[0]!.trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.category).toBeUndefined()
+      expect(lastQuery()?.category).toBeUndefined()
+    })
+
+    it('keeps an empty category chosen in the URL', async () => {
+      await router.replace('/?category=alimentation')
+      const wrapper = mountCatalog()
+      await flushPromises()
+
+      expect(lastQuery()).toMatchObject({ category: 'alimentation' })
+      expect(chips(wrapper).map((c) => c.text())).toContain('Alimentation')
+    })
+
+    it('still shows the catalog when the categories cannot be loaded', async () => {
+      vi.mocked(fetchCategories).mockRejectedValue(new Error('down'))
+      const wrapper = mountCatalog()
+      await flushPromises()
+
+      expect(wrapper.find('[aria-label="Filtrer par catégorie"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain(products[0]!.name)
+    })
   })
 
   it('starts from the filters of the URL', async () => {
