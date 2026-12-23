@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,8 +11,9 @@ import { Like, type Repository } from 'typeorm';
 import type { AssociationsService } from '../associations/associations.service';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
+import type { ProductVariant } from './product-variant.entity';
 import type { Product } from './product.entity';
-import { escapeLike, ProductsService } from './products.service';
+import { activeStock, escapeLike, ProductsService } from './products.service';
 
 /**
  * Unit tests: the TypeORM repository is replaced by a fake (no database).
@@ -25,7 +27,8 @@ type FakeRepository = Record<
   | 'findOneBy'
   | 'create'
   | 'save'
-  | 'merge',
+  | 'merge'
+  | 'update',
   jest.Mock
 >;
 
@@ -52,6 +55,10 @@ const manager: Actor = { id: 2, role: UserRole.MANAGER, associationId: 1 };
 describe('ProductsService', () => {
   let repository: FakeRepository;
   let associations: { existsActive: jest.Mock };
+  let variantRepository: Record<
+    'find' | 'findBy' | 'create' | 'merge' | 'save',
+    jest.Mock
+  >;
   let service: ProductsService;
 
   beforeEach(() => {
@@ -66,10 +73,24 @@ describe('ProductsService', () => {
       merge: jest.fn((target: Product, ...sources: Partial<Product>[]) =>
         Object.assign(target, ...sources),
       ),
+      update: jest.fn().mockResolvedValue(undefined),
     };
     associations = { existsActive: jest.fn().mockResolvedValue(true) };
+    variantRepository = {
+      find: jest.fn().mockResolvedValue([]),
+      findBy: jest.fn().mockResolvedValue([]),
+      create: jest.fn((data: Partial<ProductVariant>) => ({
+        isActive: true,
+        ...data,
+      })),
+      merge: jest.fn((target: object, ...sources: object[]) =>
+        Object.assign(target, ...sources),
+      ),
+      save: jest.fn((variant: ProductVariant) => Promise.resolve(variant)),
+    };
     service = new ProductsService(
       repository as unknown as Repository<Product>,
+      variantRepository as unknown as Repository<ProductVariant>,
       associations as unknown as AssociationsService,
     );
   });
@@ -85,7 +106,7 @@ describe('ProductsService', () => {
       await expect(service.findCatalog()).resolves.toEqual([[aProduct()], 1]);
       expect(repository.findAndCount).toHaveBeenCalledWith({
         where: active,
-        relations: { association: true },
+        relations: { association: true, variants: true },
         order: { name: 'ASC', id: 'ASC' },
         skip: 0,
         take: 100,
@@ -139,6 +160,95 @@ describe('ProductsService', () => {
     });
   });
 
+  describe('variants (#118, BR16)', () => {
+    function aVariant(overrides: Partial<ProductVariant>): ProductVariant {
+      return {
+        id: 11,
+        productId: 1,
+        label: 'M',
+        priceDelta: 0,
+        stock: 5,
+        isActive: true,
+        ...overrides,
+      } as ProductVariant;
+    }
+
+    beforeEach(() => {
+      repository.findOneBy.mockResolvedValue(aProduct({ stock: 60 }));
+    });
+
+    it('adds a size and puts the product stock to the sum of the sizes', async () => {
+      variantRepository.find
+        .mockResolvedValueOnce([aVariant({})]) // before
+        .mockResolvedValueOnce([
+          aVariant({}),
+          aVariant({ id: 12, label: 'L', stock: 3 }),
+        ]); // after
+
+      await service.addVariant(1, { label: 'L', stock: 3 }, manager);
+
+      expect(variantRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ productId: 1, label: 'L', priceDelta: 0 }),
+      );
+      expect(repository.update).toHaveBeenCalledWith({ id: 1 }, { stock: 8 });
+    });
+
+    it('refuses the same label twice, whatever the case (409)', async () => {
+      variantRepository.find.mockResolvedValue([aVariant({ label: 'XL' })]);
+
+      await expect(
+        service.addVariant(1, { label: 'xl', stock: 1 }, admin),
+      ).rejects.toThrow(ConflictException);
+      expect(variantRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('refuses a variant that would cost less than 0 (400)', async () => {
+      await expect(
+        service.addVariant(1, { label: 'S', stock: 1, priceDelta: -9 }, admin),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses a manager of another association (403)', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct({ associationId: 2 }));
+
+      await expect(
+        service.addVariant(1, { label: 'S', stock: 1 }, manager),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('updates a variant; a removed size no longer counts in the stock', async () => {
+      const m = aVariant({});
+      const l = aVariant({ id: 12, label: 'L', stock: 3 });
+      variantRepository.find.mockResolvedValue([m, l]);
+
+      await service.updateVariant(1, 12, { isActive: false }, admin);
+
+      expect(l.isActive).toBe(false);
+      expect(repository.update).toHaveBeenCalledWith({ id: 1 }, { stock: 5 });
+    });
+
+    it('answers 404 for a variant of another product', async () => {
+      await expect(
+        service.updateVariant(1, 99, { stock: 1 }, admin),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('keeps the stock of the sizes when the product is updated', async () => {
+      variantRepository.findBy.mockResolvedValue([aVariant({ stock: 4 })]);
+
+      const product = await service.update(1, { stock: 99 }, admin);
+
+      expect(product.stock).toBe(4);
+    });
+
+    it('sums only the active variants, or gives null without any', () => {
+      expect(
+        activeStock([aVariant({}), aVariant({ stock: 7, isActive: false })]),
+      ).toBe(5);
+      expect(activeStock([])).toBeNull();
+    });
+  });
+
   describe('escapeLike', () => {
     it('keeps %, _ and \\ as plain characters', () => {
       expect(escapeLike('50%_off\\')).toBe('50\\%\\_off\\\\');
@@ -153,7 +263,7 @@ describe('ProductsService', () => {
       await expect(service.findActiveById(3)).resolves.toMatchObject({ id: 3 });
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: 3, isActive: true, association: { isActive: true } },
-        relations: { association: true },
+        relations: { association: true, variants: true },
       });
     });
 
@@ -276,7 +386,7 @@ describe('ProductsService', () => {
 
       expect(repository.find).toHaveBeenCalledWith({
         where: {},
-        relations: { association: true },
+        relations: { association: true, variants: true },
         order: { name: 'ASC' },
       });
     });

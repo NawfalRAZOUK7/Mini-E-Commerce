@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -18,8 +19,10 @@ import {
   MAX_PAGE_SIZE,
 } from './dto/catalog-query.dto';
 import { CreateProductDto } from './dto/create-product.dto';
+import { CreateVariantDto, UpdateVariantDto } from './dto/variant.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { detectImageType, uploadsDir, UPLOADS_URL } from './product-image';
+import { ProductVariant } from './product-variant.entity';
 import { Product } from './product.entity';
 
 /** Each sort ends on a unique column, so pages never overlap. */
@@ -30,6 +33,31 @@ const SORTS: Record<CatalogSort, FindOptionsOrder<Product>> = {
   newest: { createdAt: 'DESC', id: 'DESC' },
 };
 
+/** Sum of the stock of the active variants, or null when there are none (BR16). */
+export function activeStock(variants: ProductVariant[]): number | null {
+  const active = variants.filter((v) => v.isActive);
+  return active.length === 0
+    ? null
+    : active.reduce((sum, v) => sum + v.stock, 0);
+}
+
+/** Two variants of a product cannot have the same label (any case): 409. */
+function assertUniqueLabel(variants: ProductVariant[], label: string): void {
+  const wanted = label.toLocaleLowerCase('fr');
+  if (variants.some((v) => v.label.toLocaleLowerCase('fr') === wanted)) {
+    throw new ConflictException(`The variant "${label}" already exists`);
+  }
+}
+
+/** A variant never costs less than 0 (BR8): 400. */
+function assertPrices(price: number, variants: ProductVariant[]): void {
+  if (variants.some((v) => Math.round((price + v.priceDelta) * 100) < 0)) {
+    throw new BadRequestException(
+      'A variant cannot cost less than 0 (price + priceDelta)',
+    );
+  }
+}
+
 /** `%` and `_` typed by the customer are plain characters, not LIKE wildcards. */
 export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -39,6 +67,8 @@ export function escapeLike(text: string): string {
 export class ProductsService {
   constructor(
     @InjectRepository(Product) private readonly products: Repository<Product>,
+    @InjectRepository(ProductVariant)
+    private readonly variants: Repository<ProductVariant>,
     private readonly associations: AssociationsService,
   ) {}
 
@@ -65,7 +95,7 @@ export class ProductsService {
             { ...base, description: pattern },
           ]
         : base,
-      relations: { association: true },
+      relations: { association: true, variants: true },
       order: SORTS[query.sort ?? 'name'],
       skip: ((query.page ?? 1) - 1) * limit,
       take: limit,
@@ -76,7 +106,7 @@ export class ProductsService {
   async findActiveById(id: number): Promise<Product> {
     const product = await this.products.findOne({
       where: { id, isActive: true, association: { isActive: true } },
-      relations: { association: true },
+      relations: { association: true, variants: true },
     });
     if (!product) {
       throw new NotFoundException(`Product ${id} not found`);
@@ -94,7 +124,7 @@ export class ProductsService {
         actor.role === UserRole.ADMIN
           ? {}
           : { associationId: this.ownAssociation(actor) },
-      relations: { association: true },
+      relations: { association: true, variants: true },
       order: { name: 'ASC' },
     });
   }
@@ -138,8 +168,74 @@ export class ProductsService {
       this.targetAssociation(dto.associationId, actor);
       await this.assertAssociation(dto.associationId);
     }
+    const variants = await this.variants.findBy({ productId: id });
     this.products.merge(product, dto);
+    assertPrices(product.price, variants);
+    // BR16: with active variants, the stock is theirs (a stock sent here is ignored)
+    const sum = activeStock(variants);
+    if (sum !== null) product.stock = sum;
     return this.products.save(product);
+  }
+
+  /** #118: adds a size or colour to a product the actor manages. */
+  async addVariant(
+    productId: number,
+    dto: CreateVariantDto,
+    actor: Actor,
+  ): Promise<ProductVariant[]> {
+    const product = await this.findById(productId);
+    this.assertCanManage(product, actor);
+    const variants = await this.variantsOf(productId);
+    assertUniqueLabel(variants, dto.label);
+    const variant = this.variants.create({
+      productId,
+      label: dto.label,
+      stock: dto.stock,
+      priceDelta: dto.priceDelta ?? 0,
+    });
+    assertPrices(product.price, [...variants, variant]);
+    await this.variants.save(variant);
+    return this.syncStock(product);
+  }
+
+  /** #118: changes a variant (label, stock, price difference, on sale or not). */
+  async updateVariant(
+    productId: number,
+    variantId: number,
+    dto: UpdateVariantDto,
+    actor: Actor,
+  ): Promise<ProductVariant[]> {
+    const product = await this.findById(productId);
+    this.assertCanManage(product, actor);
+    const variants = await this.variantsOf(productId);
+    const variant = variants.find((v) => v.id === variantId);
+    if (!variant) {
+      throw new NotFoundException(`Variant ${variantId} not found`);
+    }
+    if (dto.label !== undefined) {
+      assertUniqueLabel(
+        variants.filter((v) => v.id !== variantId),
+        dto.label,
+      );
+    }
+    this.variants.merge(variant, dto);
+    assertPrices(product.price, variants);
+    await this.variants.save(variant);
+    return this.syncStock(product);
+  }
+
+  private variantsOf(productId: number): Promise<ProductVariant[]> {
+    return this.variants.find({ where: { productId }, order: { id: 'ASC' } });
+  }
+
+  /** BR16: the product shows the stock of its active variants; returns them all. */
+  private async syncStock(product: Product): Promise<ProductVariant[]> {
+    const variants = await this.variantsOf(product.id);
+    const sum = activeStock(variants);
+    if (sum !== null && sum !== product.stock) {
+      await this.products.update({ id: product.id }, { stock: sum });
+    }
+    return variants;
   }
 
   /**

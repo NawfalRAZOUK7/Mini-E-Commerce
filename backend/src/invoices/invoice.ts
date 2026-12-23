@@ -1,4 +1,4 @@
-import type { AdminOrderResponse } from '../orders/order.response';
+import { type AdminOrderResponse, itemTitle } from '../orders/order.response';
 import { PAGE_WIDTH, PdfDocument, type Rgb } from './pdf-document';
 
 /** Colours of the visual identity (D15). */
@@ -130,7 +130,7 @@ export function buildInvoice(order: AdminOrderResponse): Buffer {
 
   for (const item of order.items) {
     y += 24;
-    pdf.text(MARGIN, y, fit(item.name, 48), { size: 10.5 });
+    pdf.text(MARGIN, y, fit(itemTitle(item), 48), { size: 10.5 });
     pdf.text(columns.quantity, y, String(item.quantity), {
       size: 10.5,
       align: 'right',

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { DataSource, Repository } from 'typeorm';
 import { Product } from '../products/product.entity';
+import { ProductVariant } from '../products/product-variant.entity';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import { OrderItem } from './order-item.entity';
@@ -25,6 +26,8 @@ const bdsManager: Actor = { id: 3, role: UserRole.MANAGER, associationId: 2 };
 describe('OrdersService – statuses (BR14)', () => {
   let order: Order;
   let increments: { productId: number; quantity: number }[];
+  let variantIncrements: { variantId: number; quantity: number }[];
+  let items: OrderItem[];
   let updates: Partial<Order>[];
   let refunds: object[];
   let service: OrdersService;
@@ -42,12 +45,13 @@ describe('OrdersService – statuses (BR14)', () => {
       cancelledAt: null,
     } as Order;
     increments = [];
+    variantIncrements = [];
     updates = [];
     refunds = [];
 
-    const items = [
-      { orderId: 42, productId: 3, quantity: 2 },
-      { orderId: 42, productId: 5, quantity: 1 },
+    items = [
+      { orderId: 42, productId: 3, variantId: null, quantity: 2 },
+      { orderId: 42, productId: 5, variantId: null, quantity: 1 },
     ] as OrderItem[];
 
     const manager = {
@@ -79,8 +83,12 @@ describe('OrdersService – statuses (BR14)', () => {
           _column: string,
           by: number,
         ) => {
-          expect(entity).toBe(Product);
-          increments.push({ productId: where.id, quantity: by });
+          if (entity === ProductVariant) {
+            variantIncrements.push({ variantId: where.id, quantity: by });
+          } else {
+            expect(entity).toBe(Product);
+            increments.push({ productId: where.id, quantity: by });
+          }
           return Promise.resolve();
         },
       ),
@@ -131,6 +139,15 @@ describe('OrdersService – statuses (BR14)', () => {
         { productId: 3, quantity: 2 },
         { productId: 5, quantity: 1 },
       ]);
+    });
+
+    it('gives the stock back to the size bought too (#118)', async () => {
+      items[0]!.variantId = 11;
+
+      await service.cancelByCustomer(7, 42);
+
+      expect(increments).toHaveLength(2);
+      expect(variantIncrements).toEqual([{ variantId: 11, quantity: 2 }]);
     });
 
     it('refunds the payment of the cancelled order (BR15)', async () => {

@@ -4,6 +4,14 @@ import {
 } from '../associations/association.response';
 import type { Product } from './product.entity';
 
+/** A size or colour the customer can choose (#118). */
+export interface PublicVariant {
+  id: number;
+  label: string;
+  priceDelta: number;
+  stock: number;
+}
+
 /** What the public catalog shows about a product (no internal flags or timestamps). */
 export interface PublicProduct {
   id: number;
@@ -13,6 +21,8 @@ export interface PublicProduct {
   stock: number;
   imageUrl: string | null;
   association: AssociationSummary;
+  /** Active variants, in the order they were added; empty for most products. */
+  variants: PublicVariant[];
 }
 
 export function toPublicProduct(product: Product): PublicProduct {
@@ -24,5 +34,14 @@ export function toPublicProduct(product: Product): PublicProduct {
     stock: product.stock,
     imageUrl: product.imageUrl,
     association: toAssociationSummary(product.association),
+    variants: (product.variants ?? [])
+      .filter((v) => v.isActive)
+      .sort((a, b) => a.id - b.id)
+      .map((v) => ({
+        id: v.id,
+        label: v.label,
+        priceDelta: v.priceDelta,
+        stock: v.stock,
+      })),
   };
 }

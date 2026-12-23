@@ -26,7 +26,14 @@ const order: AdminOrderResponse = {
       quantity: 2,
       unitPrice: 32.5,
     },
-    { productId: 3, name: 'Mug UPPA', quantity: 1, unitPrice: 8 },
+    {
+      productId: 3,
+      variantId: null,
+      variantLabel: null,
+      name: 'Mug UPPA',
+      quantity: 1,
+      unitPrice: 8,
+    },
   ],
   payment: {
     reference: 'pay_0123456789abcdef',
