@@ -201,3 +201,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: each part has its own history and page, and a failure points to one workflow. A waiting job rather than a `workflow_run` trigger: it runs from the branch of the PR (so a change of the CI is tested by its own PR), attaches its check to the PR commit, and needs no change to the branch ruleset. Waiting costs a runner, free for a public repository.
 - **Consequence**: when a failed workflow is re-run by hand, CI must be re-run too (documented in the runbook). A YAML error in one workflow makes it fail at startup, which CI OK reports as a failure.
 
+### D31 — Run summaries, a pinned Trivy, scan and smoke tests in parallel
+
+- **Context**: a red check meant reading a long log to find the failing test or vulnerability; Trivy ran from the `aquasec/trivy:latest` image, four times per run, each time downloading its database; the scan and the smoke tests ran one after the other (#156).
+- **Decision**: every test job writes a JSON report that `scripts/ci/test-summary.mjs` turns into tables on the run page (failed tests with their error, every file, backend coverage per folder); the Trivy report, the smoke test steps and the backup row counts get tables too. Trivy 0.72.0 is installed from its GitHub release, checked against its SHA-256, with its database cached for the day, and scans each image once, in its own job, in parallel with the smoke tests.
+- **Why**: the summary is the first page of a run, read in seconds. Pinning Trivy by version and checksum matters: in March 2026, stolen credentials were used to publish malicious Trivy releases and images, `latest` included; a pinned checksum refuses a replaced file. Parallel jobs shorten the Docker workflow, the longest one.
+- **Consequence**: Trivy is updated by hand (version and checksum together). The smoke test job builds the images again from the layer cache written by the scan jobs.
+

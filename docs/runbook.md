@@ -8,7 +8,9 @@ Commands are run from the root of the repository (PowerShell or bash).
 The pull request shows **CI OK** in red. Open it: its summary lists the five workflows with
 their result and a link to each run.
 
-1. Open the red workflow (Backend, Frontend, Database, Docker or Audit), then its red job and step.
+1. Open the red workflow (Backend, Frontend, Database, Docker or Audit). Its summary often says
+   enough: the failed test and its error, the CRITICAL vulnerability and its fixed version, the
+   smoke test step that failed. Otherwise open the red job and step.
 2. Fix the problem and push: every workflow and CI OK run again.
 3. If the failure was temporary (a network error, a registry down), re-run the red workflow
    ("Re-run failed jobs"), then re-run **CI** too: CI OK reads the results only once per run.

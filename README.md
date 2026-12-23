@@ -196,7 +196,7 @@ pull request ─┬─► Backend    Changes → Quality │ Unit tests │ Buil
 | [Backend](.github/workflows/backend.yml) | Lint and formatting · unit tests with a coverage threshold · build (NestJS + `/db`) |
 | [Frontend](.github/workflows/frontend.yml) | Lint, formatting and type-check · unit tests (Vitest) · build |
 | [Database](.github/workflows/database.yml) | Three jobs, each on its own MySQL: migrations (schema matches the entities, `down()` works, seeds idempotent) · API integration tests · backup and restore |
-| [Docker](.github/workflows/docker.yml) | Both images with a layer cache, Trivy scan, then the whole stack and its smoke tests: 13 named steps, one script each in [`scripts/ci/smoke/`](scripts/ci/smoke) |
+| [Docker](.github/workflows/docker.yml) | In parallel: each image built with a layer cache and scanned with Trivy (one job per image), and the whole stack with its smoke tests: 13 named steps, one script each in [`scripts/ci/smoke/`](scripts/ci/smoke) |
 | [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · shellcheck of every shell script · PR title in the Conventional Commits format |
 | [CI](.github/workflows/ci.yml) | **CI OK**, the only check required by the branch ruleset: waits until the five workflows have finished for the commit, green only if all five are; then reports every result to GitLab |
 
@@ -207,6 +207,20 @@ Speed (D16, D30):
 - a new push cancels the runs of the same branch that became useless;
 - npm packages and Docker layers are cached between runs;
 - pull requests are merged with GitHub auto-merge, as soon as `CI OK` is green.
+
+What failed, without reading the logs: the summary of each run (its first page) shows
+- the tests of the backend, the frontend and the API integration tests: totals, failed tests with their error, every test file, and the backend coverage per folder;
+- the Trivy report of each image: HIGH and CRITICAL counts, and the CRITICAL vulnerabilities that have a fix;
+- the 13 smoke test steps: passed, failed or not run;
+- the row counts of the backup and restore test;
+- for CI OK: the five workflows with their result and a link to each.
+
+Trivy is a pinned version installed from its GitHub release and checked against its SHA-256
+([`trivy-scan`](.github/actions/trivy-scan/action.yml)), not `latest` (D31).
+
+Repository security settings (Settings, "Advanced Security"): dependency graph, Dependabot alerts
+and security updates, secret scanning with push protection (a push that contains a real secret is
+refused, on top of gitleaks).
 
 Other automation:
 - **Security** ([`security.yml`](.github/workflows/security.yml)): CodeQL analysis of the code and the workflows.
