@@ -210,12 +210,22 @@ jobs:
           count() {
             mysql -h 127.0.0.1 -u app -pci-password -N -s -e "SELECT COUNT(*) FROM $1"
           }
+          {
+            echo "### Backup and restore"
+            echo
+            echo "| Table | Rows in the database | Rows restored | |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          lost=""
           for table in users associations products product_variants orders order_items payments migrations; do
             source=$(count "mini_ecommerce.$table")
             restored=$(count "restore_check.$table")
             echo "$table: $source -> $restored"
-            test "$source" -eq "$restored" || { echo "::error::$table lost rows in the restore"; exit 1; }
+            if [ "$source" -eq "$restored" ]; then icon="✅"; else icon="❌"; lost="$lost $table"; fi
+            echo "| \`$table\` | $source | $restored | $icon |" >> "$GITHUB_STEP_SUMMARY"
           done
+          # Every table is in the table above, then the step fails if one lost rows
+          [ -z "$lost" ] || { echo "::error::Rows lost in the restore:$lost"; exit 1; }
           # Smoke query on the restored data: products with their association
           test "$(count "restore_check.products p JOIN restore_check.associations a ON a.id = p.association_id")" -eq "$(count mini_ecommerce.products)"
 
