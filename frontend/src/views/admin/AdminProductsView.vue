@@ -10,8 +10,15 @@ import {
   uploadProductImage,
 } from '@/api/admin'
 import { fetchAssociations } from '@/api/associations'
+import { fetchCategories } from '@/api/categories'
 import { ApiError } from '@/api/http'
-import type { Association, ManagedProduct, Product, ProductInput } from '@/api/types'
+import type {
+  Association,
+  CategorySummary,
+  ManagedProduct,
+  Product,
+  ProductInput,
+} from '@/api/types'
 import ProductForm from '@/components/admin/ProductForm.vue'
 import VariantsEditor from '@/components/admin/VariantsEditor.vue'
 import { UiAlert, UiBadge, UiButton } from '@/components/ui'
@@ -35,6 +42,8 @@ const isManagerPage = computed(() => props.associationId != null)
 
 const products = ref<ManagedProduct[]>([])
 const associations = ref<Association[]>([])
+/** #122: offered in the form; the form still works without them. */
+const categories = ref<CategorySummary[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
@@ -70,7 +79,12 @@ async function load(): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    const [managed, all] = await Promise.all([fetchManagedProducts(), fetchAssociations()])
+    const [managed, all, kinds] = await Promise.all([
+      fetchManagedProducts(),
+      fetchAssociations(),
+      fetchCategories().catch(() => []),
+    ])
+    categories.value = kinds
     products.value = managed
     // A manager can only sell for their own association: the form has nothing to choose
     associations.value = isManagerPage.value ? all.filter((a) => a.id === props.associationId) : all
@@ -193,6 +207,7 @@ onMounted(load)
       :key="editing === 'new' ? 'new' : editing.id"
       :product="editing === 'new' ? null : editing"
       :associations="associations"
+      :categories="categories"
       :submitting="saving"
       @submit="save"
       @cancel="editing = null"

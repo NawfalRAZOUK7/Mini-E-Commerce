@@ -11,11 +11,13 @@ import {
   type Relation,
 } from 'typeorm';
 import { Association } from '../associations/association.entity';
+import { Category } from '../categories/category.entity';
 import { decimalTransformer } from '../common/decimal.transformer';
 import { ProductVariant } from './product-variant.entity';
 
 @Entity({ name: 'products' })
 @Index('IDX_products_association', ['associationId'])
+@Index('IDX_products_category', ['categoryId'])
 export class Product {
   @PrimaryGeneratedColumn()
   id: number;
@@ -33,6 +35,20 @@ export class Product {
     foreignKeyConstraintName: 'FK_products_association',
   })
   association: Relation<Association>;
+
+  /** #122: optional; when its category is deleted, the product just loses it. */
+  @Column({ name: 'category_id', type: 'int', nullable: true })
+  categoryId: number | null;
+
+  @ManyToOne(() => Category, (category) => category.products, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({
+    name: 'category_id',
+    foreignKeyConstraintName: 'FK_products_category',
+  })
+  category: Relation<Category> | null;
 
   @Column({ type: 'varchar', length: 150 })
   name: string;

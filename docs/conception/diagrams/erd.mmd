@@ -1,5 +1,6 @@
 erDiagram
     ASSOCIATIONS ||--o{ PRODUCTS : sells
+    CATEGORIES |o--o{ PRODUCTS : groups
     ASSOCIATIONS |o--o{ USERS : "is managed by"
     ASSOCIATIONS ||--o{ ORDERS : prepares
     USERS ||--o{ ORDERS : places
@@ -32,9 +33,16 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    CATEGORIES {
+        int id PK
+        varchar name UK
+        varchar slug UK
+        int position
+    }
     PRODUCTS {
         int id PK
         int association_id FK
+        int category_id FK "nullable"
         varchar name
         text description
         decimal price

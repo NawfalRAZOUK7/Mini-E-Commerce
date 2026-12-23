@@ -18,12 +18,13 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | GET | `/associations/:slug` | Public | Association details (404 if unknown or inactive) | 200 |
 | POST | `/associations` | Admin | Create an association (409 if the name or the slug is taken) | 201 |
 | PATCH | `/associations/:id` | Admin | Update it; `isActive: false` hides it and its products (BR11) | 200 |
+| GET | `/categories` | Public | Every category in the order of its `position`, each with `productCount` (its products on sale, in active associations, #122) | 200 |
 | GET | `/users` | Admin | Every account with its role and association | 200 |
 | PATCH | `/users/:id/role` | Admin | `{ role, associationId? }`; a manager needs an active association (BR11); never my own role (400) | 200 |
-| GET | `/products` | Public | One page of the active products of active associations, each with its `association` (id, name, slug, initials) and its active `variants` (id, label, priceDelta, stock). Optional `?q=` (words in the name or description), `?association=<slug>`, `?sort=name\|price_asc\|price_desc\|newest`, `?page=` (from 1), `?limit=` (1–100, default 100). The body is an array; the number of matching products is in the `X-Total-Count` header. 400 for an invalid or unknown parameter | 200 |
+| GET | `/products` | Public | One page of the active products of active associations, each with its `association` (id, name, slug, initials), its `category` (id, name, slug, or `null`) and its active `variants` (id, label, priceDelta, stock). Optional `?q=` (words in the name or description), `?association=<slug>`, `?category=<slug>`, `?sort=name\|price_asc\|price_desc\|newest`, `?page=` (from 1), `?limit=` (1–100, default 100). The body is an array; the number of matching products is in the `X-Total-Count` header. 400 for an invalid or unknown parameter | 200 |
 | GET | `/products/manage` | Admin, manager | Every product I can manage, active or not: all for an admin, those of my association for a manager (BR12) | 200 |
-| GET | `/products/:id` | Public | Product details, with its `association` | 200 |
-| POST | `/products` | Admin, manager | Create a product. Admin: `associationId` required. Manager: own association (default), 403 for another one | 201 |
+| GET | `/products/:id` | Public | Product details, with its `association` and its `category` | 200 |
+| POST | `/products` | Admin, manager | Create a product, with an optional `categoryId` (400 if the category does not exist; `PATCH` takes it too, `null` removes it). Admin: `associationId` required. Manager: own association (default), 403 for another one | 201 |
 | PATCH | `/products/:id` | Admin, manager | Update a product (only the fields sent; `isActive: true` reactivates it). Manager: own association only, 403 otherwise | 200 |
 | DELETE | `/products/:id` | Admin, manager | Deactivate a product. Manager: own association only, 403 otherwise | 204 |
 | POST | `/products/:id/image` | Admin, manager | Upload the product photo (multipart field `image`): JPEG, PNG or WebP checked by its bytes, 2 MB max (413 above, 400 for another type). Sets `imageUrl` to `/api/uploads/<uuid>.<ext>` and removes the previous photo. Manager: own association only | 201 |

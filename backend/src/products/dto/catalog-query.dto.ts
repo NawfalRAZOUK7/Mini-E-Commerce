@@ -25,7 +25,7 @@ const trimmed = Transform(({ value }: { value: unknown }) =>
 );
 
 /**
- * Query of GET /api/products (#86): ?q=&association=&sort=&page=&limit=
+ * Query of GET /api/products (#86): ?q=&association=&category=&sort=&page=&limit=
  * Every parameter is optional; unknown ones are refused (400).
  */
 export class CatalogQueryDto {
@@ -42,6 +42,13 @@ export class CatalogQueryDto {
   @IsString()
   @MaxLength(100)
   association?: string;
+
+  /** Slug of one category (#122). */
+  @IsOptional()
+  @trimmed
+  @IsString()
+  @MaxLength(60)
+  category?: string;
 
   @IsOptional()
   @IsIn(CATALOG_SORTS)

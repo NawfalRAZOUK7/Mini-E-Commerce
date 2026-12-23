@@ -83,6 +83,18 @@ export interface VariantInput {
   priceDelta: number
 }
 
+/** #122: a kind of product (clothes, goodies, tickets...). */
+export interface CategorySummary {
+  id: number
+  name: string
+  slug: string
+}
+
+/** In the list of categories, with the number of products on sale. */
+export interface Category extends CategorySummary {
+  productCount: number
+}
+
 export interface Product {
   id: number
   name: string
@@ -91,6 +103,8 @@ export interface Product {
   stock: number
   imageUrl: string | null
   association: AssociationSummary
+  /** #122: null or missing for a product without a category. */
+  category?: CategorySummary | null
   /** Active variants (#118); empty or missing for a product without sizes. */
   variants?: Variant[]
 }
@@ -153,6 +167,8 @@ export interface ProductInput {
   stock: number
   imageUrl: string | null
   associationId: number
+  /** #122: null for no category. */
+  categoryId: number | null
 }
 
 /** Error body sent by NestJS (validation errors put one message per field in an array). */

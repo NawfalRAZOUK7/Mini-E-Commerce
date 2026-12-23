@@ -13,11 +13,17 @@ import {
 } from '@/api/admin'
 import { ApiError } from '@/api/http'
 import { fetchAssociations } from '@/api/associations'
+import type { fetchCategories } from '@/api/categories'
 import type { Association, ManagedProduct } from '@/api/types'
 import AdminProductsView from '../AdminProductsView.vue'
 
 vi.mock('@/api/associations', () => ({
   fetchAssociations: vi.fn<typeof fetchAssociations>(),
+}))
+vi.mock('@/api/categories', () => ({
+  fetchCategories: vi
+    .fn<typeof fetchCategories>()
+    .mockResolvedValue([{ id: 1, name: 'Vêtements', slug: 'vetements', productCount: 3 }]),
 }))
 vi.mock('@/api/admin', () => ({
   fetchManagedProducts: vi.fn<typeof fetchManagedProducts>(),
@@ -109,6 +115,7 @@ describe('AdminProductsView', () => {
       stock: 30,
       imageUrl: null,
       associationId: 2,
+      categoryId: null,
     })
     expect(wrapper.text()).toContain('« Gourde » a été ajouté.')
     expect(wrapper.find('form').exists()).toBe(false)

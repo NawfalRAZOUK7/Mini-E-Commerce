@@ -46,7 +46,7 @@ export class ProductsController {
   ) {}
 
   /**
-   * GET /api/products?q=&association=&sort=&page=&limit= -> 200 one page of
+   * GET /api/products?q=&association=&category=&sort=&page=&limit= -> 200 one page of
    * active products | 400 invalid parameter (#86). The body stays a plain
    * array; the number of matching products is in the X-Total-Count header.
    */

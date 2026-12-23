@@ -50,6 +50,12 @@ export class UpdateProductDto {
   @Min(1)
   associationId?: number;
 
+  /** #122: another category, or null to remove it. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  categoryId?: number | null;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)

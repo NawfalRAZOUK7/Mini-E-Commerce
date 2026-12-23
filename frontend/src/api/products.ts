@@ -13,12 +13,14 @@ export type CatalogSort = 'name' | 'price_asc' | 'price_desc' | 'newest'
 export interface CatalogQuery {
   q?: string
   association?: string
+  /** #122: slug of one category. */
+  category?: string
   sort?: CatalogSort
   page?: number
   limit?: number
 }
 
-/** GET /api/products?q=&association=&sort=&page=&limit= (#86): one page and the total. */
+/** GET /api/products?q=&association=&category=&sort=&page=&limit= (#86): one page and the total. */
 export function fetchCatalog(query: CatalogQuery): Promise<Page<Product>> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {

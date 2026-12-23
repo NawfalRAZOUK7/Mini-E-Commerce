@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 
-import type { Association, Product, ProductInput } from '@/api/types'
+import type { Association, CategorySummary, Product, ProductInput } from '@/api/types'
 
 const props = defineProps<{
   /** Product to edit; none to create a new one. */
   product?: Product | null
   /** Associations that can sell the product (choice shown in the form). */
   associations: Association[]
+  /** #122: categories the product can be put in (optional choice). */
+  categories?: CategorySummary[]
   submitting?: boolean
 }>()
 
@@ -67,6 +69,8 @@ const form = reactive({
   associationId:
     props.product?.association.id ??
     (props.associations.length === 1 ? props.associations[0]!.id : ''),
+  // #122: '' = no category
+  categoryId: props.product?.category?.id ?? ('' as number | ''),
 })
 const problem = ref<string | null>(null)
 
@@ -94,6 +98,7 @@ function validate(): ProductInput | string {
     stock,
     imageUrl: form.imageUrl.trim() || null,
     associationId: Number(form.associationId),
+    categoryId: form.categoryId === '' ? null : Number(form.categoryId),
   }
 }
 
@@ -129,6 +134,16 @@ function submit(): void {
         <option value="" disabled>Choisir une association</option>
         <option v-for="association in associations" :key="association.id" :value="association.id">
           {{ association.name }}
+        </option>
+      </select>
+    </label>
+
+    <label class="field">
+      Catégorie
+      <select v-model="form.categoryId" name="categoryId">
+        <option value="">Sans catégorie</option>
+        <option v-for="category in categories ?? []" :key="category.id" :value="category.id">
+          {{ category.name }}
         </option>
       </select>
     </label>

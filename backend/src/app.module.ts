@@ -7,6 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AccountModule } from './account/account.module';
 import { AssociationsModule } from './associations/associations.module';
+import { CategoriesModule } from './categories/categories.module';
 import { AuthModule } from './auth/auth.module';
 import { rateLimitOptions } from './auth/rate-limit';
 import { buildDataSourceOptions } from './database/database.config';
@@ -38,6 +39,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     AuthModule,
     AssociationsModule,
+    CategoriesModule,
     ProductsModule,
     OrdersModule,
     AccountModule,

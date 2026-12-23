@@ -3,9 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 
 import { fetchAssociations } from '@/api/associations'
+import { fetchCategories } from '@/api/categories'
 import { ApiError } from '@/api/http'
 import { fetchCatalog, type CatalogSort } from '@/api/products'
-import type { Association, Product } from '@/api/types'
+import type { Association, Category, Product } from '@/api/types'
 import ProductCard from '@/components/ProductCard.vue'
 import { UiButton, UiChip, UiSelect } from '@/components/ui'
 
@@ -27,6 +28,8 @@ const router = useRouter()
 const products = ref<Product[]>([])
 const total = ref(0)
 const associations = ref<Association[]>([])
+/** #122: only the categories that have products on sale are offered as filters. */
+const categories = ref<Category[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -37,6 +40,7 @@ function text(name: string): string {
 }
 const q = computed(() => text('q').trim())
 const selected = computed(() => text('association') || null)
+const selectedCategory = computed(() => text('category') || null)
 const sort = computed<CatalogSort>(() => {
   const value = text('sort')
   return SORTS.some((s) => s.value === value) ? (value as CatalogSort) : 'name'
@@ -46,7 +50,9 @@ const page = computed(() => {
   return Number.isInteger(value) && value > 1 ? value : 1
 })
 const pages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
-const filtered = computed(() => q.value !== '' || selected.value !== null)
+const filtered = computed(
+  () => q.value !== '' || selected.value !== null || selectedCategory.value !== null,
+)
 
 /** Changes some filters; any change but the page itself starts again at page 1. */
 function update(changes: Record<string, string | number | null>): void {
@@ -79,7 +85,7 @@ const sortModel = computed({
 function clearFilters(): void {
   clearTimeout(searchTimer)
   searchText.value = ''
-  update({ q: null, association: null })
+  update({ q: null, association: null, category: null })
 }
 
 function goTo(target: number): void {
@@ -97,6 +103,7 @@ async function load(): Promise<void> {
     const result = await fetchCatalog({
       q: q.value || undefined,
       association: selected.value ?? undefined,
+      category: selectedCategory.value ?? undefined,
       sort: sort.value === 'name' ? undefined : sort.value,
       page: page.value,
       limit: PAGE_SIZE,
@@ -113,13 +120,16 @@ async function load(): Promise<void> {
   }
 }
 
-watch([q, selected, sort, page], load, { immediate: true })
+watch([q, selected, selectedCategory, sort, page], load, { immediate: true })
 
 onMounted(async () => {
-  try {
-    associations.value = await fetchAssociations()
-  } catch {
-    // Without the list, the catalog still works: no association chips
+  // Without one of the lists, the catalog still works: no chips for it
+  const [listed, kinds] = await Promise.allSettled([fetchAssociations(), fetchCategories()])
+  if (listed.status === 'fulfilled') associations.value = listed.value
+  if (kinds.status === 'fulfilled') {
+    categories.value = kinds.value.filter(
+      (c) => c.productCount > 0 || c.slug === selectedCategory.value,
+    )
   }
 })
 </script>
@@ -169,6 +179,25 @@ onMounted(async () => {
         @update:selected="update({ association: association.slug })"
       >
         {{ association.name }}
+      </UiChip>
+    </div>
+
+    <div
+      v-if="categories.length > 1"
+      class="filters"
+      role="group"
+      aria-label="Filtrer par catégorie"
+    >
+      <UiChip :selected="selectedCategory === null" @update:selected="update({ category: null })">
+        Tout
+      </UiChip>
+      <UiChip
+        v-for="category in categories"
+        :key="category.slug"
+        :selected="selectedCategory === category.slug"
+        @update:selected="update({ category: category.slug })"
+      >
+        {{ category.name }}
       </UiChip>
     </div>
 
