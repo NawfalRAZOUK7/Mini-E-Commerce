@@ -158,8 +158,14 @@ The same product sent twice is merged into one line. Totals are computed in cent
 
 ```bash
 cd backend
-npm test          # unit tests (Jest)
+npm test          # unit tests (Jest), no database needed
+npm run test:e2e  # integration tests: the whole API on a real MySQL (supertest)
 ```
+
+The integration tests (`backend/test/`) need a migrated and seeded database, for example the
+one of Docker Compose (`docker compose up -d db`, then `npm run migration:run` and `npm run seed`
+with the `.env` of `backend/`). They create their own customers and orders, so they can run
+again on the same database. The CI runs them on a throwaway MySQL (job "Database").
 
 Same checks as the CI, to run before pushing:
 
