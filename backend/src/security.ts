@@ -1,0 +1,47 @@
+import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
+import type { HelmetOptions } from 'helmet';
+
+/**
+ * #111: security headers of the API. Its answers are JSON or files, never pages:
+ * a strict Content Security Policy that loads nothing, no framing, no sniffing.
+ * The headers of the site itself (HTML, scripts) are set by Nginx.
+ */
+export const HELMET_OPTIONS: HelmetOptions = {
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'none'"],
+    },
+  },
+  // Photos and files of the API are read by the site of the same origin only
+  crossOriginResourcePolicy: { policy: 'same-origin' },
+  // Same as the site (Nginx): never shown in a frame
+  frameguard: { action: 'deny' },
+};
+
+/** The site itself, through Nginx (Docker), and Vite in development. */
+const DEFAULT_ORIGINS = 'http://localhost:8081,http://localhost:5173';
+
+/**
+ * #111: CORS limited to the frontend origins (CORS_ORIGINS, comma separated).
+ * The site calls the API on the same origin, so another site cannot call it
+ * from a browser. Headers the frontend reads are exposed.
+ */
+export function corsOptions(
+  get: (key: string) => string | undefined,
+): CorsOptions {
+  const origins = (get('CORS_ORIGINS') ?? DEFAULT_ORIGINS)
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return {
+    origin: origins,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'Accept'],
+    exposedHeaders: ['X-Total-Count', 'Retry-After', 'Content-Disposition'],
+    maxAge: 600,
+  };
+}
