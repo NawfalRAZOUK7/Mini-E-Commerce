@@ -49,6 +49,7 @@ jobs:
               - 'frontend/**'
               - 'docker/**'
               - 'docker-compose*.yml'
+              - 'scripts/ci/smoke/**'
               - '.github/workflows/docker.yml'
 
   images:
