@@ -233,5 +233,9 @@ Other automation:
   building ([runbook](docs/runbook.md#run-a-release)).
 - **Mirror** ([`mirror.yml`](.github/workflows/mirror.yml)): every push to GitHub is replicated to GitLab.
   GitHub is the source of truth: never push to GitLab directly.
-- **Dependabot** ([`dependabot.yml`](.github/dependabot.yml)): weekly update PRs for npm packages,
-  Docker base images and GitHub Actions.
+- **Dependency updates** ([`dependabot.yml`](.github/dependabot.yml), #157): every Monday morning, Dependabot
+  opens one grouped PR per ecosystem (npm backend and frontend, Dockerfile base images, images of
+  `docker-compose.yml`, GitHub Actions) for the minor and patch updates of releases at least 7 days old;
+  security updates come at once, a major update gets its own PR. The minor and patch PRs are merged by
+  themselves once `CI OK` is green ([`dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml));
+  a major update waits for a review.
