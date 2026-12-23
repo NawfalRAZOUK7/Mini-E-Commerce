@@ -1,0 +1,79 @@
+name: Bug report
+description: Something does not work as it should
+title: 'Bug: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. Never paste a password, a token or a secret of the `.env`:
+        replace it with `***`.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of the project
+      options:
+        - Shop (customer pages)
+        - Back office (manager, admin)
+        - API (backend)
+        - Database, migrations, seeds
+        - Docker, CI or monitoring
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and the error message if there is one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: From a fresh `docker compose up`, which account, which page, which clicks.
+      placeholder: |
+        1. Log in as manager@mini-ecommerce.local
+        2. Open "Commandes"
+        3. Click "Marquer prête" on an order
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: input
+    id: request-id
+    attributes:
+      label: Request id (optional)
+      description: >-
+        For an API error: the X-Request-Id header of the answer (browser developer tools,
+        Network tab). It finds the request in the logs of the backend (docs/runbook.md, Logs).
+      placeholder: 3f2c9a0e8b1d4c7f9e6a5b4c3d2e1f0a
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where
+      options:
+        - Docker Compose (docker compose up)
+        - Development mode (npm run start:dev / npm run dev)
+        - Published images of a release (docker-compose.release.yml)
+        - CI (GitHub Actions)
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: The lines around the error, for example `docker compose logs backend --tail 50`.
+      render: shell
