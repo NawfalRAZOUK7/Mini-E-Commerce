@@ -1,34 +1,105 @@
-# Dependabot opens pull requests to keep dependencies up to date.
-# Every one of them goes through the CI before it can be merged.
+# Dependabot keeps every dependency up to date (#157), without manual work and not on
+# every push:
+# - version updates once a week, on Monday morning, and only for releases at least
+#   7 days old (a release broken or hijacked on its first days is skipped);
+# - security updates as soon as an advisory is published (no waiting time);
+# - one grouped PR per ecosystem for the minor and patch updates, one for the security
+#   updates; a major update gets its own PR.
+# Every PR goes through the CI. Minor and patch updates are merged by themselves once
+# "CI OK" is green (dependabot-auto-merge.yml); major updates wait for a review.
+# PR titles follow the Conventional Commits format checked by the Audit workflow.
 version: 2
+
 updates:
   - package-ecosystem: npm
     directory: /backend
     schedule:
       interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      prefix-development: chore
+      include: scope
     groups:
-      # One PR for all minor and patch updates instead of one per package
       minor-and-patch:
         update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ['*']
 
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      prefix-development: chore
+      include: scope
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ['*']
 
   # Base images of the Dockerfiles (node, nginx)
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule:
       interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
 
-  # Versions of the actions used in .github/workflows
-  - package-ecosystem: github-actions
+  # Images run by docker-compose.yml (mysql, mailpit, prometheus, grafana)
+  - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Versions of the actions used by the workflows and the composite actions
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/*]
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
