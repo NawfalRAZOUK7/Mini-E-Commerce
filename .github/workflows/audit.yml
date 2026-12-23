@@ -1,0 +1,126 @@
+# Audit: dependencies, secrets and pull request title (#156).
+# Runs on its own on every PR and push to main; "CI OK" (ci.yml) waits for its result.
+
+name: Audit
+
+on:
+  pull_request:
+    branches: [main]
+    # "edited": a new title is checked again
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      npm: ${{ github.event_name != 'pull_request' || steps.filter.outputs.npm == 'true' }}
+    steps:
+      - name: Did a backend or frontend dependency change?
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            npm:
+              - 'backend/**'
+              - 'frontend/**'
+              - '.github/workflows/audit.yml'
+
+  npm-audit:
+    name: npm audit ${{ matrix.app }} (production)
+    needs: changes
+    if: needs.changes.outputs.npm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # Full report, never blocking: accepted findings stay visible (see D8)
+      - name: Report all known vulnerabilities
+        run: npm audit --omit=dev || true
+
+      - name: Fail on CRITICAL vulnerabilities
+        run: npm audit --omit=dev --audit-level=critical
+
+  # A PR may not add a dependency with a known HIGH or CRITICAL vulnerability
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Review the dependencies added or updated by this PR
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
+  # #111: no secret in the code, on every PR and push (whole history)
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the whole history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        env:
+          VERSION: 8.28.0
+        run: |
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz" \
+            | tar -xz gitleaks
+      - name: Scan every commit (checked findings are in .gitleaksignore)
+        run: ./gitleaks git . --redact --no-banner --verbose
+
+  # Same format as the commits: "type(scope): description" (Conventional Commits)
+  pr-title:
+    name: PR title (Conventional Commits)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the title of the pull request
+        env:
+          # Through an environment variable: the title is never run as code
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+          if [[ "$TITLE" =~ ^($types)(\([a-z0-9./-]+\))?!?:\ [^[:space:]].{2,}$ ]]; then
+            echo "OK: $TITLE"
+          else
+            echo "::error::The title must look like \"type(scope): description\", with type one of: ${types//|/, }"
+            echo "Got: $TITLE"
+            exit 1
+          fi

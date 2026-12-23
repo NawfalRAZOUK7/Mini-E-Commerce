@@ -1,22 +1,60 @@
-# Docker images: build (with a layer cache), Trivy scan, then the whole stack and its smoke tests.
-# Called by ci.yml on every change, and by security.yml every night (scan only).
+# Docker: both images built (layer cache), scanned with Trivy, then the whole stack
+# started and smoke-tested (#156). Runs on its own on every PR and push to main, without
+# waiting for the other workflows; "CI OK" (ci.yml) waits for its result.
+# Also called by nightly.yml every night, scan only (scan-only: true).
 
 name: Docker
 
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
   workflow_call:
     inputs:
-      smoke-tests:
-        description: Start the stack and run the smoke tests after the scan
+      scan-only:
+        description: Build and scan the images, without starting the stack
         type: boolean
-        default: true
+        default: false
+
+# The nightly scan (event "schedule") never cancels the run of a merge on main
+concurrency:
+  group: docker-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ github.event_name != 'pull_request' || steps.filter.outputs.docker == 'true' }}
+    steps:
+      - name: Did an image or the stack change?
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            docker:
+              - 'backend/**'
+              - 'db/**'
+              - 'frontend/**'
+              - 'docker/**'
+              - 'docker-compose*.yml'
+              - '.github/workflows/docker.yml'
+
   images:
-    name: Build, scan${{ inputs.smoke-tests && ' and smoke-test' || '' }}
+    name: Build, scan${{ !inputs.scan-only && ' and smoke-test' || '' }}
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -92,11 +130,11 @@ jobs:
           test -z "$failed"
 
       - name: Start the stack and wait until every service is healthy
-        if: inputs.smoke-tests
+        if: ${{ !inputs.scan-only }}
         run: docker compose up -d --no-build --wait --wait-timeout 180
 
       - name: Smoke tests
-        if: inputs.smoke-tests
+        if: ${{ !inputs.scan-only }}
         run: |
           set -euo pipefail
           api=http://localhost:3000/api
@@ -333,9 +371,9 @@ jobs:
           echo "All smoke tests passed"
 
       - name: Show the container logs (on failure)
-        if: failure() && inputs.smoke-tests
+        if: failure() && !inputs.scan-only
         run: docker compose logs
 
       - name: Stop the stack
-        if: always() && inputs.smoke-tests
+        if: always() && !inputs.scan-only
         run: docker compose down -v

@@ -179,37 +179,39 @@ cd frontend && npm run lint:check && npm run format:check && npm run type-check 
 
 ## Continuous integration
 
-GitHub Actions runs on every pull request to `main` and every push to `main`.
-[`ci.yml`](.github/workflows/ci.yml) only decides what runs; each part is a reusable workflow:
+GitHub Actions runs on every pull request to `main` and every push to `main`. Each part is its
+own workflow, with its own runs and history, and all of them start at the same time (#156):
 
 ```
-changes ──┬─► backend ──┐
-          ├─► database ─┼─► docker ──┬─► CI OK ─► report-to-gitlab
-          ├─► frontend ─┘            │
-          └─► audit ─────────────────┘
+pull request ─┬─► Backend    Changes → Quality │ Unit tests │ Build
+              ├─► Frontend   Changes → Quality │ Unit tests │ Build
+              ├─► Database   Changes → Migrations │ Integration tests │ Backup and restore
+              ├─► Docker     Changes → Build, Trivy scan, smoke tests
+              ├─► Audit      npm audit │ Dependency review │ Secret scan │ PR title
+              └─► CI ─────── CI OK: waits for the five above ──► report to GitLab
 ```
 
-| Job | Workflow | Checks |
-|---|---|---|
-| `changes` | `ci.yml` | Which folders the pull request touches (`backend/`, `db/`, `frontend/`, Docker files) |
-| `backend` | [`_backend.yml`](.github/workflows/_backend.yml) | Lint, formatting, unit tests with a coverage threshold, build (NestJS + `/db`) |
-| `database` | [`_database.yml`](.github/workflows/_database.yml) | On a fresh MySQL: migrations apply, entities match the schema, `down()` works, seeds are idempotent, API integration tests, backup and restore |
-| `frontend` | [`_frontend.yml`](.github/workflows/_frontend.yml) | Lint, formatting, type-check, unit tests (Vitest), build |
-| `audit` | [`_audit.yml`](.github/workflows/_audit.yml) | `npm audit` on production dependencies (fails on critical vulnerabilities) |
-| `docker` | [`_docker.yml`](.github/workflows/_docker.yml) | Builds both images with a layer cache, scans them with Trivy, starts the whole stack and runs smoke tests |
-| `CI OK` | `ci.yml` | The only required check: green when every part that had to run succeeded |
-| `report-to-gitlab` | `ci.yml` | Publishes every job result as a commit status on the GitLab mirror |
+| Workflow | Jobs |
+|---|---|
+| [Backend](.github/workflows/backend.yml) | Lint and formatting · unit tests with a coverage threshold · build (NestJS + `/db`) |
+| [Frontend](.github/workflows/frontend.yml) | Lint, formatting and type-check · unit tests (Vitest) · build |
+| [Database](.github/workflows/database.yml) | Three jobs, each on its own MySQL: migrations (schema matches the entities, `down()` works, seeds idempotent) · API integration tests · backup and restore |
+| [Docker](.github/workflows/docker.yml) | Both images with a layer cache, Trivy scan, then the whole stack and its smoke tests |
+| [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · PR title in the Conventional Commits format |
+| [CI](.github/workflows/ci.yml) | **CI OK**, the only check required by the branch ruleset: waits until the five workflows have finished for the commit, green only if all five are; then reports every result to GitLab |
 
-Speed (D16):
-- on a pull request, only the parts touched by the change run: a frontend-only PR skips the backend
-  and the database, a docs-only PR runs nothing; on `main` and when started by hand, everything runs;
-- a new push cancels the run of the same branch that became useless;
-- Docker layers are cached between runs (GitHub Actions cache), so unchanged layers are not rebuilt;
+Speed (D16, D30):
+- the five workflows run in parallel; inside each one, the jobs run in parallel too;
+- on a pull request, a workflow whose files did not change skips its jobs (and still succeeds):
+  a frontend-only PR does not build the backend, a docs-only PR builds nothing;
+- a new push cancels the runs of the same branch that became useless;
+- npm packages and Docker layers are cached between runs;
 - pull requests are merged with GitHub auto-merge, as soon as `CI OK` is green.
 
 Other automation:
-- **Security** ([`security.yml`](.github/workflows/security.yml)): CodeQL analysis of the code and the workflows,
-  and every night the Docker images are rebuilt and scanned again with Trivy.
+- **Security** ([`security.yml`](.github/workflows/security.yml)): CodeQL analysis of the code and the workflows.
+- **Nightly** ([`nightly.yml`](.github/workflows/nightly.yml)): every night the Docker images are rebuilt and
+  scanned again with Trivy, so a vulnerability published after the last merge is still found.
 - **Release images** ([`release.yml`](.github/workflows/release.yml)), the CD: when a GitHub release
   is published, the backend and frontend images are built from its tag, scanned with Trivy and pushed
   to GitHub Container Registry (`ghcr.io/nawfalrazouk7/mini-ecommerce-backend:0.8.0`, also `0.8` and

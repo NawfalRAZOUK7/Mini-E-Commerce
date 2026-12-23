@@ -1,17 +1,19 @@
-# Continuous integration: runs on every pull request to main and every push to main.
-# This file only decides WHAT runs; each part lives in its own reusable workflow:
-#   _backend.yml  _frontend.yml  _database.yml  _audit.yml  _docker.yml
-# On a pull request, only the parts touched by the change run (a docs-only PR runs nothing).
-# On main (after a merge) and when started by hand, everything runs.
-# The branch protection requires one check only: "CI OK".
+# CI OK (#156): the only check required by the branch ruleset.
+# Backend, Frontend, Database, Docker and Audit run on their own, in parallel, each with
+# its own runs and history. This workflow starts with them, waits until all five have
+# finished for the commit (scripts/ci/ci-ok.sh), then is green only if all five are.
+# It also reports every result to the GitLab mirror.
 
 name: CI
 
 on:
   pull_request:
     branches: [main]
+    # "edited": Audit checks the PR title again, so the result is read again too
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
+  # After re-running a failed workflow by hand, re-run this one to update CI OK
   workflow_dispatch:
 
 # A new push on the same branch or PR cancels the run that became useless
@@ -23,116 +25,38 @@ permissions:
   contents: read
 
 jobs:
-  changes:
-    name: Changed parts
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read # list the files of the PR
-    outputs:
-      backend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.ci == 'true' }}
-      frontend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.frontend == 'true' || steps.filter.outputs.ci == 'true' }}
-      docker: ${{ github.event_name != 'pull_request' || steps.filter.outputs.docker == 'true' || steps.filter.outputs.ci == 'true' }}
-    steps:
-      - name: Find the changed parts
-        if: github.event_name == 'pull_request'
-        id: filter
-        uses: dorny/paths-filter@v4
-        with:
-          filters: |
-            backend:
-              - 'backend/**'
-              - 'db/**'
-            frontend:
-              - 'frontend/**'
-            docker:
-              - 'backend/**'
-              - 'db/**'
-              - 'frontend/**'
-              - 'docker/**'
-              - 'docker-compose.yml'
-            ci:
-              - '.github/workflows/**'
-              - '.node-version'
-
-  backend:
-    name: Backend
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    uses: ./.github/workflows/_backend.yml
-
-  database:
-    name: Database
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    uses: ./.github/workflows/_database.yml
-
-  frontend:
-    name: Frontend
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
-    uses: ./.github/workflows/_frontend.yml
-
-  audit:
-    name: Dependencies audit
-    needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
-    uses: ./.github/workflows/_audit.yml
-
-  docker:
-    name: Docker
-    # Only build images from code that passed every check. "!failure()" instead of the
-    # default "success()": a part that was skipped (not changed) must not stop Docker.
-    needs: [changes, backend, database, frontend]
-    if: ${{ !failure() && !cancelled() && needs.changes.outputs.docker == 'true' }}
-    uses: ./.github/workflows/_docker.yml
-
-  # #111: no secret in the code, on every PR and push (whole history)
-  secrets:
-    name: Secret scan (gitleaks)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out the whole history
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install gitleaks
-        env:
-          VERSION: 8.28.0
-        run: |
-          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz" \
-            | tar -xz gitleaks
-      - name: Scan every commit (checked findings are in .gitleaksignore)
-        run: ./gitleaks git . --redact --no-banner --verbose
-
   ci-ok:
     name: CI OK
-    # The only check required by the branch protection: green when every part that had
-    # to run succeeded. Skipped parts count as success, failed or cancelled ones do not.
-    needs: [changes, secrets, backend, database, frontend, audit, docker]
-    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Docker (build, scan, smoke tests) is the longest workflow
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read # read the runs of the other workflows
+    outputs:
+      results: ${{ steps.wait.outputs.results }}
     steps:
-      - name: Check the result of every part
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+
+      - name: Wait for Backend, Frontend, Database, Docker and Audit
+        id: wait
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
-        run: |
-          echo "Results: $RESULTS"
-          if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
-            echo "::error::At least one part of the CI failed or was cancelled"
-            exit 1
-          fi
-          echo "Every part that had to run succeeded"
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # On a PR, the other workflows run on the head commit of the branch
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Started by hand: take the last runs of the commit, whatever started them
+          EVENT: ${{ github.event_name != 'workflow_dispatch' && github.event_name || '' }}
+        run: bash scripts/ci/ci-ok.sh
 
   report-to-gitlab:
     name: Report results to GitLab
     # Runs even when a job failed: that is exactly when the report matters.
     # Dependabot runs get no repository secrets, so they are skipped.
-    needs: [secrets, backend, database, frontend, audit, docker, ci-ok]
+    needs: ci-ok
     if: always() && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -145,12 +69,8 @@ jobs:
       SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       REF: ${{ github.head_ref || github.ref_name }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      RESULT_SECRETS: ${{ needs.secrets.result }}
-      RESULT_BACKEND: ${{ needs.backend.result }}
-      RESULT_DATABASE: ${{ needs.database.result }}
-      RESULT_FRONTEND: ${{ needs.frontend.result }}
-      RESULT_AUDIT: ${{ needs.audit.result }}
-      RESULT_DOCKER: ${{ needs.docker.result }}
+      # One "name<TAB>conclusion<TAB>url" line per workflow (empty if CI OK timed out)
+      RESULTS: ${{ needs.ci-ok.outputs.results }}
       RESULT_CI_OK: ${{ needs.ci-ok.result }}
     steps:
       - name: Send one commit status per job
@@ -179,10 +99,10 @@ jobs:
           fi
 
           report() {
-            local job=$1 result=$2 state
+            local job=$1 result=$2 url=$3 state
             case "$result" in
               success) state=success ;;
-              failure) state=failed ;;
+              failure|timed_out|startup_failure|action_required) state=failed ;;
               cancelled) state=canceled ;;
               *) state=skipped ;;
             esac
@@ -190,15 +110,13 @@ jobs:
               --data-urlencode "state=$state" \
               --data-urlencode "name=github/$job" \
               --data-urlencode "ref=$REF" \
-              --data-urlencode "target_url=$RUN_URL" \
+              --data-urlencode "target_url=$url" \
               --data-urlencode "description=GitHub Actions: $result"
             echo "github/$job: $result -> $state"
           }
 
-          report secrets "$RESULT_SECRETS"
-          report backend "$RESULT_BACKEND"
-          report database "$RESULT_DATABASE"
-          report frontend "$RESULT_FRONTEND"
-          report audit "$RESULT_AUDIT"
-          report docker "$RESULT_DOCKER"
-          report ci-ok "$RESULT_CI_OK"
+          while IFS=$'\t' read -r workflow result url; do
+            [ -n "$workflow" ] || continue
+            report "${workflow,,}" "$result" "$url"
+          done <<< "$RESULTS"
+          report ci-ok "$RESULT_CI_OK" "$RUN_URL"

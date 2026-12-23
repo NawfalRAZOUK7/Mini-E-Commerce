@@ -1,0 +1,110 @@
+# Backend: quality, unit tests and build of the NestJS API (#156).
+# Runs on its own on every PR and push to main; "CI OK" (ci.yml) waits for its result.
+# On a PR that does not touch the backend, its jobs are skipped (the run still succeeds).
+
+name: Backend
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push on the same branch or PR cancels the run that became useless
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # list the files of the PR
+    outputs:
+      run: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true' }}
+    steps:
+      - name: Did the backend change?
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'db/**'
+              - '.node-version'
+              - '.github/workflows/backend.yml'
+              - '.github/actions/**'
+
+  quality:
+    name: Quality (lint, format)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up the backend
+        uses: ./.github/actions/setup-node-app
+        with:
+          directory: backend
+      - name: Lint (oxlint, type-aware)
+        run: npm run lint
+      - name: Check formatting (Prettier)
+        run: npm run format:check
+
+  unit-tests:
+    name: Unit tests
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up the backend
+        uses: ./.github/actions/setup-node-app
+        with:
+          directory: backend
+      - name: Unit tests with coverage (Jest, threshold in jest.config.ts)
+        run: npm run test:cov -- --ci
+      - name: Upload the coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage
+          retention-days: 7
+
+  build:
+    name: Build
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up the backend
+        uses: ./.github/actions/setup-node-app
+        with:
+          directory: backend
+      - name: Build (NestJS + /db)
+        run: npm run build

@@ -1,0 +1,27 @@
+# The backend built, then the MySQL service of the job migrated and seeded.
+# Needs the DB_* and SEED_* variables of database.yml (after actions/checkout).
+name: Set up the database
+description: Build the backend, apply the migrations and run the seeds on the job's MySQL
+
+runs:
+  using: composite
+  steps:
+    - name: Set up the backend
+      uses: ./.github/actions/setup-node-app
+      with:
+        directory: backend
+
+    - name: Build (NestJS + /db)
+      shell: bash
+      working-directory: backend
+      run: npm run build
+
+    - name: Apply the migrations
+      shell: bash
+      working-directory: backend
+      run: npm run migration:run:prod
+
+    - name: Run the seeds
+      shell: bash
+      working-directory: backend
+      run: npm run seed:prod

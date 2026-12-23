@@ -3,6 +3,18 @@
 Operations on the Docker Compose stack: what to do, and how to check it worked.
 Commands are run from the root of the repository (PowerShell or bash).
 
+## The CI failed (#156)
+
+The pull request shows **CI OK** in red. Open it: its summary lists the five workflows with
+their result and a link to each run.
+
+1. Open the red workflow (Backend, Frontend, Database, Docker or Audit), then its red job and step.
+2. Fix the problem and push: every workflow and CI OK run again.
+3. If the failure was temporary (a network error, a registry down), re-run the red workflow
+   ("Re-run failed jobs"), then re-run **CI** too: CI OK reads the results only once per run.
+
+The PR title is checked by Audit: renaming the PR runs Audit and CI OK again by itself.
+
 ## Logs (#95)
 
 With `LOG_FORMAT=json` (the default in Docker Compose), the backend writes one JSON line per
