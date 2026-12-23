@@ -22,6 +22,29 @@ export const HELMET_OPTIONS: HelmetOptions = {
   frameguard: { action: 'deny' },
 };
 
+/**
+ * #93: the Swagger UI page is an HTML page with its own scripts, styles and
+ * images (served by the API): it needs a policy that lets them load.
+ */
+export const DOCS_HELMET_OPTIONS: HelmetOptions = {
+  ...HELMET_OPTIONS,
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      // Swagger UI writes inline styles
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+    },
+  },
+};
+
 /** The site itself, through Nginx (Docker), and Vite in development. */
 const DEFAULT_ORIGINS = 'http://localhost:8081,http://localhost:5173';
 

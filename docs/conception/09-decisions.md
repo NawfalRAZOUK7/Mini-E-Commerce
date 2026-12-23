@@ -159,3 +159,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: the site and the API do not need the same policy; the strictest one for each. The browser test of every page (with the QR codes, the photo preview and the dark theme) showed no blocked resource. A secret found after the merge is already public: it must be stopped before.
 - **Consequence**: a new external resource (a CDN font, an analytics script) must be added to the policy on purpose. `server_tokens off` hides the Nginx version.
 
+### D25 — API documentation generated from the code (Swagger)
+
+- **Context**: the frontend, the tests and the course reviewers need an up-to-date list of the routes, their bodies, their errors and who may call them (#93).
+- **Decision**: `@nestjs/swagger` builds the OpenAPI document when the backend starts: the Nest CLI plugin reads the DTOs (with their `class-validator` rules) and the comment above each route, which becomes its summary. Swagger UI is served on `/api/docs`, the document on `/api/docs/openapi.json`. Every route asks for the JWT ("Authorize" button), except the ones marked `@Public()`, which now also remove the lock in the documentation. `SWAGGER_ENABLED=false` hides it.
+- **Why**: a document written by hand (or a Postman collection) goes out of date at the first change; generated from the code, it cannot. The CI smoke test checks it is served and that public and protected routes are marked correctly.
+- **Consequence**: the documentation page gets its own Content Security Policy (`'unsafe-inline'` styles, needed by Swagger UI), only on `/api/docs`; the rest of the API keeps `default-src 'none'`. The response bodies are not all described (entities returned as is), the request bodies and parameters are.
+
