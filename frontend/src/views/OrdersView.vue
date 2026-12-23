@@ -12,6 +12,7 @@ import { STATUS_LABELS } from '@/utils/orderStatus'
 import { invoiceFilename, saveFile } from '@/utils/download'
 import { brandLabel } from '@/utils/payment'
 import { ART_TINTS, productArtKind } from '@/utils/productArt'
+import { withVariant } from '@/utils/variant'
 
 const route = useRoute()
 /** Set by the checkout page right after ordering: one id per association ("12,13"). */
@@ -190,7 +191,7 @@ onMounted(load)
             <div class="thumbs" aria-hidden="true">
               <div
                 v-for="item in order.items.slice(0, THUMBNAILS)"
-                :key="item.productId"
+                :key="`${item.productId}:${item.variantId ?? ''}`"
                 class="thumb"
                 :style="{ background: ART_TINTS[productArtKind(item.name)] }"
               >
@@ -201,8 +202,8 @@ onMounted(load)
           </div>
 
           <ul class="order__items">
-            <li v-for="item in order.items" :key="item.productId">
-              <span>{{ item.quantity }} × {{ item.name }}</span>
+            <li v-for="item in order.items" :key="`${item.productId}:${item.variantId ?? ''}`">
+              <span>{{ item.quantity }} × {{ withVariant(item.name, item.variantLabel) }}</span>
               <span>{{ formatPrice(item.unitPrice * item.quantity) }}</span>
             </li>
           </ul>

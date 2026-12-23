@@ -4,7 +4,13 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import { memoryStorage } from '@/__tests__/memoryStorage'
 import type { Product } from '@/api/types'
-import { type CartItem, groupByAssociation, MAX_QUANTITY_PER_PRODUCT, useCartStore } from '../cart'
+import {
+  type CartItem,
+  groupByAssociation,
+  lineKey,
+  MAX_QUANTITY_PER_PRODUCT,
+  useCartStore,
+} from '../cart'
 
 const STORAGE_KEY = 'mini-ecommerce.cart'
 
@@ -178,5 +184,77 @@ describe('groupByAssociation', () => {
     cart.add(mug)
 
     expect(cart.items[0]?.association?.slug).toBe('bde-sciences')
+  })
+})
+
+describe('cart store: sizes (#118)', () => {
+  const sweat: Product = {
+    ...mug,
+    id: 3,
+    name: 'Sweat BDE',
+    price: 35,
+    stock: 6,
+    variants: [
+      { id: 11, label: 'M', priceDelta: 0, stock: 4 },
+      { id: 12, label: 'XL', priceDelta: 2.5, stock: 2 },
+    ],
+  }
+  const [m, xl] = sweat.variants!
+
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage())
+    setActivePinia(createPinia())
+  })
+
+  it('keeps two sizes of a product on two lines, each at its own price', () => {
+    const cart = useCartStore()
+
+    cart.add(sweat, 1, m!)
+    cart.add(sweat, 1, xl!)
+    cart.add(sweat, 1, m!)
+
+    expect(cart.items.map((i) => [i.variantLabel, i.quantity, i.price])).toEqual([
+      ['M', 2, 35],
+      ['XL', 1, 37.5],
+    ])
+    expect(cart.total).toBe(107.5)
+    expect(cart.quantityOf(3, 11)).toBe(2)
+    expect(cart.quantityOf(3)).toBe(0)
+  })
+
+  it('stops at the stock of the size', () => {
+    const cart = useCartStore()
+
+    expect(cart.add(sweat, 5, xl!)).toBe(true)
+    expect(cart.quantityOf(3, 12)).toBe(2)
+    expect(cart.add(sweat, 1, xl!)).toBe(false)
+  })
+
+  it('changes and removes one size without touching the other', () => {
+    const cart = useCartStore()
+    cart.add(sweat, 1, m!)
+    cart.add(sweat, 1, xl!)
+
+    cart.setQuantity(3, 3, 11)
+    cart.remove(3, 12)
+
+    expect(cart.items).toHaveLength(1)
+    expect(cart.items[0]).toMatchObject({ variantId: 11, quantity: 3 })
+  })
+
+  it('sends the size with the order, and nothing more for other products', () => {
+    const cart = useCartStore()
+    cart.add(sweat, 2, xl!)
+    cart.add(mug)
+
+    expect(cart.toOrderItems()).toEqual([
+      { productId: 3, variantId: 12, quantity: 2 },
+      { productId: 1, quantity: 1 },
+    ])
+  })
+
+  it('gives each line a key made of the product and the size', () => {
+    expect(lineKey({ productId: 3, variantId: 12 })).toBe('3:12')
+    expect(lineKey({ productId: 1 })).toBe('1:')
   })
 })

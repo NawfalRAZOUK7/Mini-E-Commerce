@@ -209,6 +209,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' "$api/products?limit=500")" = "400"
 
           echo "16. Sizes: the manager adds two, a customer must pick one and buys it (#118)"
+          test "$(curl -fsS "$api/products?q=T-shirt" | jq -c '[.[0].variants[].label]')" = '["S","M","L","XL"]'
           sized=$(curl -fsS "$api/products/manage" -H "Authorization: Bearer $manager_token" \
             | jq '[.[] | select(.isActive and .stock > 0)][0].id')
           for size in '{"label":"M","stock":3}' '{"label":"XL","stock":1,"priceDelta":2.5}'; do
