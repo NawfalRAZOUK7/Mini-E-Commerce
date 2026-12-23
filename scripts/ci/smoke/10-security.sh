@@ -8,15 +8,15 @@ curl -fsS -D site.txt -o /dev/null "$web/catalogue"
 grep -qi "^content-security-policy: default-src 'self'; script-src 'self'" site.txt
 grep -qi '^x-frame-options: deny' site.txt
 grep -qi '^x-content-type-options: nosniff' site.txt
-! grep -qi '^server: nginx/' site.txt
+refute grep -qi '^server: nginx/' site.txt
 curl -fsS -D api.txt -o /dev/null "$web/api/products"
 grep -qi "^content-security-policy: default-src 'none'" api.txt
-! grep -qi '^x-powered-by' api.txt
+refute grep -qi '^x-powered-by' api.txt
 # CORS: the frontend origin is allowed, another site is not
 curl -fsS -D cors.txt -o /dev/null "$api/products" -H 'Origin: http://localhost:8081'
 grep -qi '^access-control-allow-origin: http://localhost:8081' cors.txt
 curl -fsS -D cors.txt -o /dev/null "$api/products" -H 'Origin: https://evil.example'
-! grep -qi '^access-control-allow-origin' cors.txt
+refute grep -qi '^access-control-allow-origin' cors.txt
 
 echo "16c. The API documentation is served through Nginx (#93)"
 curl -fsS -D docs.txt "$web/api/docs" > docs.html

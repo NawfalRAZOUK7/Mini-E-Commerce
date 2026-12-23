@@ -25,3 +25,11 @@ load() {
   cat "$STATE/$1"
 }
 
+# "! command" does not stop a script under "set -e" (bash ignores it on purpose):
+# a check that something must NOT happen goes through refute instead
+refute() {
+  if "$@"; then
+    echo "::error::This should not have happened: $*"
+    exit 1
+  fi
+}
