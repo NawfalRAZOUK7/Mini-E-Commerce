@@ -203,6 +203,10 @@ jobs:
       - name: Smoke 13/13 - rate limit (last, blocks this IP for a minute)
         run: bash scripts/ci/smoke/13-rate-limit.sh
 
+      - name: Summary of the smoke tests
+        if: always()
+        run: bash scripts/ci/smoke/summary.sh
+
       - name: Show the state and logs of the containers (on failure)
         if: failure()
         run: |
