@@ -24,18 +24,20 @@ const config: Config = {
     'apps/**/*.(t|j)s',
     // Wiring and scripts, covered by the integration tests instead of unit tests
     '!src/main.ts',
+    '!src/app.setup.ts',
     '!src/**/*.module.ts',
     '!src/database/**',
   ],
   coverageDirectory: './coverage',
   // The CI fails if coverage goes below these values. Set just under the
-  // current level so it can only go up; raised as tests are added (v0.4).
+  // current level so it can only go up; raised as tests are added (#19, v0.8).
+  // Controllers and DTOs are covered by the integration tests (test/, #109).
   coverageThreshold: {
     global: {
-      statements: 45,
-      branches: 28,
-      functions: 30,
-      lines: 45,
+      statements: 72,
+      branches: 58,
+      functions: 56,
+      lines: 72,
     },
   },
   testEnvironment: 'node',

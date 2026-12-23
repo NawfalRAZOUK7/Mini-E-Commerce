@@ -1,4 +1,5 @@
-# Database checks on a real, throwaway MySQL. Called by ci.yml (reusable workflow).
+# Database checks and API integration tests on a real, throwaway MySQL.
+# Called by ci.yml (reusable workflow).
 
 name: Database
 
@@ -10,7 +11,7 @@ permissions:
 
 jobs:
   migrations:
-    name: Migrations and seeds on a fresh MySQL
+    name: Migrations, seeds and API integration tests on MySQL
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -90,3 +91,8 @@ jobs:
           echo "admins=$admins products=$products"
           test "$admins" -eq 1 || { echo "::error::expected 1 admin, got $admins"; exit 1; }
           test "$products" -eq 10 || { echo "::error::expected 10 products, got $products"; exit 1; }
+
+      # #109: the whole API (supertest) on this migrated and seeded MySQL:
+      # register/login, catalog, checkout split per association, statuses, roles
+      - name: API integration tests
+        run: npm run test:e2e -- --ci

@@ -166,3 +166,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: a document written by hand (or a Postman collection) goes out of date at the first change; generated from the code, it cannot. The CI smoke test checks it is served and that public and protected routes are marked correctly.
 - **Consequence**: the documentation page gets its own Content Security Policy (`'unsafe-inline'` styles, needed by Swagger UI), only on `/api/docs`; the rest of the API keeps `default-src 'none'`. The response bodies are not all described (entities returned as is), the request bodies and parameters are.
 
+### D26 — Integration tests on a real MySQL, next to the unit tests
+
+- **Context**: the unit tests fake the database, so they cannot catch a wrong query, a missing migration, a transaction that does not roll back or a guard forgotten on a route (#19, #109).
+- **Decision**: `backend/test/*.e2e-spec.ts` start the whole Nest app (`configureApp`, shared with `main.ts`) and call it with supertest, on the MySQL of the CI job "Database", after its migrations and seeds. They cover register/login, the catalog, the checkout split per association with the stock, a declined card, the statuses and the pickup, the cancellation, the roles (401/403) and the GDPR deletion. Each test creates its own customer (unique email) and reads the stock before acting, so the suite can run again on the same database. `AuthService` and `JwtAuthGuard` also have unit tests; the coverage threshold is raised to just under the new level.
+- **Why**: one MySQL started by the CI already exists for the migrations: the API tests reuse it instead of a second job. Testing through HTTP also checks the validation pipe, the guards and the serialization, which unit tests skip.
+- **Consequence**: the integration tests need a running database (an explicit error says so). They do not count in the coverage threshold, which measures the unit tests only. The rate limit of #94 is raised for them; the smoke tests check it.
+
