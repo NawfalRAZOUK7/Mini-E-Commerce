@@ -1,4 +1,47 @@
+import { appendFileSync } from 'node:fs'
 import { defineConfig } from 'cypress'
+
+type RunResults = CypressCommandLine.CypressRunResult | CypressCommandLine.CypressFailedRunResult
+
+/**
+ * Table of the scenarios in the summary of the GitHub Actions run (#21, #156):
+ * one line per test, failed ones with the first line of their error.
+ */
+function writeSummary(results: RunResults): void {
+  const file = process.env.GITHUB_STEP_SUMMARY
+  if (!file) return
+  if (!('runs' in results)) {
+    appendFileSync(
+      file,
+      `### ❌ E2E tests (Cypress)\n\nCypress could not run: ${results.message}\n\n`,
+    )
+    return
+  }
+  const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').slice(0, 200)
+  const lines = [
+    `### ${results.totalFailed === 0 ? '✅' : '❌'} E2E tests (Cypress)`,
+    '',
+    `${results.totalPassed} / ${results.totalTests} passed in ${Math.round(results.totalDuration / 1000)} s`,
+    '',
+    '| Scenario | Test | Result |',
+    '|---|---|---|',
+  ]
+  for (const run of results.runs) {
+    for (const test of run.tests) {
+      const [scenario, ...rest] = test.title
+      const result =
+        test.state === 'passed'
+          ? '✅ passed'
+          : test.state === 'failed'
+            ? `❌ ${cell((test.displayError ?? '').split('\n')[0] ?? '')}`
+            : `⏭️ ${test.state}`
+      lines.push(
+        `| ${cell(scenario ?? run.spec.relative)} | ${cell(rest.join(' › '))} | ${result} |`,
+      )
+    }
+  }
+  appendFileSync(file, lines.join('\n') + '\n\n')
+}
 
 /**
  * End-to-end tests (#21): a real browser on the whole stack of docker compose
@@ -17,6 +60,9 @@ export default defineConfig({
     retries: { runMode: 1, openMode: 0 },
     screenshotOnRunFailure: true,
     video: false,
+    setupNodeEvents(on) {
+      on('after:run', (results) => writeSummary(results))
+    },
   },
   // Manager account created by the seeds. Cypress 16: public values in "expose",
   // secrets in "env", read with cy.env(); the password of the CI by default
