@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Like, type Repository } from 'typeorm';
 import type { AssociationsService } from '../associations/associations.service';
+import type { CategoriesService } from '../categories/categories.service';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import type { ProductVariant } from './product-variant.entity';
@@ -55,6 +56,7 @@ const manager: Actor = { id: 2, role: UserRole.MANAGER, associationId: 1 };
 describe('ProductsService', () => {
   let repository: FakeRepository;
   let associations: { existsActive: jest.Mock };
+  let categories: { exists: jest.Mock };
   let variantRepository: Record<
     'find' | 'findBy' | 'create' | 'merge' | 'save',
     jest.Mock
@@ -76,6 +78,7 @@ describe('ProductsService', () => {
       update: jest.fn().mockResolvedValue(undefined),
     };
     associations = { existsActive: jest.fn().mockResolvedValue(true) };
+    categories = { exists: jest.fn().mockResolvedValue(true) };
     variantRepository = {
       find: jest.fn().mockResolvedValue([]),
       findBy: jest.fn().mockResolvedValue([]),
@@ -92,6 +95,7 @@ describe('ProductsService', () => {
       repository as unknown as Repository<Product>,
       variantRepository as unknown as Repository<ProductVariant>,
       associations as unknown as AssociationsService,
+      categories as unknown as CategoriesService,
     );
   });
 
@@ -106,7 +110,7 @@ describe('ProductsService', () => {
       await expect(service.findCatalog()).resolves.toEqual([[aProduct()], 1]);
       expect(repository.findAndCount).toHaveBeenCalledWith({
         where: active,
-        relations: { association: true, variants: true },
+        relations: { association: true, category: true, variants: true },
         order: { name: 'ASC', id: 'ASC' },
         skip: 0,
         take: 100,
@@ -122,6 +126,16 @@ describe('ProductsService', () => {
             isActive: true,
             association: { isActive: true, slug: 'bds-anglet' },
           },
+        }),
+      );
+    });
+
+    it('can keep the products of one category (#122)', async () => {
+      await service.findCatalog({ category: 'vetements' });
+
+      expect(repository.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { ...active, category: { slug: 'vetements' } },
         }),
       );
     });
@@ -263,7 +277,7 @@ describe('ProductsService', () => {
       await expect(service.findActiveById(3)).resolves.toMatchObject({ id: 3 });
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: 3, isActive: true, association: { isActive: true } },
-        relations: { association: true, variants: true },
+        relations: { association: true, category: true, variants: true },
       });
     });
 
@@ -290,9 +304,11 @@ describe('ProductsService', () => {
         associationId: 2,
         description: null,
         imageUrl: null,
+        categoryId: null,
         isActive: true,
       });
       expect(associations.existsActive).toHaveBeenCalledWith(2);
+      expect(categories.exists).not.toHaveBeenCalled();
       expect(repository.save).toHaveBeenCalledTimes(1);
     });
 
@@ -306,6 +322,55 @@ describe('ProductsService', () => {
         ),
       ).rejects.toThrow(BadRequestException);
       expect(repository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('category (#122)', () => {
+    it('creates a product in an existing category', async () => {
+      const created = await service.create(
+        {
+          name: 'Bonnet',
+          price: 12,
+          stock: 5,
+          associationId: 1,
+          categoryId: 3,
+        },
+        admin,
+      );
+
+      expect(categories.exists).toHaveBeenCalledWith(3);
+      expect(created.categoryId).toBe(3);
+    });
+
+    it('refuses an unknown category (400) and saves nothing', async () => {
+      categories.exists.mockResolvedValue(false);
+
+      await expect(
+        service.create(
+          {
+            name: 'Bonnet',
+            price: 12,
+            stock: 5,
+            associationId: 1,
+            categoryId: 99,
+          },
+          admin,
+        ),
+      ).rejects.toThrow('Category 99 does not exist');
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('moves a product to another category, or removes it with null', async () => {
+      repository.findOneBy.mockResolvedValue(aProduct({ categoryId: 1 }));
+      const moved = await service.update(1, { categoryId: 2 }, admin);
+      expect(moved.categoryId).toBe(2);
+      expect(categories.exists).toHaveBeenCalledWith(2);
+
+      categories.exists.mockClear();
+      repository.findOneBy.mockResolvedValue(aProduct({ categoryId: 2 }));
+      const removed = await service.update(1, { categoryId: null }, admin);
+      expect(removed.categoryId).toBeNull();
+      expect(categories.exists).not.toHaveBeenCalled();
     });
   });
 
@@ -386,7 +451,7 @@ describe('ProductsService', () => {
 
       expect(repository.find).toHaveBeenCalledWith({
         where: {},
-        relations: { association: true, variants: true },
+        relations: { association: true, category: true, variants: true },
         order: { name: 'ASC' },
       });
     });

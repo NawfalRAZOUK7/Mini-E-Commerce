@@ -47,6 +47,12 @@ export class CreateProductDto {
   @Min(1)
   associationId?: number;
 
+  /** #122: an existing category, or null / left out for none. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  categoryId?: number | null;
+
   /** URL or path of the image (no upload in this project). */
   @IsOptional()
   @IsString()

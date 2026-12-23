@@ -11,6 +11,7 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { FindOptionsOrder, FindOptionsWhere, Like, Repository } from 'typeorm';
 import { AssociationsService } from '../associations/associations.service';
+import { CategoriesService } from '../categories/categories.service';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import {
@@ -70,12 +71,14 @@ export class ProductsService {
     @InjectRepository(ProductVariant)
     private readonly variants: Repository<ProductVariant>,
     private readonly associations: AssociationsService,
+    private readonly categories: CategoriesService,
   ) {}
 
   /**
    * US1 + #86: one page of the catalog. Only active products of active
-   * associations (BR6), optionally of one association, whose name or
-   * description contains `q`. Returns the page and the total count.
+   * associations (BR6), optionally of one association and of one category
+   * (#122), whose name or description contains `q`. Returns the page and
+   * the total count.
    */
   findCatalog(query: CatalogQueryDto = {}): Promise<[Product[], number]> {
     const base: FindOptionsWhere<Product> = {
@@ -84,6 +87,7 @@ export class ProductsService {
         isActive: true,
         ...(query.association ? { slug: query.association } : {}),
       },
+      ...(query.category ? { category: { slug: query.category } } : {}),
     };
     const pattern = query.q ? Like(`%${escapeLike(query.q)}%`) : undefined;
     const limit = query.limit ?? MAX_PAGE_SIZE;
@@ -95,7 +99,7 @@ export class ProductsService {
             { ...base, description: pattern },
           ]
         : base,
-      relations: { association: true, variants: true },
+      relations: { association: true, category: true, variants: true },
       order: SORTS[query.sort ?? 'name'],
       skip: ((query.page ?? 1) - 1) * limit,
       take: limit,
@@ -106,7 +110,7 @@ export class ProductsService {
   async findActiveById(id: number): Promise<Product> {
     const product = await this.products.findOne({
       where: { id, isActive: true, association: { isActive: true } },
-      relations: { association: true, variants: true },
+      relations: { association: true, category: true, variants: true },
     });
     if (!product) {
       throw new NotFoundException(`Product ${id} not found`);
@@ -124,7 +128,7 @@ export class ProductsService {
         actor.role === UserRole.ADMIN
           ? {}
           : { associationId: this.ownAssociation(actor) },
-      relations: { association: true, variants: true },
+      relations: { association: true, category: true, variants: true },
       order: { name: 'ASC' },
     });
   }
@@ -142,6 +146,7 @@ export class ProductsService {
   async create(dto: CreateProductDto, actor: Actor): Promise<Product> {
     const associationId = this.targetAssociation(dto.associationId, actor);
     await this.assertAssociation(associationId);
+    await this.assertCategory(dto.categoryId);
     // Fields are copied one by one: spreading a DTO class instance is flagged by the linter
     const product = this.products.create({
       name: dto.name,
@@ -150,6 +155,7 @@ export class ProductsService {
       stock: dto.stock,
       imageUrl: dto.imageUrl ?? null,
       associationId,
+      categoryId: dto.categoryId ?? null,
       isActive: true,
     });
     return this.products.save(product);
@@ -168,6 +174,7 @@ export class ProductsService {
       this.targetAssociation(dto.associationId, actor);
       await this.assertAssociation(dto.associationId);
     }
+    await this.assertCategory(dto.categoryId);
     const variants = await this.variants.findBy({ productId: id });
     this.products.merge(product, dto);
     assertPrices(product.price, variants);
@@ -325,6 +332,14 @@ export class ProductsService {
       throw new ForbiddenException('You do not manage any association');
     }
     return actor.associationId;
+  }
+
+  /** #122: a category sent by the client must exist (null or none: no category). */
+  private async assertCategory(categoryId: number | null | undefined) {
+    if (categoryId === null || categoryId === undefined) return;
+    if (!(await this.categories.exists(categoryId))) {
+      throw new BadRequestException(`Category ${categoryId} does not exist`);
+    }
   }
 
   /** A product can only be sold by an existing, active association. */
