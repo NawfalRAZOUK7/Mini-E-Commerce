@@ -24,6 +24,19 @@ of `scripts/ci/smoke/`. To run it on your machine, start the stack with the valu
 `bash scripts/ci/smoke/01-startup.sh`, `bash scripts/ci/smoke/02-auth-roles.sh`... Each step
 hands its tokens to the next ones through a temporary folder (`SMOKE_STATE`).
 
+## An e2e test failed (#21)
+
+The summary of the Docker run has the table of the Cypress scenarios, with the error of the
+failed one; its screenshots (the page at the moment of the failure) are in the artifact
+`cypress-screenshots` of the run.
+
+1. Read the error and the screenshot: a text or a button that changed, a page that does not
+   load, an API error (the container logs are at the end of the job).
+2. Run the same scenario on your machine with the Cypress window, which replays every step:
+   `docker compose up -d`, then in `frontend/`:
+   `npx cypress open --e2e --env managerPassword=<SEED_MANAGER_PASSWORD of .env>`.
+3. If the page changed on purpose, update the test; otherwise fix the page.
+
 ## Dependency updates (#157)
 
 Nothing to do for most of them: every Monday morning Dependabot opens its PRs, the CI checks them,

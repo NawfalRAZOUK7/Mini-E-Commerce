@@ -170,6 +170,23 @@ one of Docker Compose (`docker compose up -d db`, then `npm run migration:run` a
 with the `.env` of `backend/`). They create their own customers and orders, so they can run
 again on the same database. The CI runs them on a throwaway MySQL (job "Database").
 
+End-to-end tests (`frontend/cypress/e2e/`, #21): a real browser uses the whole stack of Docker
+Compose like a visitor, a customer or a manager would. 7 scenarios: finding a product and its
+association, signing up and paying for a hoodie in size M, a declined card that keeps the cart,
+the pickup of an order with its code, a new product with a size, the pages closed to each role,
+and the GDPR export and deletion. Each test creates its own data through the API, so they run in
+any order, and again on the same database.
+
+```bash
+docker compose up -d           # the stack, with SEED_MANAGER_PASSWORD from .env
+cd frontend
+npx cypress run --e2e --env managerPassword=<SEED_MANAGER_PASSWORD of .env>
+npm run test:e2e:open          # the same in the Cypress window, test by test
+```
+
+The CI runs them in the job "E2E tests (Cypress)" of the Docker workflow, with the table of the
+scenarios in the summary of the run and the screenshots of a failed test kept as an artifact.
+
 Same checks as the CI, to run before pushing:
 
 ```bash
@@ -196,7 +213,7 @@ pull request ─┬─► Backend    Changes → Quality │ Unit tests │ Buil
 | [Backend](.github/workflows/backend.yml) | Lint and formatting · unit tests with a coverage threshold · build (NestJS + `/db`) |
 | [Frontend](.github/workflows/frontend.yml) | Lint, formatting and type-check · unit tests (Vitest) · build |
 | [Database](.github/workflows/database.yml) | Three jobs, each on its own MySQL: migrations (schema matches the entities, `down()` works, seeds idempotent) · API integration tests · backup and restore |
-| [Docker](.github/workflows/docker.yml) | In parallel: each image built with a layer cache and scanned with Trivy (one job per image), and the whole stack with its smoke tests: 13 named steps, one script each in [`scripts/ci/smoke/`](scripts/ci/smoke) |
+| [Docker](.github/workflows/docker.yml) | In parallel: each image built with a layer cache and scanned with Trivy (one job per image); the whole stack with its smoke tests (13 named steps, one script each in [`scripts/ci/smoke/`](scripts/ci/smoke)); and the e2e tests in a real browser (Cypress, 7 scenarios) |
 | [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · shellcheck of every shell script · PR title in the Conventional Commits format |
 | [CI](.github/workflows/ci.yml) | **CI OK**, the only check required by the branch ruleset: waits until the five workflows have finished for the commit, green only if all five are; then reports every result to GitLab |
 
