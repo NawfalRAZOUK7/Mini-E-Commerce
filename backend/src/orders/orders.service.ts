@@ -3,10 +3,13 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
+import { MailService } from '../mail/mail.service';
+import { orderReadyMail } from '../mail/order-ready.mail';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { Payment, PaymentStatus } from '../payments/payment.entity';
 import { ProductVariant } from '../products/product-variant.entity';
@@ -75,7 +78,10 @@ export class OrdersService {
     private readonly dataSource: DataSource,
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     private readonly payments: PaymentGateway,
+    private readonly mail: MailService,
   ) {}
+
+  private readonly logger = new Logger(OrdersService.name);
 
   /**
    * US4 - simulated checkout. Everything happens in ONE transaction:
@@ -291,12 +297,12 @@ export class OrdersService {
    * BR14: the association moves its order to the next step
    * (an admin can do it for any association, a manager only for theirs).
    */
-  changeStatus(
+  async changeStatus(
     orderId: number,
     status: OrderStatus,
     actor: Actor,
   ): Promise<OrderResponse> {
-    return this.dataSource.transaction(async (manager) => {
+    const updated = await this.dataSource.transaction(async (manager) => {
       const order = await this.lockOrder(manager, orderId);
       if (
         actor.role !== UserRole.ADMIN &&
@@ -313,6 +319,31 @@ export class OrdersService {
       }
       return this.applyStatus(manager, order, status);
     });
+    // #112: once committed, the customer is told; the email never blocks the answer
+    if (status === OrderStatus.READY) {
+      void this.notifyReady(orderId);
+    }
+    return updated;
+  }
+
+  /** #112: emails the customer that their order is READY. Never throws. */
+  async notifyReady(orderId: number): Promise<boolean> {
+    try {
+      const order = await this.orders.findOne({
+        where: { id: orderId },
+        relations: { user: true, ...RELATIONS },
+        order: { items: { id: 'ASC' } },
+      });
+      if (!order || order.user.deletedAt) return false;
+      return await this.mail.send(
+        orderReadyMail(toAdminOrderResponse(order), order.pickupCode),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Ready email of order ${orderId} not sent: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
   }
 
   /**

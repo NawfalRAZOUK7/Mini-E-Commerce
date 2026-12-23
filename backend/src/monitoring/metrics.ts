@@ -45,6 +45,19 @@ export const ordersCancelled = new Counter({
   registers: [registry],
 });
 
+/** #112: emails handed to the mail server, and the ones it refused (or could not be reached). */
+export const mailsSent = new Counter({
+  name: 'shop_mails_sent_total',
+  help: 'Emails sent to customers',
+  registers: [registry],
+});
+
+export const mailsFailed = new Counter({
+  name: 'shop_mails_failed_total',
+  help: 'Emails that could not be sent (the action itself still succeeded)',
+  registers: [registry],
+});
+
 /**
  * The route pattern (/api/products/:id), not the real URL (/api/products/42):
  * one series per route, whatever the ids. Unknown URLs share one label.

@@ -11,6 +11,7 @@ import type { Product } from '../products/product.entity';
 import { ProductVariant } from '../products/product-variant.entity';
 import { type Order, OrderStatus } from './order.entity';
 import { UserRole } from '../users/user.entity';
+import type { MailService } from '../mail/mail.service';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { mergeCartItems, OrdersService } from './orders.service';
 
@@ -86,6 +87,7 @@ describe('OrdersService', () => {
   let manager: { getRepository: jest.Mock; create: jest.Mock; save: jest.Mock };
   let ordersRepository: { find: jest.Mock; findOne: jest.Mock };
   let service: OrdersService;
+  let mail: { send: jest.Mock };
 
   beforeEach(() => {
     productsInDb = [
@@ -134,10 +136,12 @@ describe('OrdersService', () => {
       ),
     };
     ordersRepository = { find: jest.fn(), findOne: jest.fn() };
+    mail = { send: jest.fn().mockResolvedValue(true) };
     service = new OrdersService(
       dataSource as unknown as DataSource,
       ordersRepository as unknown as Repository<Order>,
       new PaymentGateway(),
+      mail as unknown as MailService,
     );
   });
 
@@ -555,6 +559,56 @@ describe('OrdersService', () => {
           associationId: 2,
         }),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('notifyReady (#112)', () => {
+    const readyOrder = {
+      id: 42,
+      status: OrderStatus.READY,
+      totalAmount: 8,
+      pickupCode: 'K7M2QX',
+      association: bde,
+      items: [],
+      payments: [],
+      user: {
+        id: 2,
+        email: 'alice@example.com',
+        firstName: 'Alice',
+        lastName: 'Martin',
+        deletedAt: null,
+      },
+    } as unknown as Order;
+
+    it('emails the customer, with the pickup code', async () => {
+      ordersRepository.findOne.mockResolvedValue(readyOrder);
+
+      await expect(service.notifyReady(42)).resolves.toBe(true);
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'alice@example.com',
+          text: expect.stringContaining('K7M 2QX') as string,
+        }),
+      );
+    });
+
+    it('sends nothing for a deleted account (BR17)', async () => {
+      ordersRepository.findOne.mockResolvedValue(
+        Object.assign(Object.create(readyOrder) as Order, {
+          user: Object.assign(Object.create(readyOrder.user) as object, {
+            deletedAt: new Date(),
+          }),
+        }),
+      );
+
+      await expect(service.notifyReady(42)).resolves.toBe(false);
+      expect(mail.send).not.toHaveBeenCalled();
+    });
+
+    it('never throws, even if the order cannot be read', async () => {
+      ordersRepository.findOne.mockRejectedValue(new Error('db down'));
+
+      await expect(service.notifyReady(42)).resolves.toBe(false);
     });
   });
 });

@@ -10,6 +10,7 @@ import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import { OrderItem } from './order-item.entity';
 import { Order, OrderStatus } from './order.entity';
+import type { MailService } from '../mail/mail.service';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { Payment, PaymentStatus } from '../payments/payment.entity';
 import { NEXT_STATUSES, OrdersService } from './orders.service';
@@ -32,6 +33,7 @@ describe('OrdersService – statuses (BR14)', () => {
   let refunds: object[];
   let findOrder: jest.Mock;
   let service: OrdersService;
+  let mail: { send: jest.Mock };
 
   beforeEach(() => {
     order = {
@@ -111,10 +113,12 @@ describe('OrdersService – statuses (BR14)', () => {
         work(manager),
       ),
     };
+    mail = { send: jest.fn().mockResolvedValue(true) };
     service = new OrdersService(
       dataSource as unknown as DataSource,
       {} as Repository<Order>,
       new PaymentGateway(),
+      mail as unknown as MailService,
     );
   });
 
@@ -186,6 +190,7 @@ describe('OrdersService – statuses (BR14)', () => {
 
   describe('changeStatus', () => {
     it('marks the order ready, then picked up, with the date of each step', async () => {
+      const notify = jest.spyOn(service, 'notifyReady').mockResolvedValue(true);
       const ready = await service.changeStatus(
         42,
         OrderStatus.READY,
@@ -196,6 +201,8 @@ describe('OrdersService – statuses (BR14)', () => {
       // #119: a pickup code comes with the READY status, for the customer only
       expect(updates[0]?.pickupCode).toMatch(/^[A-Z2-9]{6}$/);
       expect(ready.pickupCode).toBe(updates[0]?.pickupCode);
+      // #112: the email is sent after the change, it never blocks it
+      expect(notify).toHaveBeenCalledWith(42);
 
       const done = await service.changeStatus(
         42,
