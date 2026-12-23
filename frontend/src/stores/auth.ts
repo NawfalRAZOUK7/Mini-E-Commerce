@@ -53,6 +53,13 @@ export const useAuthStore = defineStore('auth', () => {
     writeSession({ token: response.accessToken, user: response.user })
   }
 
+  /** #87: my name changed; the token stays the same. */
+  function setUser(fresh: User): void {
+    if (!token.value) return
+    user.value = fresh
+    writeSession({ token: token.value, user: fresh })
+  }
+
   function logout(): void {
     token.value = null
     user.value = null
@@ -78,5 +85,18 @@ export const useAuthStore = defineStore('auth', () => {
   // Every API call reads the token from this store
   configureApi({ getToken: () => token.value, onUnauthorized: logout })
 
-  return { token, user, isAuthenticated, isAdmin, isManager, login, register, logout, refreshUser }
+  return {
+    token,
+    user,
+    isAuthenticated,
+    isAdmin,
+    isManager,
+    login,
+    register,
+    logout,
+    refreshUser,
+    setUser,
+    /** #87: after a change of password, the session goes on with the new token. */
+    startSession,
+  }
 })
