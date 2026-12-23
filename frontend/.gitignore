@@ -31,6 +31,8 @@ coverage
 # Cypress
 /cypress/videos/
 /cypress/screenshots/
+# Files downloaded by the tests (the GDPR export)
+/cypress/downloads/
 
 # Vitest
 __screenshots__/
