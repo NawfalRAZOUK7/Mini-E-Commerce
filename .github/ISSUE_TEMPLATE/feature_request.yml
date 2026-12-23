@@ -1,0 +1,57 @@
+name: Feature request
+description: A new feature or an improvement
+title: 'Feature: '
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of the project
+      options:
+        - Shop (customer pages)
+        - Back office (manager, admin)
+        - API (backend)
+        - Database
+        - DevOps (Docker, CI/CD, monitoring)
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      description: Who needs it, what for (docs/conception/03-user-stories.md).
+      placeholder: As a manager, I want to ... so that ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: 'What the feature does: pages, API routes, data, business rules.'
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How we know it is done (these become the tests).
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - P1 (needed for the next release)
+        - P2 (important)
+        - P3 (nice to have)
+    validations:
+      required: true
