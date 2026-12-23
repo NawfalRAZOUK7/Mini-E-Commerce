@@ -215,3 +215,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: a fixed day and a cooldown make updates predictable and skip a release broken (or hijacked) in its first days; security updates are not delayed. The CI is the safety net: an update merges only if every workflow is green. Majors may change behaviour, so a person reads them.
 - **Consequence**: the `overrides` must be removed once Jest and @vue/test-utils catch up (runbook). The GitLab mirror can lag a few hours behind an automatic merge.
 
+### D33 — E2E tests with Cypress on the whole stack
+
+- **Context**: the unit, integration and smoke tests check the API and each component, but none of them uses the site like a person: a button that no longer calls the API, a guard of the router or a broken page would pass every check (#21).
+- **Decision**: Cypress drives a real browser on the whole stack of Docker Compose (Nginx, API, MySQL), not on `vite preview` without an API. 7 scenarios cover the main paths: a visitor who finds a product and its association, a customer who signs up and pays for a hoodie in a size, a declined card, the manager who hands an order over with its pickup code, the manager who puts a product on sale with a size, the pages closed to each role, and the GDPR export and deletion. What a scenario needs before (an account, a paid order) is created through the API; only the path under test is clicked. A job of the Docker workflow runs them on a stack of its own, in parallel with the smoke tests, and writes the table of the scenarios in the summary of the run.
+- **Why**: few e2e tests, on the paths that would hurt most if broken: they are slower and more fragile than the others, which keep covering the details (176 + 276 unit tests, 26 integration tests, 13 smoke test steps). Independent tests point to the broken path and can run alone; data created by the API keeps them short.
+- **Consequence**: a change of a text or a button on those pages may need a change of the test. Every test signs up its own customer, so the CI stack has a higher limit of logins (the limit itself is checked by the smoke tests).
+

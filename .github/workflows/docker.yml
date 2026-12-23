@@ -1,5 +1,6 @@
 # Docker (#156): each image built (layer cache) and scanned with Trivy in its own job,
-# while another job starts the whole stack and runs the smoke tests, all in parallel.
+# while other jobs start the whole stack and run the smoke tests and the e2e tests
+# (Cypress, #21), all in parallel.
 # Runs on its own on every PR and push to main, without waiting for the other
 # workflows; "CI OK" (ci.yml) waits for its result.
 # Also called by nightly.yml every night, scan only (scan-only: true).
@@ -208,6 +209,91 @@ jobs:
       - name: Summary of the smoke tests
         if: always()
         run: bash scripts/ci/smoke/summary.sh
+
+      - name: Show the state and logs of the containers (on failure)
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --timestamps
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  # #21: the main paths of the users in a real browser (Cypress), on a stack of its own,
+  # at the same time as the scan and the smoke tests
+  e2e:
+    name: E2E tests (Cypress)
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && !inputs.scan-only
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create the .env for Docker Compose (throwaway values)
+        run: |
+          cat > .env <<'ENV'
+          DB_PASSWORD=ci-password
+          DB_ROOT_PASSWORD=ci-root-password
+          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
+          SEED_ADMIN_PASSWORD=ci-admin-password
+          SEED_MANAGER_PASSWORD=ci-manager-password
+          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
+          ENV
+          # Also exported to the next steps: Bake reads docker-compose.yml, whose
+          # required variables (${VAR:?...}) must be set
+          cat .env >> "$GITHUB_ENV"
+
+      # Every test creates its own customer: more sign-ups and logins than the limit of
+      # #94 allows in a minute (the limit itself is checked by the smoke tests)
+      - name: Raise the rate limit of login and register for this stack
+        run: echo "AUTH_RATE_LIMIT=500" >> .env
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the images (from the layer cache)
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: backend,frontend
+          load: true
+          set: |
+            backend.tags=mini-ecommerce-backend
+            frontend.tags=mini-ecommerce-frontend
+            backend.cache-from=type=gha,scope=backend
+            frontend.cache-from=type=gha,scope=frontend
+
+      - name: Start the stack and wait until every service is healthy
+        run: docker compose up -d --no-build --wait --wait-timeout 180
+
+      # The Cypress app (about 500 MB) is downloaded once per version of the lockfile
+      - name: Restore the Cypress binary
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Set up the frontend (and Cypress)
+        uses: ./.github/actions/setup-node-app
+        with:
+          directory: frontend
+
+      # cypress.config.ts writes the table of the scenarios in the summary of the run
+      - name: E2E tests on http://localhost:8081
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Keep the screenshots of the failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cypress-screenshots
+          path: frontend/cypress/screenshots
+          retention-days: 7
 
       - name: Show the state and logs of the containers (on failure)
         if: failure()
