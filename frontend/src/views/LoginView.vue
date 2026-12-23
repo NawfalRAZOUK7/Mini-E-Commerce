@@ -41,6 +41,10 @@ async function submit(): Promise<void> {
     <form class="auth-form" novalidate @submit.prevent="submit">
       <h1 class="title">Bon <span class="serif">retour.</span></h1>
 
+      <p v-if="route.query.deleted" role="status" class="notice">
+        Ton compte a été supprimé. Tes commandes restent connues des associations, sans tes données
+        personnelles.
+      </p>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
 
       <UiInput
@@ -74,6 +78,15 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
+.notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 .auth-form {
   display: grid;
   gap: 18px;

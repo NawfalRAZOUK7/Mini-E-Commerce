@@ -204,6 +204,14 @@ export class OrdersService {
     });
   }
 
+  /** #124: orders of the customer that are not finished yet (CONFIRMED or READY). */
+  countOpenOrders(userId: number): Promise<number> {
+    return this.orders.countBy({
+      userId,
+      status: In([OrderStatus.CONFIRMED, OrderStatus.READY]),
+    });
+  }
+
   /** US8 + BR10: only the orders of this customer, newest first. */
   async findForUser(userId: number): Promise<OrderResponse[]> {
     const orders = await this.orders.find({

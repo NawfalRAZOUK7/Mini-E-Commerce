@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AccountModule } from './account/account.module';
 import { AssociationsModule } from './associations/associations.module';
 import { AuthModule } from './auth/auth.module';
 import { buildDataSourceOptions } from './database/database.config';
@@ -30,6 +31,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AssociationsModule,
     ProductsModule,
     OrdersModule,
+    AccountModule,
     MonitoringModule,
 
     // Distributed tracing, auto-correlated logs, request/job metrics, error
