@@ -119,7 +119,7 @@ services:
       - "${MAILPIT_PORT:-8025}:8025"
 
   prometheus:
-    image: prom/prometheus:v3.5.0
+    image: prom/prometheus:v3.17.0
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
