@@ -145,3 +145,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: SMTP is the standard, so going to production is only a matter of `MAIL_HOST`; Mailpit makes the emails visible and testable without any risk of mailing real people.
 - **Consequence**: no retry: an email lost while the server is down is not sent again (a queue would be the next step).
 
+### D23 — Rate limit on login and register only
+
+- **Context**: without a limit, a script can try thousands of passwords on one account, or create thousands of accounts (#94).
+- **Decision**: `@nestjs/throttler` allows `AUTH_RATE_LIMIT` attempts (default 10) per `AUTH_RATE_TTL` seconds (default 60) on each of `POST /auth/login` and `POST /auth/register`, per client IP, then answers 429 with `Retry-After`. The other routes are not limited. The backend trusts `X-Forwarded-For` only from private addresses (Nginx in the Docker network), so each client is counted, not Nginx.
+- **Why**: these two routes are the targets of brute force; limiting the catalog would only slow down real customers. In-memory counting is enough for one backend container.
+- **Consequence**: with several backend replicas the counters would not be shared (a Redis store would be needed). Students behind the same university IP share the limit, hence 10 and not 3.
+

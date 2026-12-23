@@ -45,6 +45,9 @@ services:
       SEED_MANAGER_PASSWORD: ${SEED_MANAGER_PASSWORD:-}
       OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
       OBSERVE_APP_SECRET: ${OBSERVE_APP_SECRET:-}
+      # Login and register: attempts per client IP and per window (#94)
+      AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-10}
+      AUTH_RATE_TTL: ${AUTH_RATE_TTL:-60}
       # Emails of the shop (#112): caught by Mailpit, never sent for real
       MAIL_HOST: mailpit
       MAIL_PORT: 1025

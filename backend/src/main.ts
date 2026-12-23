@@ -21,6 +21,10 @@ async function bootstrap() {
     setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
   });
 
+  // Behind Nginx (Docker network, private addresses), the client IP is in
+  // X-Forwarded-For: the rate limit of login and register (#94) counts per client
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+
   // Times every request for Prometheus (GET /api/metrics)
   app.use(httpMetricsMiddleware);
 

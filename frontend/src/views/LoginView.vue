@@ -27,9 +27,11 @@ async function submit(): Promise<void> {
     error.value =
       e instanceof ApiError && e.status === 401
         ? 'Email ou mot de passe incorrect.'
-        : e instanceof ApiError && e.status === 0
-          ? e.message
-          : 'La connexion a échoué. Réessayez.'
+        : e instanceof ApiError && e.status === 429
+          ? 'Trop de tentatives. Réessaie dans une minute.'
+          : e instanceof ApiError && e.status === 0
+            ? e.message
+            : 'La connexion a échoué. Réessayez.'
   } finally {
     submitting.value = false
   }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller';
@@ -7,6 +8,7 @@ import { AppService } from './app.service';
 import { AccountModule } from './account/account.module';
 import { AssociationsModule } from './associations/associations.module';
 import { AuthModule } from './auth/auth.module';
+import { rateLimitOptions } from './auth/rate-limit';
 import { buildDataSourceOptions } from './database/database.config';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { OrdersModule } from './orders/orders.module';
@@ -24,6 +26,13 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
         buildDataSourceOptions((key) => config.get<string>(key)),
+    }),
+
+    // #94: limits only the routes that use ThrottlerGuard (login, register)
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        rateLimitOptions((key) => config.get<string>(key)),
     }),
 
     UsersModule,
