@@ -50,6 +50,8 @@ services:
       # Login and register: attempts per client IP and per window (#94)
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-10}
       AUTH_RATE_TTL: ${AUTH_RATE_TTL:-60}
+      # Logs (#95): one JSON line per log and per request, for a log collector
+      LOG_FORMAT: ${LOG_FORMAT:-json}
       # Emails of the shop (#112): caught by Mailpit, never sent for real
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
