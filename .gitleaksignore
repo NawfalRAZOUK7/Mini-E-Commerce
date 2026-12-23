@@ -1,0 +1,8 @@
+# gitleaks (#111): findings checked by hand, none is a real secret.
+# Format: commit:file:rule:line (the "Fingerprint" printed by gitleaks)
+
+# Throwaway Grafana password of the CI job (ci-grafana-password), now read from the environment
+68443f5a587ff098be08efab9f622387b022f5f5:.github/workflows/_docker.yml:curl-auth-user:159
+4823ae64695e6098b2b7ee508fc4b02c7b5a2a29:.github/workflows/ci.yml:curl-auth-user:310
+# Example badge URL of the NestJS starter README (token=abc123def456)
+21b378996f4c024c31c4f8eb34ea30c235decc70:backend/README.md:generic-api-key:5

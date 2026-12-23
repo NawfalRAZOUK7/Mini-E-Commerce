@@ -8,7 +8,7 @@ Source: [`diagrams/architecture.mmd`](diagrams/architecture.mmd)
 
 | Container | Image | Port | Role |
 |---|---|---|---|
-| frontend | Vue.js build served by Nginx | 80 | Static SPA, proxies `/api` to the backend |
+| frontend | Vue.js build served by Nginx | 80 | Static SPA with its security headers (CSP, D24), proxies `/api` to the backend |
 | backend | NestJS (Node 24) | 3000 | REST API, auth, business rules, `/metrics` |
 | db | MySQL 8 | 3306 | Persistent data (Docker volume) |
 | prometheus | Prometheus | 9090 | Scrapes backend metrics |

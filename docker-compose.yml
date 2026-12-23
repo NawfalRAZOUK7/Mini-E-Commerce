@@ -45,6 +45,8 @@ services:
       SEED_MANAGER_PASSWORD: ${SEED_MANAGER_PASSWORD:-}
       OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
       OBSERVE_APP_SECRET: ${OBSERVE_APP_SECRET:-}
+      # Browsers may call the API only from these origins (#111)
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:5173}
       # Login and register: attempts per client IP and per window (#94)
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-10}
       AUTH_RATE_TTL: ${AUTH_RATE_TTL:-60}
