@@ -33,5 +33,7 @@ import { RolesGuard } from './guards/roles.guard';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
+  // #87: the account changes the password and gives a new token
+  exports: [AuthService],
 })
 export class AuthModule {}

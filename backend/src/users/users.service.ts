@@ -147,6 +147,14 @@ export class UsersService {
     return user;
   }
 
+  /** #87: a new password; the tokens issued before it are refused from now on. */
+  async updatePassword(id: number, passwordHash: string): Promise<void> {
+    await this.users.update(
+      { id, deletedAt: IsNull() },
+      { passwordHash, passwordChangedAt: new Date() },
+    );
+  }
+
   /** Loads passwordHash too: only to confirm a password before a sensitive action. */
   findByIdWithPassword(id: number): Promise<User | null> {
     return this.users

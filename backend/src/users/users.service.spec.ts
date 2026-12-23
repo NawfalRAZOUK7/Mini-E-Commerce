@@ -198,3 +198,20 @@ describe('UsersService.updateProfile (#87)', () => {
     );
   });
 });
+
+describe('UsersService.updatePassword (#87)', () => {
+  it('stores the hash and the date of the change', async () => {
+    const update = jest.fn().mockResolvedValue({ affected: 1 });
+    const service = new UsersService(
+      { update } as unknown as Repository<User>,
+      {} as AssociationsService,
+    );
+
+    await service.updatePassword(4, 'new-hash');
+
+    expect(update).toHaveBeenCalledWith(
+      { id: 4, deletedAt: IsNull() },
+      { passwordHash: 'new-hash', passwordChangedAt: expect.any(Date) },
+    );
+  });
+});

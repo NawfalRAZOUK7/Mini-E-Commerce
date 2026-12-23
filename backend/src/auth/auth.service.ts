@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -40,7 +41,7 @@ export class AuthService {
         firstName: dto.firstName,
         lastName: dto.lastName,
       });
-      return this.buildResponse(user);
+      return this.issueSession(user);
     } catch (error) {
       // Two sign-ups with the same email at the same time: the unique index catches it
       if (
@@ -61,7 +62,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    return this.buildResponse(user);
+    return this.issueSession(user);
   }
 
   /** Reloads the user from the database, so a deleted account is rejected even with a valid token. */
@@ -73,7 +74,38 @@ export class AuthService {
     return toPublicUser(user);
   }
 
-  private async buildResponse(user: User): Promise<AuthResponse> {
+  /**
+   * #87: the user changes their password, after typing the current one.
+   * The sessions opened before end (see UsersService.tokenStatus); this one
+   * goes on with the new token returned.
+   */
+  async changePassword(
+    userId: number,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<AuthResponse> {
+    const user = await this.users.findByIdWithPassword(userId);
+    if (!user) {
+      throw new UnauthorizedException('This account no longer exists');
+    }
+    // 400, not 401: the session is still valid, only this confirmation failed
+    if (!(await compare(currentPassword, user.passwordHash))) {
+      throw new BadRequestException('The current password is not correct');
+    }
+    if (currentPassword === newPassword) {
+      throw new BadRequestException(
+        'The new password must be different from the current one',
+      );
+    }
+    await this.users.updatePassword(
+      userId,
+      await hash(newPassword, BCRYPT_ROUNDS),
+    );
+    return this.issueSession(user);
+  }
+
+  /** A new token for this user, with the public fields of the account. */
+  async issueSession(user: User): Promise<AuthResponse> {
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
