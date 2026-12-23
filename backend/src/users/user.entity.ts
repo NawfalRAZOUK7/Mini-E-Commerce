@@ -70,6 +70,19 @@ export class User {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
+  /**
+   * #124: set when the customer deleted their account (GDPR). The row is kept,
+   * anonymised, for the orders of the associations; nobody can log in with it.
+   * A plain column (not @DeleteDateColumn): the orders still load their user.
+   */
+  @Column({
+    name: 'deleted_at',
+    type: 'datetime',
+    precision: 6,
+    nullable: true,
+  })
+  deletedAt: Date | null;
+
   @OneToMany(() => Order, (order) => order.user)
   orders: Relation<Order[]>;
 }

@@ -10,5 +10,7 @@ import { OrdersService } from './orders.service';
   imports: [TypeOrmModule.forFeature([Order]), UsersModule, PaymentsModule],
   controllers: [OrdersController],
   providers: [OrdersService],
+  // For the account module (#124): export and open orders of a customer
+  exports: [OrdersService],
 })
 export class OrdersModule {}

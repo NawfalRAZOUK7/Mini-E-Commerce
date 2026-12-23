@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import { UsersService } from '../../users/users.service';
 import type { AuthenticatedRequest, JwtPayload } from '../auth.types';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
@@ -18,6 +19,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
+    private readonly users: UsersService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -40,6 +42,10 @@ export class JwtAuthGuard implements CanActivate {
       request.user = await this.jwt.verifyAsync<JwtPayload>(token);
     } catch {
       throw new UnauthorizedException('Invalid or expired access token');
+    }
+    // A token stays valid until it expires: refuse it once its account is deleted (#124)
+    if (!(await this.users.isActiveAccount(request.user.sub))) {
+      throw new UnauthorizedException('This account no longer exists');
     }
     return true;
   }

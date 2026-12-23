@@ -5,7 +5,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { randomUUID } from 'node:crypto';
+import { hash } from 'bcryptjs';
+import { IsNull, Repository } from 'typeorm';
 import { AssociationsService } from '../associations/associations.service';
 import type { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { User, UserRole } from './user.entity';
@@ -40,6 +42,8 @@ export class UsersService {
   /** Admin: every account with its association, admins first (enum order), then by name. */
   findAllWithAssociation(): Promise<User[]> {
     return this.users.find({
+      // Deleted accounts (#124) are only kept for the orders
+      where: { deletedAt: IsNull() },
       relations: { association: true },
       order: { role: 'DESC', lastName: 'ASC', firstName: 'ASC' },
     });
@@ -85,17 +89,51 @@ export class UsersService {
     });
   }
 
+  /** A deleted account (#124) is "not found", like one that never existed. */
   findById(id: number): Promise<User | null> {
-    return this.users.findOneBy({ id });
+    return this.users.findOneBy({ id, deletedAt: IsNull() });
+  }
+
+  /** Checked on every request: a valid token of a deleted account is refused (#124). */
+  isActiveAccount(id: number): Promise<boolean> {
+    return this.users.existsBy({ id, deletedAt: IsNull() });
   }
 
   /** 401 if the account behind a valid token no longer exists. */
   async findActor(id: number): Promise<Actor> {
-    const user = await this.users.findOneBy({ id });
+    const user = await this.findById(id);
     if (!user) {
       throw new UnauthorizedException('This account no longer exists');
     }
     return { id: user.id, role: user.role, associationId: user.associationId };
+  }
+
+  /** Loads passwordHash too: only to confirm a password before a sensitive action. */
+  findByIdWithPassword(id: number): Promise<User | null> {
+    return this.users
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.id = :id', { id })
+      .andWhere('user.deletedAt IS NULL')
+      .getOne();
+  }
+
+  /**
+   * #124 (GDPR): removes every personal data of the account but keeps the row,
+   * so the orders of the associations keep their customer. The new email is
+   * unique and unusable, the password unknown to anyone: nobody can log in.
+   */
+  async anonymize(id: number): Promise<void> {
+    await this.users.update(
+      { id },
+      {
+        email: `deleted-${id}@deleted.invalid`,
+        firstName: 'Compte',
+        lastName: 'supprimé',
+        passwordHash: await hash(randomUUID(), 10),
+        deletedAt: new Date(),
+      },
+    );
   }
 
   findByEmail(email: string): Promise<User | null> {

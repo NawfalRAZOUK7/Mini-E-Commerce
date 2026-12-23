@@ -3,7 +3,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Repository } from 'typeorm';
+import { IsNull, type Repository } from 'typeorm';
 import type { AssociationsService } from '../associations/associations.service';
 import { type User, UserRole } from './user.entity';
 import { UsersService } from './users.service';
@@ -32,7 +32,8 @@ describe('UsersService.findActor', () => {
       role: UserRole.MANAGER,
       associationId: 2,
     });
-    expect(findOneBy).toHaveBeenCalledWith({ id: 4 });
+    // A deleted account (#124) is not an actor
+    expect(findOneBy).toHaveBeenCalledWith({ id: 4, deletedAt: IsNull() });
   });
 
   it('refuses a token whose account was deleted (401)', async () => {
