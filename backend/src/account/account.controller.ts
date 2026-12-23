@@ -6,16 +6,27 @@ import {
   Header,
   HttpCode,
   HttpStatus,
+  Patch,
 } from '@nestjs/common';
-import type { JwtPayload } from '../auth/auth.types';
+import type { JwtPayload, PublicUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { type AccountExport, AccountService } from './account.service';
 import { DeleteAccountDto } from './dto/delete-account.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
-/** #124 (GDPR): the logged-in user's own account. Every route needs a token. */
+/** The logged-in user's own account (#87, #124). Every route needs a token. */
 @Controller('account')
 export class AccountController {
   constructor(private readonly account: AccountService) {}
+
+  /** PATCH /api/account { firstName?, lastName? } -> 200 the user | 400 invalid name | 401 */
+  @Patch()
+  updateProfile(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdateProfileDto,
+  ): Promise<PublicUser> {
+    return this.account.updateProfile(user.sub, dto);
+  }
 
   /** GET /api/account/export -> 200 JSON file of my data | 401 */
   @Get('export')

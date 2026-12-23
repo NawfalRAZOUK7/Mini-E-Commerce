@@ -95,8 +95,8 @@ export class UsersService {
   }
 
   /**
-   * Checked on every request. Can a token of this account, issued at `issuedAt` (JWT `iat`, in seconds),
-   * still be used? `deleted` once the account is deleted (#124), `ended` when
+   * Checked on every request. Can a token of this account, issued at
+   * `issuedAt` (JWT `iat`, in seconds), still be used? `deleted` once the account is deleted (#124), `ended` when
    * the password changed after the token was issued (#87).
    */
   async tokenStatus(
@@ -127,6 +127,24 @@ export class UsersService {
       throw new UnauthorizedException('This account no longer exists');
     }
     return { id: user.id, role: user.role, associationId: user.associationId };
+  }
+
+  /** #87: the user changes their own name. */
+  async updateProfile(
+    id: number,
+    profile: { firstName?: string; lastName?: string },
+  ): Promise<User> {
+    const changes = Object.fromEntries(
+      Object.entries(profile).filter(([, value]) => value !== undefined),
+    );
+    if (Object.keys(changes).length > 0) {
+      await this.users.update({ id, deletedAt: IsNull() }, changes);
+    }
+    const user = await this.findById(id);
+    if (!user) {
+      throw new UnauthorizedException('This account no longer exists');
+    }
+    return user;
   }
 
   /** Loads passwordHash too: only to confirm a password before a sensitive action. */

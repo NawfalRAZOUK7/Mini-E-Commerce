@@ -160,3 +160,41 @@ describe('UsersService.tokenStatus (#87)', () => {
     await expect(service.tokenStatus(4, 1)).resolves.toBe('deleted');
   });
 });
+
+describe('UsersService.updateProfile (#87)', () => {
+  let repository: Record<'update' | 'findOneBy', jest.Mock>;
+  let service: UsersService;
+
+  beforeEach(() => {
+    repository = {
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      findOneBy: jest.fn().mockResolvedValue({ id: 4, firstName: 'Léa' }),
+    };
+    service = new UsersService(
+      repository as unknown as Repository<User>,
+      {} as AssociationsService,
+    );
+  });
+
+  it('changes only the fields sent, never those of a deleted account', async () => {
+    await expect(
+      service.updateProfile(4, { firstName: 'Léa', lastName: undefined }),
+    ).resolves.toMatchObject({ firstName: 'Léa' });
+    expect(repository.update).toHaveBeenCalledWith(
+      { id: 4, deletedAt: IsNull() },
+      { firstName: 'Léa' },
+    );
+  });
+
+  it('writes nothing for an empty body', async () => {
+    await service.updateProfile(4, {});
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a deleted account (401)', async () => {
+    repository.findOneBy.mockResolvedValue(null);
+    await expect(service.updateProfile(4, { firstName: 'X' })).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+});
