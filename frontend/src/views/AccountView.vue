@@ -1,10 +1,15 @@
 <script setup lang="ts">
-/** #124: my account and my GDPR rights: download my data, delete my account. */
+/**
+ * My account: my name and my password (#87), and my GDPR rights (#124):
+ * download my data, delete my account.
+ */
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { deleteMyAccount, exportMyData } from '@/api/account'
 import { ApiError } from '@/api/http'
+import PasswordForm from '@/components/account/PasswordForm.vue'
+import ProfileForm from '@/components/account/ProfileForm.vue'
 import { UiAlert, UiButton, UiInput } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
@@ -92,6 +97,16 @@ async function remove(): Promise<void> {
         <dd>{{ role }}</dd>
       </div>
     </dl>
+
+    <section class="panel" aria-labelledby="profile-title">
+      <h2 id="profile-title" class="panel__title">Mon profil</h2>
+      <ProfileForm />
+    </section>
+
+    <section class="panel" aria-labelledby="password-title">
+      <h2 id="password-title" class="panel__title">Mot de passe</h2>
+      <PasswordForm />
+    </section>
 
     <section class="panel" aria-labelledby="export-title">
       <h2 id="export-title" class="panel__title">Mes données</h2>

@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { memoryStorage } from '@/__tests__/memoryStorage'
-import { deleteMyAccount, exportMyData } from '@/api/account'
+import { changePassword, deleteMyAccount, exportMyData, updateProfile } from '@/api/account'
 import { ApiError } from '@/api/http'
 import type { User } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -14,6 +14,8 @@ import AccountView from '../AccountView.vue'
 vi.mock('@/api/account', () => ({
   exportMyData: vi.fn<typeof exportMyData>(),
   deleteMyAccount: vi.fn<typeof deleteMyAccount>(),
+  updateProfile: vi.fn<typeof updateProfile>(),
+  changePassword: vi.fn<typeof changePassword>(),
 }))
 vi.mock('@/utils/download', () => ({ saveFile: vi.fn<typeof saveFile>() }))
 
@@ -56,6 +58,15 @@ describe('AccountView (#124)', () => {
     vi.mocked(saveFile).mockReset()
   })
 
+  it('offers to change my name and my password (#87)', async () => {
+    const { wrapper } = await mountView()
+
+    expect(wrapper.get('#profile-title').text()).toBe('Mon profil')
+    expect(wrapper.find('[name="firstName"]').exists()).toBe(true)
+    expect(wrapper.get('#password-title').text()).toBe('Mot de passe')
+    expect(wrapper.find('[name="newPassword"]').exists()).toBe(true)
+  })
+
   it('shows who is logged in', async () => {
     const { wrapper } = await mountView()
 
@@ -81,7 +92,7 @@ describe('AccountView (#124)', () => {
   it('asks for the password and the confirmation before deleting', async () => {
     const { wrapper } = await mountView()
 
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form.delete').trigger('submit')
 
     expect(wrapper.text()).toContain('Tape ton mot de passe et coche la case')
     expect(deleteMyAccount).not.toHaveBeenCalled()
@@ -93,7 +104,7 @@ describe('AccountView (#124)', () => {
 
     await wrapper.get('[name="password"]').setValue('secret')
     await wrapper.get('[name="confirm"]').setValue(true)
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form.delete').trigger('submit')
     await flushPromises()
 
     expect(deleteMyAccount).toHaveBeenCalledWith('secret')
@@ -110,7 +121,7 @@ describe('AccountView (#124)', () => {
 
     await wrapper.get('[name="password"]').setValue('secret')
     await wrapper.get('[name="confirm"]').setValue(true)
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form.delete').trigger('submit')
     await flushPromises()
 
     expect(wrapper.text()).toContain(message)
@@ -120,7 +131,7 @@ describe('AccountView (#124)', () => {
   it('does not offer the deletion to a staff account', async () => {
     const { wrapper } = await mountView({ ...alice, role: 'MANAGER', associationId: 1 })
 
-    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.find('form.delete').exists()).toBe(false)
     expect(wrapper.text()).toContain('supprimé par un administrateur')
   })
 })
