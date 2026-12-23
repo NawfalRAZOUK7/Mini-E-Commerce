@@ -239,3 +239,16 @@ Other automation:
   security updates come at once, a major update gets its own PR. The minor and patch PRs are merged by
   themselves once `CI OK` is green ([`dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml));
   a major update waits for a review.
+
+## Contributing
+
+- **Issues**: a bug report or a feature request, through the forms of the
+  [issue chooser](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/new/choose)
+  ([`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE)). A bug report asks for the steps from a fresh
+  `docker compose up` and, for an API error, the `X-Request-Id` of the answer.
+- **Pull requests**: one branch per issue (or a few small ones), several commits in the
+  Conventional Commits format, and the [template](.github/pull_request_template.md): what and why,
+  the issue it closes, how it was tested. The title is checked by the CI; the PR is merged by
+  auto-merge once `CI OK` is green.
+- **Security**: never in a public issue, see [SECURITY.md](SECURITY.md).
+

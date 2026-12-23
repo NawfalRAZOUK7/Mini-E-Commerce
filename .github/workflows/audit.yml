@@ -42,7 +42,9 @@ jobs:
               - '.github/workflows/audit.yml'
 
   npm-audit:
-    name: npm audit ${{ matrix.app }} (production)
+    # No matrix value in the name: GitHub adds it, "npm audit (production) (backend)",
+    # and a skipped job would show the raw expression instead
+    name: npm audit (production)
     needs: changes
     if: needs.changes.outputs.npm == 'true'
     runs-on: ubuntu-latest
