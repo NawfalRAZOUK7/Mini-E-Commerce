@@ -42,6 +42,7 @@ up with a ready database: 6 associations, 1 admin account, 1 manager account
 |---|---|
 | Frontend | http://localhost:8081 |
 | Backend API | http://localhost:3000/api |
+| API documentation (Swagger) | http://localhost:3000/api/docs |
 | MySQL | localhost:3307 (user and password from `.env`) |
 
 Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database volume.
@@ -83,6 +84,10 @@ Workflow to change the schema: edit an entity in `backend/src/**/*.entity.ts`, t
 `synchronize` is disabled: the schema only changes through migrations.
 
 ## Authentication
+
+Every route is described, with its body and its errors, in the generated documentation:
+**http://localhost:3000/api/docs** (Swagger UI, "Try it out" to call it; the OpenAPI document is on
+`/api/docs/openapi.json`). Click "Authorize" and paste the `accessToken` of a login to call the protected routes.
 
 The API uses **JWT** (JSON Web Tokens). Log in to get a token, then send it in the
 `Authorization: Bearer <token>` header. Tokens expire after `JWT_EXPIRES_IN` seconds (1 hour by default).
