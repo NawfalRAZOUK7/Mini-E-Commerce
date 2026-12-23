@@ -196,8 +196,8 @@ pull request ─┬─► Backend    Changes → Quality │ Unit tests │ Buil
 | [Backend](.github/workflows/backend.yml) | Lint and formatting · unit tests with a coverage threshold · build (NestJS + `/db`) |
 | [Frontend](.github/workflows/frontend.yml) | Lint, formatting and type-check · unit tests (Vitest) · build |
 | [Database](.github/workflows/database.yml) | Three jobs, each on its own MySQL: migrations (schema matches the entities, `down()` works, seeds idempotent) · API integration tests · backup and restore |
-| [Docker](.github/workflows/docker.yml) | Both images with a layer cache, Trivy scan, then the whole stack and its smoke tests |
-| [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · PR title in the Conventional Commits format |
+| [Docker](.github/workflows/docker.yml) | Both images with a layer cache, Trivy scan, then the whole stack and its smoke tests: 13 named steps, one script each in [`scripts/ci/smoke/`](scripts/ci/smoke) |
+| [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · shellcheck of every shell script · PR title in the Conventional Commits format |
 | [CI](.github/workflows/ci.yml) | **CI OK**, the only check required by the branch ruleset: waits until the five workflows have finished for the commit, green only if all five are; then reports every result to GitLab |
 
 Speed (D16, D30):

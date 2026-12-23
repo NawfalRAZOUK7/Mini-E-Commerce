@@ -15,6 +15,13 @@ their result and a link to each run.
 
 The PR title is checked by Audit: renaming the PR runs Audit and CI OK again by itself.
 
+A red smoke test step of Docker ("Smoke 8/13 - pickup code and email") points to one script
+of `scripts/ci/smoke/`. To run it on your machine, start the stack with the values of the CI
+(`DB_PASSWORD=ci-password`, `SEED_ADMIN_PASSWORD=ci-admin-password`,
+`SEED_MANAGER_PASSWORD=ci-manager-password` in `.env`), then run the steps in order from Git Bash:
+`bash scripts/ci/smoke/01-startup.sh`, `bash scripts/ci/smoke/02-auth-roles.sh`... Each step
+hands its tokens to the next ones through a temporary folder (`SMOKE_STATE`).
+
 ## Logs (#95)
 
 With `LOG_FORMAT=json` (the default in Docker Compose), the backend writes one JSON line per
