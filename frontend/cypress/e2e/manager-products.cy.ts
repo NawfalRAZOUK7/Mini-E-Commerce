@@ -1,4 +1,7 @@
-/** The manager of BDE Sciences puts a new product on sale, with a size, and customers see it. */
+/**
+ * The manager of BDE Sciences puts a new product on sale, in a category and with a size,
+ * and customers see it.
+ */
 describe('Manager: a new product', () => {
   it('creates a product, adds a size, and the product is in the catalog', () => {
     const name = `Bonnet E2E ${Date.now()}`
@@ -10,6 +13,7 @@ describe('Manager: a new product', () => {
     cy.get('form.product-form').within(() => {
       cy.get('input[name="name"]').type(name)
       cy.get('select[name="associationId"]').select('BDE Sciences')
+      cy.get('select[name="categoryId"]').select('Vêtements')
       cy.get('textarea[name="description"]').type('Bonnet tricoté aux couleurs du BDE.')
       cy.get('input[name="price"]').type('12.50')
       cy.get('input[name="stock"]').type('20')
@@ -33,6 +37,7 @@ describe('Manager: a new product', () => {
     cy.contains(name).click()
     cy.get('h1').should('contain', name)
     cy.contains('12,50').should('be.visible')
+    cy.get('a.category').should('have.text', 'Vêtements')
     cy.get('.variants').contains('button', 'Unique').click()
     cy.contains('button', 'Ajouter au panier').should('be.enabled')
   })

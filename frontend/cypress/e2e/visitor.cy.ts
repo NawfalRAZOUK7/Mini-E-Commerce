@@ -37,4 +37,19 @@ describe('Visitor', () => {
     cy.contains('Gourde inox').should('be.visible')
     cy.contains('Mug UPPA').should('not.exist')
   })
+
+  it('filters the catalog by category, from the chips and from a product', () => {
+    cy.visit('/catalogue')
+    cy.get('[aria-label="Filtrer par catégorie"]').contains('Billetterie').click()
+    cy.location('search').should('contain', 'category=billetterie')
+    cy.contains('Mug UPPA').should('not.exist')
+    cy.get('main').contains('a', /Gala/).click()
+
+    // The category of the product leads back to the same filter
+    cy.get('a.category').should('have.text', 'Billetterie').click()
+    cy.location('pathname').should('eq', '/catalogue')
+    cy.location('search').should('eq', '?category=billetterie')
+    cy.get('[aria-label="Filtrer par catégorie"]').contains('Tout').click()
+    cy.location('search').should('eq', '')
+  })
 })
