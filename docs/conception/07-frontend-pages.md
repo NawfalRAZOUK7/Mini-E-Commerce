@@ -5,6 +5,8 @@
 | `/` | Home | Public | |
 | `/catalogue` | Catalog | Public | UC1 |
 | `/products/:id` | Product details | Public | UC2 |
+| `/associations` | The associations of the campus: description, pickup place, number of products (#121) | Public | UC1 |
+| `/associations/:slug` | Page of one association: description, pickup place, its products (#121) | Public | UC1 |
 | `/cart` | Cart | Public | UC3 |
 | `/register` | Register | Public | UC4 |
 | `/login` | Log in | Public | UC5 |
