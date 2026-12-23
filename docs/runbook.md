@@ -3,6 +3,33 @@
 Operations on the Docker Compose stack: what to do, and how to check it worked.
 Commands are run from the root of the repository (PowerShell or bash).
 
+## Logs (#95)
+
+With `LOG_FORMAT=json` (the default in Docker Compose), the backend writes one JSON line per
+log and one per request, on its standard output:
+
+```json
+{"level":"log","pid":1,"timestamp":1798036689290,"context":"HTTP","message":"GET /api/auth/me 200 7.95 ms","requestId":"0f6c...","method":"GET","route":"/api/auth/me","path":"/api/auth/me","status":200,"durationMs":7.95,"userId":2,"role":"MANAGER"}
+```
+
+- `route` is the route pattern (`/api/orders/:id`), `path` the real one (without the query string).
+- `level` is `warn` for a 4xx answer and `error` for a 5xx. `userId` and `role` are `null` for an
+  anonymous request. No body, password, token or email is ever logged.
+- `/api/health` and `/api/metrics` are only logged when they fail (they are called every few seconds).
+- `requestId` is set by Nginx and sent back in the `X-Request-Id` header: a user who reports
+  an error can give it, and the request is found in the logs.
+
+```bash
+docker compose logs --no-log-prefix backend | grep '"context":"HTTP"'
+# Only the server errors, readable (jq installed on your machine)
+docker compose logs --no-log-prefix backend | grep '^{' | jq -c 'select(.level == "error")'
+# One request, by the id of its X-Request-Id header
+docker compose logs --no-log-prefix backend | grep 0f6c
+```
+
+`LOG_FORMAT=text` gives the colored Nest logs again (request lines stay JSON); `LOG_REQUESTS=false`
+stops the request lines.
+
 ## Backups (#108)
 
 ### What is saved, where, how long

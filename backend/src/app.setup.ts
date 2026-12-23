@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { httpMetricsMiddleware } from './monitoring/metrics';
+import { requestLogMiddleware } from './monitoring/request-log';
 import { DOCS_PATH, setupOpenApi } from './openapi';
 import { uploadsDir, UPLOADS_URL } from './products/product-image';
 import { corsOptions, DOCS_HELMET_OPTIONS, HELMET_OPTIONS } from './security';
@@ -41,6 +42,11 @@ export function configureApp(app: NestExpressApplication): void {
 
   // Times every request for Prometheus (GET /api/metrics)
   app.use(httpMetricsMiddleware);
+
+  // #95: one JSON line per request on stdout (LOG_REQUESTS=false to stop them)
+  if (process.env.LOG_REQUESTS !== 'false') {
+    app.use(requestLogMiddleware());
+  }
 
   // Every request body is checked against its DTO (class-validator decorators).
   app.useGlobalPipes(

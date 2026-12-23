@@ -180,3 +180,10 @@ Short records of the main choices, so they can be explained during the defense.
 - **Why**: same image as the database, so the same `mysqldump` version and nothing to build; plain shell scripts, run the same way by Compose and by the CI. A copy of the photos instead of an archive: the photos are already compressed, and the image has no `tar`.
 - **Consequence**: the backups stay on the same machine; copying them elsewhere (`docker compose cp`) is a manual step of the runbook. A restore loses what was done after the backup (up to one day).
 
+### D28 — Structured JSON logs, one line per request
+
+- **Context**: text logs are hard to search or count, and nothing said which request a user, a route or an error belonged to (#95).
+- **Decision**: with `LOG_FORMAT=json` (default in Docker), Nest's own logger writes JSON (`ConsoleLogger({ json: true })`), and a middleware adds one line per request, in the same shape, once the response is sent: method, route pattern, path, status, duration, user id and role, and a request id. Nginx creates the id (`$request_id`), the backend logs it and sends it back in `X-Request-Id`. 4xx are `warn`, 5xx `error`; the health check and the metrics are skipped unless they fail. A smoke test finds the line of a request by its id.
+- **Why**: one JSON object per line is what log collectors (Loki, ELK, CloudWatch) read without any parsing rule; the route pattern groups the requests like the Prometheus metrics do. No extra library: Nest has a JSON mode, and the middleware is a few lines.
+- **Consequence**: no body, query string, token or email is logged (personal data, GDPR); the user is only an id. Development keeps readable text logs with `LOG_FORMAT=text`.
+

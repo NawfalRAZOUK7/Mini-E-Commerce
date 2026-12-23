@@ -300,6 +300,18 @@ jobs:
           tail -n 1 dump.sql | grep -q 'Dump completed'
           docker compose exec -T backup sh -c 'ls -d /backups/uploads-*' > /dev/null
 
+          echo "16e. One JSON log line per request, with the user and the id given by Nginx (#95)"
+          curl -fsS -D request.txt -o /dev/null "$web/api/products"
+          id=$(grep -i '^x-request-id:' request.txt | cut -d' ' -f2 | tr -d '\r')
+          test "${#id}" -eq 32
+          docker compose logs --no-log-prefix backend > backend.log
+          grep -F "\"requestId\":\"$id\"" backend.log | jq -e '.route == "/api/products" and .status == 200' > /dev/null
+          grep -F '"route":"/api/auth/me"' backend.log | head -n 1 \
+            | jq -e '.userId != null and .role == "ADMIN" and .durationMs >= 0' > /dev/null
+          # The logs of Nest itself are JSON too
+          grep -F '"context":"NestApplication"' backend.log \
+            | jq -e 'select(.message == "Nest application successfully started")' > /dev/null
+
           # Last: it blocks the login of this IP for a minute
           echo "17. Too many login attempts are refused with 429 and Retry-After (#94)"
           for _ in $(seq 1 12); do

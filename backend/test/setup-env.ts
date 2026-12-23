@@ -12,6 +12,8 @@ process.env.AUTH_RATE_LIMIT ??= '10000';
 process.env.UPLOADS_DIR ??= join(tmpdir(), 'mini-ecommerce-e2e-uploads');
 // No SMTP server here: the emails of #112 are only logged
 delete process.env.MAIL_HOST;
+// One JSON line per request would bury the test results
+process.env.LOG_REQUESTS ??= 'false';
 
 if (!process.env.DB_PASSWORD) {
   throw new Error(
