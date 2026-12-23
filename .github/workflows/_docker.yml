@@ -208,6 +208,11 @@ jobs:
           test "$(jq '[.[].price] | . == sort' page.json)" = "true"
           test "$(curl -s -o /dev/null -w '%{http_code}' "$api/products?limit=500")" = "400"
 
+          echo "15b. Associations list their products on sale; the page of one is public (#121)"
+          test "$(curl -fsS "$api/associations" | jq '[.[].productCount] | add')" -eq 10
+          test "$(curl -fsS "$api/associations/bds-anglet" | jq -r .name)" = "BDS Anglet"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$api/associations/nope")" = "404"
+
           echo "16. Sizes: the manager adds two, a customer must pick one and buys it (#118)"
           test "$(curl -fsS "$api/products?q=T-shirt" | jq -c '[.[0].variants[].label]')" = '["S","M","L","XL"]'
           sized=$(curl -fsS "$api/products/manage" -H "Authorization: Bearer $manager_token" \

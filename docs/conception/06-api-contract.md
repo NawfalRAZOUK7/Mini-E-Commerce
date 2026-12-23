@@ -11,7 +11,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | POST | `/auth/register` | Public | Create a customer account | 201 |
 | POST | `/auth/login` | Public | Log in, returns a JWT | 200 |
 | GET | `/auth/me` | Logged in | Current user (`associationId` is set for managers) | 200 |
-| GET | `/associations` | Public | List active associations | 200 |
+| GET | `/associations` | Public | List active associations, each with `productCount` (its products on sale, #121) | 200 |
 | GET | `/associations/manage` | Admin | Every association, active or not (`isActive`) | 200 |
 | GET | `/associations/:slug` | Public | Association details (404 if unknown or inactive) | 200 |
 | POST | `/associations` | Admin | Create an association (409 if the name or the slug is taken) | 201 |

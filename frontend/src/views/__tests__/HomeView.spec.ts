@@ -2,11 +2,13 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { fetchAssociations } from '@/api/associations'
 import { fetchProducts } from '@/api/products'
 import type { Product } from '@/api/types'
 import HomeView from '../HomeView.vue'
 
 vi.mock('@/api/products', () => ({ fetchProducts: vi.fn<typeof fetchProducts>() }))
+vi.mock('@/api/associations', () => ({ fetchAssociations: vi.fn<typeof fetchAssociations>() }))
 const fetchProductsMock = vi.mocked(fetchProducts)
 
 const products: Product[] = [
@@ -26,6 +28,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: { render: () => null } },
     { path: '/catalogue', name: 'catalog', component: { render: () => null } },
+    { path: '/associations/:slug', name: 'association', component: { render: () => null } },
   ],
 })
 
@@ -38,6 +41,42 @@ describe('HomeView', () => {
 
   beforeEach(() => {
     fetchProductsMock.mockReset()
+    vi.mocked(fetchAssociations).mockReset().mockRejectedValue(new Error('offline'))
+  })
+
+  it('links each association of the band to its page (#121)', async () => {
+    fetchProductsMock.mockResolvedValue(products)
+    // As many as the fallback list: the band must still switch to the real ones
+    vi.mocked(fetchAssociations).mockResolvedValue(
+      ['bds-anglet', 'b', 'c', 'd', 'e', 'f'].map((slug, i) => ({
+        id: i + 1,
+        name: i === 0 ? 'BDS Anglet' : `Asso ${slug}`,
+        slug,
+        initials: 'AS',
+        description: null,
+        pickupLocation: null,
+      })),
+    )
+
+    const wrapper = mountHome()
+    await flushPromises()
+
+    const links = wrapper.findAll('.marquee a')
+    expect(links[0]!.attributes('href')).toBe('/associations/bds-anglet')
+    expect(links[0]!.text()).toContain('BDS Anglet')
+    // The copy that makes the loop is not focusable
+    expect(links[0]!.attributes('tabindex')).toBeUndefined()
+    expect(links[6]!.attributes('tabindex')).toBe('-1')
+  })
+
+  it('keeps a band of associations when the API does not answer', async () => {
+    fetchProductsMock.mockResolvedValue(products)
+
+    const wrapper = mountHome()
+    await flushPromises()
+
+    expect(wrapper.get('.marquee').text()).toContain('Ciné Club')
+    expect(wrapper.findAll('.marquee a')).toHaveLength(0)
   })
 
   it('has one main title and links to the catalog', async () => {
