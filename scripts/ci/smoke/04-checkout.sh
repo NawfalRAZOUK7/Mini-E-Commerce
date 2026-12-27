@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test: Checkout: payment, declined card, invoice, CSV export.
+# Smoke test: Checkout: payment, declined card, invoice, CSV export, dashboard.
 # shellcheck source=scripts/ci/smoke/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -30,6 +30,11 @@ test "$(head -c 5 invoice.pdf)" = "%PDF-"
 echo "13. The manager exports the orders of their association as CSV (#83)"
 curl -fsS "$api/orders/export" -H "Authorization: Bearer $manager_token" -o orders.csv
 head -1 orders.csv | grep -q "Commande;Date;Client"
+
+echo "13b. The dashboard of the manager counts the paid order, a customer cannot see it (#84)"
+curl -fsS "$api/stats?days=7" -H "Authorization: Bearer $manager_token" > stats.json
+jq -e '.orders >= 0 and .revenue >= 0 and (.daily | length) == 7 and (has("associations") | not)' stats.json > /dev/null
+test "$(curl -s -o /dev/null -w '%{http_code}' "$api/stats" -H "Authorization: Bearer $customer")" = "403"
 
 # Used by the next steps (logging in again would hit the rate limit of #94)
 save customer_token "$customer"

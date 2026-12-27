@@ -176,7 +176,7 @@ jobs:
       - name: Smoke 3/13 - monitoring (health, metrics, Prometheus, Grafana)
         run: bash scripts/ci/smoke/03-monitoring.sh
 
-      - name: Smoke 4/13 - checkout, payment, invoice, CSV export
+      - name: Smoke 4/13 - checkout, payment, invoice, CSV export, dashboard
         run: bash scripts/ci/smoke/04-checkout.sh
 
       - name: Smoke 5/13 - product photos
