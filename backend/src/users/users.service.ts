@@ -147,12 +147,42 @@ export class UsersService {
     return user;
   }
 
-  /** #87: a new password; the tokens issued before it are refused from now on. */
+  /**
+   * #87: a new password; the tokens issued before it are refused from now on.
+   * Any "forgotten password" link still pending stops working too (#113).
+   */
   async updatePassword(id: number, passwordHash: string): Promise<void> {
     await this.users.update(
       { id, deletedAt: IsNull() },
-      { passwordHash, passwordChangedAt: new Date() },
+      {
+        passwordHash,
+        passwordChangedAt: new Date(),
+        passwordResetHash: null,
+        passwordResetExpiresAt: null,
+      },
     );
+  }
+
+  /** #113: the link of a forgotten password; it replaces the previous one. */
+  async setPasswordReset(
+    id: number,
+    hash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.users.update(
+      { id },
+      { passwordResetHash: hash, passwordResetExpiresAt: expiresAt },
+    );
+  }
+
+  /** #113: the active account behind a link, if the link is still valid. */
+  findByPasswordReset(hash: string, now: Date): Promise<User | null> {
+    return this.users
+      .createQueryBuilder('user')
+      .where('user.passwordResetHash = :hash', { hash })
+      .andWhere('user.passwordResetExpiresAt > :now', { now })
+      .andWhere('user.deletedAt IS NULL')
+      .getOne();
   }
 
   /** Loads passwordHash too: only to confirm a password before a sensitive action. */

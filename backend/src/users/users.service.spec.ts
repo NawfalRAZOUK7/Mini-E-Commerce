@@ -211,7 +211,31 @@ describe('UsersService.updatePassword (#87)', () => {
 
     expect(update).toHaveBeenCalledWith(
       { id: 4, deletedAt: IsNull() },
-      { passwordHash: 'new-hash', passwordChangedAt: expect.any(Date) },
+      {
+        passwordHash: 'new-hash',
+        passwordChangedAt: expect.any(Date),
+        // A pending reset link stops working (#113)
+        passwordResetHash: null,
+        passwordResetExpiresAt: null,
+      },
+    );
+  });
+});
+
+describe('UsersService, forgotten password (#113)', () => {
+  it('keeps the hash and the end of the link', async () => {
+    const update = jest.fn().mockResolvedValue({ affected: 1 });
+    const service = new UsersService(
+      { update } as unknown as Repository<User>,
+      {} as AssociationsService,
+    );
+    const end = new Date('2026-12-27T12:00:00Z');
+
+    await service.setPasswordReset(4, 'a'.repeat(64), end);
+
+    expect(update).toHaveBeenCalledWith(
+      { id: 4 },
+      { passwordResetHash: 'a'.repeat(64), passwordResetExpiresAt: end },
     );
   });
 });
