@@ -47,6 +47,9 @@ async function submit(): Promise<void> {
         Ton compte a été supprimé. Tes commandes restent connues des associations, sans tes données
         personnelles.
       </p>
+      <p v-if="route.query.reset" role="status" class="notice">
+        Ton mot de passe est changé. Connecte-toi avec le nouveau.
+      </p>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
 
       <UiInput
@@ -66,6 +69,9 @@ async function submit(): Promise<void> {
         autocomplete="current-password"
         required
       />
+      <RouterLink :to="{ name: 'forgot-password' }" class="forgot"
+        >Mot de passe oublié ?</RouterLink
+      >
 
       <UiButton type="submit" size="lg" :loading="submitting" :disabled="!email || !password">
         {{ submitting ? 'Connexion…' : 'Se connecter' }}
@@ -127,6 +133,14 @@ async function submit(): Promise<void> {
   .row {
     grid-template-columns: 1fr;
   }
+}
+
+.forgot {
+  justify-self: end;
+  margin-top: -8px;
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .footer {
