@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeEach, beforeAll, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import type { Product } from '@/api/types'
@@ -28,6 +29,9 @@ function mountCard(product: Product) {
 }
 
 describe('ProductCard', () => {
+  // #88: the cards have the heart of the favorites, which reads a store
+  beforeEach(() => setActivePinia(createPinia()))
+
   // Start the router on a page, otherwise RouterLink warns about an empty location
   beforeAll(() => router.push('/'))
 

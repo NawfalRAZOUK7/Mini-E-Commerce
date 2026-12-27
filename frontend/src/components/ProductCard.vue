@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import type { Product } from '@/api/types'
+import FavoriteButton from '@/components/FavoriteButton.vue'
 import ProductArt from '@/components/ProductArt.vue'
 import { UiBadge } from '@/components/ui'
 import { formatEventShort } from '@/utils/event'
@@ -48,11 +49,14 @@ const lowStock = computed(() => !soldOut.value && props.product.stock <= LOW_STO
         </div>
       </div>
     </RouterLink>
+    <!-- #88: outside the link, a button cannot be inside an <a> -->
+    <FavoriteButton :product-id="product.id" :name="product.name" class="card__fav" />
   </article>
 </template>
 
 <style scoped>
 .card {
+  position: relative;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -102,15 +106,16 @@ const lowStock = computed(() => !soldOut.value && props.product.stock <= LOW_STO
 .card__asso,
 .card__stock {
   position: absolute;
-  top: 14px;
-}
-
-.card__asso {
   left: 14px;
 }
 
+.card__asso {
+  top: 14px;
+}
+
+/* The top right corner is the heart's (#88) */
 .card__stock {
-  right: 14px;
+  bottom: 14px;
 }
 
 .card__body {
@@ -163,5 +168,11 @@ const lowStock = computed(() => !soldOut.value && props.product.stock <= LOW_STO
   margin: -4px 0 8px;
   color: var(--color-muted);
   font-size: var(--text-sm);
+}
+
+.card__fav {
+  position: absolute;
+  top: 12px;
+  right: 12px;
 }
 </style>

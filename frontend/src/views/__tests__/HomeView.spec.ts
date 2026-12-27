@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { fetchAssociations } from '@/api/associations'
@@ -37,6 +38,9 @@ function mountHome() {
 }
 
 describe('HomeView', () => {
+  // #88: the cards have the heart of the favorites, which reads a store
+  beforeEach(() => setActivePinia(createPinia()))
+
   beforeAll(() => router.push('/'))
 
   beforeEach(() => {
