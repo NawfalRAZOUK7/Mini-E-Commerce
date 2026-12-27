@@ -4,7 +4,9 @@ import { AuthController } from './auth.controller';
 import { AUTH_THROTTLER, rateLimitOptions } from './rate-limit';
 
 /** Guards set with @UseGuards on one route of AuthController. */
-function guardsOf(route: 'login' | 'register' | 'me'): unknown[] | undefined {
+function guardsOf(
+  route: 'login' | 'register' | 'forgotPassword' | 'resetPassword' | 'me',
+): unknown[] | undefined {
   const handler = Object.getOwnPropertyDescriptor(
     AuthController.prototype,
     route,
@@ -29,13 +31,16 @@ describe('rate limit of login and register (#94)', () => {
     });
   });
 
-  it.each(['login', 'register'] as const)(
-    'guards %s, and only the sign-in routes',
-    (route) => {
-      expect(guardsOf(route)).toContain(ThrottlerGuard);
-      expect(guardsOf('me')).toBeUndefined();
-    },
-  );
+  it.each([
+    'login',
+    'register',
+    // #113: guessing an email or the secret of a link
+    'forgotPassword',
+    'resetPassword',
+  ] as const)('guards %s, and only the sign-in routes', (route) => {
+    expect(guardsOf(route)).toContain(ThrottlerGuard);
+    expect(guardsOf('me')).toBeUndefined();
+  });
 
   it('guards the change of password, which checks the current one (#87)', () => {
     const handler = Object.getOwnPropertyDescriptor(
