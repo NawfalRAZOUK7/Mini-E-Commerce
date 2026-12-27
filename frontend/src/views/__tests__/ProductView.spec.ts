@@ -296,4 +296,32 @@ describe('ProductView', () => {
 
     expect(wrapper.find('a.category').exists()).toBe(false)
   })
+
+  describe('ticket (#123)', () => {
+    const gala = (startsAt: string) => ({
+      ...sweat,
+      type: 'TICKET' as const,
+      event: { startsAt, place: 'Casino de Biarritz' },
+    })
+
+    it('shows the event and the seats left', async () => {
+      fetchProductMock.mockResolvedValue({ ...gala('2099-06-12T18:30:00.000Z'), stock: 3 })
+      const wrapper = mountView()
+      await flushPromises()
+
+      expect(wrapper.get('.detail__event').text()).toContain('Casino de Biarritz')
+      expect(wrapper.get('.detail__stock').text()).toContain('Plus que 3 places')
+      expect(wrapper.text()).toContain('Prendre un billet')
+    })
+
+    it('cannot be bought once the event has started', async () => {
+      fetchProductMock.mockResolvedValue(gala('2020-01-01T18:00:00.000Z'))
+      const wrapper = mountView()
+      await flushPromises()
+
+      expect(wrapper.get('.detail__stock').text()).toContain('Événement passé')
+      const button = wrapper.findAll('button').find((b) => b.text() === 'Événement passé')!
+      expect(button.attributes('disabled')).toBeDefined()
+    })
+  })
 })

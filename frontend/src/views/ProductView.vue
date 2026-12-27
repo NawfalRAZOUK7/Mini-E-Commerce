@@ -9,6 +9,7 @@ import ProductCard from '@/components/ProductCard.vue'
 import { UiButton, UiChip } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth'
 import { maxQuantity, useCartStore } from '@/stores/cart'
+import { formatEventDate } from '@/utils/event'
 import { formatPrice } from '@/utils/format'
 import { ART_TINTS, productArtKind } from '@/utils/productArt'
 
@@ -56,7 +57,12 @@ const inCart = computed(() =>
 )
 /** How many more can still go into the cart (stock and per-product limit). */
 const room = computed(() => (sold.value ? maxQuantity(sold.value) - inCart.value : 0))
-const canAdd = computed(() => room.value > 0)
+/** #123: a ticket for an event that has started can no longer be bought. */
+const pastEvent = computed(() => {
+  const event = product.value?.event
+  return !!event && new Date(event.startsAt).getTime() <= Date.now()
+})
+const canAdd = computed(() => room.value > 0 && !pastEvent.value)
 
 function choose(id: number): void {
   variantId.value = id
@@ -68,6 +74,13 @@ const canOrder = computed(() => !auth.isAdmin && !auth.isManager)
 
 const stock = computed(() => {
   const left = (variant.value ?? product.value)?.stock ?? 0
+  // #123: a ticket's stock is its seats
+  if (product.value?.event) {
+    if (pastEvent.value) return { tone: 'out', label: 'Événement passé' }
+    if (left === 0) return { tone: 'out', label: 'Complet' }
+    if (left <= LOW_STOCK) return { tone: 'low', label: `Plus que ${left} places` }
+    return { tone: 'ok', label: `${left} places disponibles` }
+  }
   if (left === 0) return { tone: 'out', label: 'Rupture de stock' }
   if (left <= LOW_STOCK) return { tone: 'low', label: `Plus que ${left} en stock` }
   return { tone: 'ok', label: `En stock · ${left} disponibles` }
@@ -183,6 +196,11 @@ watch(() => props.id, load)
 
           <h1 class="detail__name">{{ product.name }}</h1>
           <p class="detail__price">{{ price }}</p>
+          <!-- #123: the event of a ticket -->
+          <p v-if="product.event" class="detail__event">
+            <strong>{{ formatEventDate(product.event.startsAt) }}</strong>
+            <span>{{ product.event.place }}</span>
+          </p>
           <p class="detail__stock" :class="`detail__stock--${stock.tone}`">
             <span aria-hidden="true">● </span>{{ stock.label }}
           </p>
@@ -229,13 +247,17 @@ watch(() => props.id, load)
             </div>
             <UiButton size="lg" class="detail__add" :disabled="!canAdd" @click="addToCart">
               {{
-                product.stock === 0
-                  ? 'Indisponible'
-                  : sold === null
-                    ? 'Choisissez une taille'
-                    : sold.stock === 0
-                      ? 'Indisponible'
-                      : 'Ajouter au panier'
+                pastEvent
+                  ? 'Événement passé'
+                  : product.stock === 0
+                    ? 'Indisponible'
+                    : sold === null
+                      ? 'Choisissez une taille'
+                      : sold.stock === 0
+                        ? 'Indisponible'
+                        : product.event
+                          ? 'Prendre un billet'
+                          : 'Ajouter au panier'
               }}
             </UiButton>
           </div>
@@ -443,6 +465,23 @@ watch(() => props.id, load)
   text-decoration: line-through;
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.detail__event {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+}
+
+.detail__event strong::first-letter {
+  text-transform: uppercase;
+}
+
+.detail__event span {
+  color: var(--color-muted);
 }
 
 .detail__stock {

@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { Product } from '@/api/types'
 import ProductArt from '@/components/ProductArt.vue'
 import { UiBadge } from '@/components/ui'
+import { formatEventShort } from '@/utils/event'
 import { formatPrice } from '@/utils/format'
 import { ART_TINTS, productArtKind } from '@/utils/productArt'
 
@@ -25,7 +26,9 @@ const lowStock = computed(() => !soldOut.value && props.product.stock <= LOW_STO
         <div v-else class="card__art"><ProductArt :kind="kind" /></div>
 
         <UiBadge tone="ink" class="card__asso">{{ product.association.name }}</UiBadge>
-        <UiBadge v-if="soldOut" tone="danger" class="card__stock">Épuisé</UiBadge>
+        <UiBadge v-if="soldOut" tone="danger" class="card__stock">{{
+          product.event ? 'Complet' : 'Épuisé'
+        }}</UiBadge>
         <UiBadge v-else-if="lowStock" tone="warning" class="card__stock">
           Plus que {{ product.stock }}
         </UiBadge>
@@ -33,6 +36,10 @@ const lowStock = computed(() => !soldOut.value && props.product.stock <= LOW_STO
 
       <div class="card__body">
         <h2 class="card__name">{{ product.name }}</h2>
+        <!-- #123: the date and place of the event of a ticket -->
+        <p v-if="product.event" class="card__event">
+          Billet · {{ formatEventShort(product.event.startsAt) }} · {{ product.event.place }}
+        </p>
         <div class="card__footer">
           <span class="card__price">{{ formatPrice(product.price) }}</span>
           <span class="card__cta" aria-hidden="true">{{
@@ -150,5 +157,11 @@ const lowStock = computed(() => !soldOut.value && props.product.stock <= LOW_STO
   .card:focus-within {
     transform: none;
   }
+}
+
+.card__event {
+  margin: -4px 0 8px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 </style>

@@ -68,4 +68,19 @@ describe('ProductCard', () => {
     expect(wrapper.text()).toContain('Indisponible')
     expect(wrapper.get('article').classes()).toContain('card--soldout')
   })
+
+  it('shows the date and the place of a ticket, "Complet" once sold out (#123)', () => {
+    const gala = {
+      ...sweat,
+      type: 'TICKET' as const,
+      event: { startsAt: '2027-06-12T18:30:00.000Z', place: 'Casino de Biarritz' },
+    }
+    expect(mountCard(gala).get('.card__event').text()).toContain('Casino de Biarritz')
+    expect(
+      mountCard({ ...gala, stock: 0 })
+        .get('.card__stock')
+        .text(),
+    ).toBe('Complet')
+    expect(mountCard(sweat).find('.card__event').exists()).toBe(false)
+  })
 })
