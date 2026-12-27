@@ -10,7 +10,9 @@
 | `/account` | My account: change my name and my password (BR18, #87), download my data, delete my account (BR17, #124) | Logged in | - |
 | `/cart` | Cart | Public | UC3 |
 | `/register` | Register | Public | UC4 |
-| `/login` | Log in | Public | UC5 |
+| `/login` | Log in, with a link to the forgotten password | Public | UC5 |
+| `/forgot-password` | Ask for a link to choose a new password; the same message whatever the email (BR19, #113) | Visitors | UC5 |
+| `/reset-password#token=…` | The page of the link: choose a new password, then log in again; reads the secret and removes it from the address (BR19, #113) | Public | UC5 |
 | `/checkout` | Simulated checkout | Customer | UC6 |
 | `/orders` | My orders | Customer | UC7 |
 | `/admin/products` | Product management | Admin | UC8 |

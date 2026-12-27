@@ -44,6 +44,8 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | association_id | INT | FK → associations.id, NULL; required for managers (CHECK, BR11) |
 | deleted_at | DATETIME | NULL; set when the customer deleted their account: the row is then anonymised (BR17) |
 | password_changed_at | DATETIME | NULL; last change of the password: the tokens issued before it are refused (BR18, #87) |
+| password_reset_hash | CHAR(64) | NULL, UNIQUE; SHA-256 of the secret of the last "forgotten password" link, never the secret itself (BR19, #113) |
+| password_reset_expires_at | DATETIME | NULL; end of that link (30 minutes); both columns are cleared when the password changes |
 | created_at / updated_at | DATETIME | NOT NULL |
 
 ### `categories`
