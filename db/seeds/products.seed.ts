@@ -9,6 +9,8 @@ interface SampleProduct {
   association: string;
   /** Slug of its category (#122, see categories.seed.ts). */
   category: string;
+  /** #123: a ticket for an event; the stock is the number of seats. */
+  event?: { startsAt: Date; place: string };
 }
 
 /** Merchandise of a student association. One product is out of stock on purpose (UI test). */
@@ -84,6 +86,10 @@ const PRODUCTS: SampleProduct[] = [
     stock: 120,
     association: 'gala-uppa',
     category: 'billetterie',
+    event: {
+      startsAt: new Date('2027-06-12T18:30:00Z'),
+      place: 'Casino Municipal de Biarritz',
+    },
   },
   {
     name: 'Place Soirée d’intégration',
@@ -92,6 +98,10 @@ const PRODUCTS: SampleProduct[] = [
     stock: 0,
     association: 'bde-sciences',
     category: 'billetterie',
+    event: {
+      startsAt: new Date('2027-09-17T19:00:00Z'),
+      place: 'Campus Montaury, Anglet',
+    },
   },
 ];
 
@@ -111,8 +121,9 @@ export const productsSeed: Seed = {
     let created = 0;
     let moved = 0;
     let categorized = 0;
+    let tickets = 0;
 
-    for (const { association, category, ...product } of PRODUCTS) {
+    for (const { association, category, event, ...product } of PRODUCTS) {
       const associationId = associationIds.get(association);
       if (associationId === undefined) {
         throw new Error(`Association "${association}" is missing`);
@@ -136,6 +147,15 @@ export const productsSeed: Seed = {
           await products.update(existing.id, { categoryId });
           categorized++;
         }
+        // #123: the tickets of an older database become tickets, once
+        if (event && existing.type !== 'TICKET') {
+          await products.update(existing.id, {
+            type: 'TICKET',
+            eventStartsAt: event.startsAt,
+            eventPlace: event.place,
+          });
+          tickets++;
+        }
         continue;
       }
       await products.insert({
@@ -144,12 +164,19 @@ export const productsSeed: Seed = {
         categoryId,
         imageUrl: null,
         isActive: true,
+        ...(event
+          ? {
+              type: 'TICKET',
+              eventStartsAt: event.startsAt,
+              eventPlace: event.place,
+            }
+          : {}),
       });
       created++;
     }
 
     console.log(
-      `  + ${created} created, ${moved} moved to their association, ${categorized} given a category, ${PRODUCTS.length - created} already present`,
+      `  + ${created} created, ${moved} moved to their association, ${categorized} given a category, ${tickets} made tickets, ${PRODUCTS.length - created} already present`,
     );
   },
 };
