@@ -107,6 +107,9 @@ async function logout(): Promise<void> {
           </RouterLink>
 
           <template v-if="isAdmin">
+            <RouterLink :to="{ name: 'admin-dashboard' }" class="nav__link"
+              >Tableau de bord</RouterLink
+            >
             <RouterLink :to="{ name: 'admin-products' }" class="nav__link">Produits</RouterLink>
             <RouterLink :to="{ name: 'admin-orders' }" class="nav__link">Commandes</RouterLink>
             <RouterLink :to="{ name: 'admin-associations' }" class="nav__link">
@@ -115,6 +118,9 @@ async function logout(): Promise<void> {
             <RouterLink :to="{ name: 'admin-users' }" class="nav__link">Utilisateurs</RouterLink>
           </template>
           <template v-else-if="isManager">
+            <RouterLink :to="{ name: 'manager-dashboard' }" class="nav__link"
+              >Tableau de bord</RouterLink
+            >
             <RouterLink :to="{ name: 'manager-products' }" class="nav__link"
               >Mes produits</RouterLink
             >

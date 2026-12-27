@@ -37,6 +37,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | GET | `/api/uploads/<file>` | Public | The photo itself, served by Nginx from the `uploads` volume (not by the API) | 200 |
 | POST | `/orders` | Customer | Checkout with a payment token: returns **one paid order per association** of the cart (BR13, BR15; 402 card declined) | 201 |
 | GET | `/orders/me` | Customer | My orders, each with its `association` (and pickup location) | 200 |
+| GET | `/stats?days=7\|30\|90\|365` | Admin, manager | Dashboard of the period (default 30 days, today included, UTC): `revenue`, `orders`, `averageBasket`, `customers` (cancelled orders left out: they are refunded), `byStatus`, `daily` (one entry per day, zeros included), `topProducts` (5), `lowStock` (products on sale with 5 or fewer left). Every association for an admin, with `associations`; my association only for a manager (BR12). 400 another period, 403 a customer (#84, #92) | 200 |
 | GET | `/orders` | Admin, manager | Orders with their `customer` (id, email, first and last name): all for an admin, those of my association for a manager | 200 |
 | GET | `/orders/export` | Admin, manager | The same orders as `GET /orders`, as a CSV file for a spreadsheet (`;` separator, decimal comma, UTF-8 with BOM, formulas neutralised) | 200 |
 | GET | `/orders/:id/invoice` | Customer, manager, admin | PDF invoice of the order (`FAC-2026-000042.pdf`): my orders for a customer (404 otherwise), my association's for a manager (403 otherwise) | 200 |
