@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import { Association } from '../associations/association.entity';
 import { Category } from '../categories/category.entity';
+import { Favorite } from '../favorites/favorite.entity';
 import { OrderItem } from '../orders/order-item.entity';
 import { Order } from '../orders/order.entity';
 import { Payment } from '../payments/payment.entity';
@@ -37,6 +38,7 @@ export const ENTITIES: NonNullable<DataSourceOptions['entities']> = [
   Order,
   OrderItem,
   Payment,
+  Favorite,
 ];
 
 export function buildDataSourceOptions(
