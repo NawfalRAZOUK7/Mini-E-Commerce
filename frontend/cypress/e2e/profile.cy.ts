@@ -15,7 +15,10 @@ describe('Profile: my name and my password', () => {
         })
       cy.get('header').contains('Bonjour, Léa').should('be.visible')
 
-      // A token carries its time in seconds: the change comes a second later
+      // A token carries its time in seconds (D35): the change must come at least
+      // a second after the token of the other session, or that token stays valid.
+      // Nothing on the page to wait for: this wait is about the clock of the API.
+      // eslint-disable-next-line cypress/no-unnecessary-waiting
       cy.wait(1000)
       cy.get('#password-title')
         .parent()
