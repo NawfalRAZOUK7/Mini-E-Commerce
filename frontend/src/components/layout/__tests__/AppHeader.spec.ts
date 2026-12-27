@@ -19,6 +19,7 @@ const ROUTE_NAMES = [
   'login',
   'register',
   'orders',
+  'favorites',
   'admin-dashboard',
   'admin-products',
   'admin-orders',
@@ -84,6 +85,7 @@ describe('AppHeader', () => {
     expect(wrapper.text()).toContain('Bonjour, Alice')
     expect(wrapper.find('a[href="/account"]').text()).toContain('Bonjour, Alice')
     expect(wrapper.text()).toContain('Mes commandes')
+    expect(wrapper.get('a[href="/favorites"]').text()).toBe('Favoris')
     expect(wrapper.text()).toContain('Panier')
     expect(wrapper.text()).not.toContain('Connexion')
   })

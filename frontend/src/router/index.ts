@@ -76,6 +76,12 @@ const router = createRouter({
       component: () => import('@/views/OrdersView.vue'),
       meta: { roles: ['CUSTOMER'] },
     },
+    {
+      path: '/favorites',
+      name: 'favorites',
+      component: () => import('@/views/FavoritesView.vue'),
+      meta: { roles: ['CUSTOMER'] },
+    },
 
     // Administrators
     { path: '/admin', redirect: { name: 'admin-dashboard' } },

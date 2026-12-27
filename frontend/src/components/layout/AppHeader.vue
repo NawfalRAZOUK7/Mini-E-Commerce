@@ -126,9 +126,10 @@ async function logout(): Promise<void> {
             >
             <RouterLink :to="{ name: 'manager-orders' }" class="nav__link">Commandes</RouterLink>
           </template>
-          <RouterLink v-else-if="isAuthenticated" :to="{ name: 'orders' }" class="nav__link">
-            Mes commandes
-          </RouterLink>
+          <template v-else-if="isAuthenticated">
+            <RouterLink :to="{ name: 'orders' }" class="nav__link">Mes commandes</RouterLink>
+            <RouterLink :to="{ name: 'favorites' }" class="nav__link">Favoris</RouterLink>
+          </template>
         </nav>
 
         <div class="account">
