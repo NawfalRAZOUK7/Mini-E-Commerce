@@ -11,6 +11,7 @@ import type { Actor } from '../users/users.service';
 import { OrderItem } from './order-item.entity';
 import { Order, OrderStatus } from './order.entity';
 import type { MailService } from '../mail/mail.service';
+import type { StockAlertsService } from '../stock-alerts/stock-alerts.service';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { Payment, PaymentStatus } from '../payments/payment.entity';
 import { NEXT_STATUSES, OrdersService } from './orders.service';
@@ -34,6 +35,7 @@ describe('OrdersService – statuses (BR14)', () => {
   let findOrder: jest.Mock;
   let service: OrdersService;
   let mail: { send: jest.Mock };
+  let stockAlerts: { notifyBackInStock: jest.Mock };
 
   beforeEach(() => {
     order = {
@@ -114,11 +116,13 @@ describe('OrdersService – statuses (BR14)', () => {
       ),
     };
     mail = { send: jest.fn().mockResolvedValue(true) };
+    stockAlerts = { notifyBackInStock: jest.fn().mockResolvedValue(0) };
     service = new OrdersService(
       dataSource as unknown as DataSource,
       {} as Repository<Order>,
       new PaymentGateway(),
       mail as unknown as MailService,
+      stockAlerts as unknown as StockAlertsService,
     );
   });
 
@@ -145,6 +149,10 @@ describe('OrdersService – statuses (BR14)', () => {
         { productId: 3, quantity: 2 },
         { productId: 5, quantity: 1 },
       ]);
+      // #125: who waited for these products is told
+      expect(stockAlerts.notifyBackInStock).toHaveBeenCalledWith(
+        result.items.map((item) => item.productId),
+      );
     });
 
     it('gives the stock back to the size bought too (#118)', async () => {

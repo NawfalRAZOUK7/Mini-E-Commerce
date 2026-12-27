@@ -23,6 +23,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user.entity';
+import { StockAlertsService } from '../stock-alerts/stock-alerts.service';
 import { UsersService } from '../users/users.service';
 import { CatalogQueryDto } from './dto/catalog-query.dto';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -43,6 +44,7 @@ export class ProductsController {
   constructor(
     private readonly products: ProductsService,
     private readonly users: UsersService,
+    private readonly stockAlerts: StockAlertsService,
   ) {}
 
   /**
@@ -100,7 +102,14 @@ export class ProductsController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateProductDto,
   ): Promise<Product> {
-    return this.products.update(id, dto, await this.users.findActor(user.sub));
+    const product = await this.products.update(
+      id,
+      dto,
+      await this.users.findActor(user.sub),
+    );
+    // #125: the stock may be back (or the product back on sale)
+    void this.stockAlerts.notifyBackInStock([id]);
+    return product;
   }
 
   /**
@@ -166,11 +175,13 @@ export class ProductsController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: CreateVariantDto,
   ): Promise<ProductVariant[]> {
-    return this.products.addVariant(
+    const variants = await this.products.addVariant(
       id,
       dto,
       await this.users.findActor(user.sub),
     );
+    void this.stockAlerts.notifyBackInStock([id]); // #125
+    return variants;
   }
 
   /**
@@ -185,11 +196,13 @@ export class ProductsController {
     @Param('variantId', ParseIntPipe) variantId: number,
     @Body() dto: UpdateVariantDto,
   ): Promise<ProductVariant[]> {
-    return this.products.updateVariant(
+    const variants = await this.products.updateVariant(
       id,
       variantId,
       dto,
       await this.users.findActor(user.sub),
     );
+    void this.stockAlerts.notifyBackInStock([id]); // #125
+    return variants;
   }
 }

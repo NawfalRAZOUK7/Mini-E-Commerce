@@ -12,6 +12,7 @@ import { ProductVariant } from '../products/product-variant.entity';
 import { type Order, OrderStatus } from './order.entity';
 import { UserRole } from '../users/user.entity';
 import type { MailService } from '../mail/mail.service';
+import type { StockAlertsService } from '../stock-alerts/stock-alerts.service';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { mergeCartItems, OrdersService } from './orders.service';
 
@@ -91,6 +92,7 @@ describe('OrdersService', () => {
   let ordersRepository: { find: jest.Mock; findOne: jest.Mock };
   let service: OrdersService;
   let mail: { send: jest.Mock };
+  let stockAlerts: { notifyBackInStock: jest.Mock };
 
   beforeEach(() => {
     productsInDb = [
@@ -140,11 +142,13 @@ describe('OrdersService', () => {
     };
     ordersRepository = { find: jest.fn(), findOne: jest.fn() };
     mail = { send: jest.fn().mockResolvedValue(true) };
+    stockAlerts = { notifyBackInStock: jest.fn().mockResolvedValue(0) };
     service = new OrdersService(
       dataSource as unknown as DataSource,
       ordersRepository as unknown as Repository<Order>,
       new PaymentGateway(),
       mail as unknown as MailService,
+      stockAlerts as unknown as StockAlertsService,
     );
   });
 
