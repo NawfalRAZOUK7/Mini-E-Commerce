@@ -19,6 +19,7 @@ async function mountLogin(path = '/login') {
       { path: '/', name: 'catalog', component: Empty },
       { path: '/login', name: 'login', component: Empty },
       { path: '/register', name: 'register', component: Empty },
+      { path: '/forgot-password', name: 'forgot-password', component: Empty },
       { path: '/checkout', name: 'checkout', component: Empty },
     ],
   })
@@ -38,6 +39,16 @@ async function fillAndSubmit(wrapper: Awaited<ReturnType<typeof mountLogin>>['wr
 describe('LoginView', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage())
+  })
+
+  it('links to the forgotten password page (#113)', async () => {
+    const { wrapper } = await mountLogin()
+    expect(wrapper.get('a.forgot').attributes('href')).toBe('/forgot-password')
+  })
+
+  it('says so after a new password was chosen (#113)', async () => {
+    const { wrapper } = await mountLogin('/login?reset=1')
+    expect(wrapper.get('[role="status"]').text()).toContain('Ton mot de passe est changé.')
   })
 
   it('logs in and goes to the catalog', async () => {

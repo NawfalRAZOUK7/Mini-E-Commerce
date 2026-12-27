@@ -56,6 +56,8 @@ services:
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
       MAIL_FROM: ${MAIL_FROM:-Mini E-Commerce <no-reply@mini-ecommerce.local>}
+      # Address of the site, for the links in the emails (#113)
+      APP_URL: ${APP_URL:-http://localhost:8081}
     volumes:
       # Product photos uploaded by the staff (#82)
       - uploads:/app/uploads

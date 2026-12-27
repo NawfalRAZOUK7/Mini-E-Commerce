@@ -1,11 +1,13 @@
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
 import { QueryFailedError } from 'typeorm';
 import { type User, UserRole } from '../users/user.entity';
+import type { MailService } from '../mail/mail.service';
 import type { UsersService } from '../users/users.service';
 import type { JwtPayload } from './auth.types';
-import { AuthService } from './auth.service';
+import { AuthService, hashResetToken } from './auth.service';
 
 /** #19: sign-up, login and /me, with the users service faked and a real JwtService. */
 describe('AuthService', () => {
@@ -17,10 +19,13 @@ describe('AuthService', () => {
     | 'create'
     | 'findById'
     | 'findByIdWithPassword'
-    | 'updatePassword',
+    | 'updatePassword'
+    | 'setPasswordReset'
+    | 'findByPasswordReset',
     jest.Mock
   >;
   let jwt: JwtService;
+  let mail: { send: jest.Mock };
   let service: AuthService;
 
   beforeAll(async () => {
@@ -50,9 +55,20 @@ describe('AuthService', () => {
       findById: jest.fn().mockResolvedValue(alice),
       findByIdWithPassword: jest.fn().mockResolvedValue(alice),
       updatePassword: jest.fn().mockResolvedValue(undefined),
+      setPasswordReset: jest.fn().mockResolvedValue(undefined),
+      findByPasswordReset: jest.fn().mockResolvedValue(alice),
     };
     jwt = new JwtService({ secret });
-    service = new AuthService(users as unknown as UsersService, jwt);
+    mail = { send: jest.fn().mockResolvedValue(true) };
+    service = new AuthService(
+      users as unknown as UsersService,
+      jwt,
+      mail as unknown as MailService,
+      {
+        get: (key: string) =>
+          key === 'APP_URL' ? 'https://shop.example.com/' : undefined,
+      } as unknown as ConfigService,
+    );
   });
 
   const register = () =>
@@ -162,6 +178,75 @@ describe('AuthService', () => {
       await expect(
         service.changePassword(7, 'secret-password', 'a-new-password'),
       ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+  });
+
+  describe('forgotten password (#113)', () => {
+    /** The secret in the link of the last email. */
+    function tokenOfLastMail(): string {
+      const [{ text }] = mail.send.mock.lastCall as [{ text: string }];
+      return /reset-password#token=([\w-]+)/.exec(text)![1];
+    }
+
+    it('emails a link and keeps only the hash of its secret', async () => {
+      users.findByEmail.mockResolvedValue(alice);
+      const before = Date.now();
+
+      await service.forgotPassword('alice@example.com');
+
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'alice@example.com' }),
+      );
+      const [{ text }] = mail.send.mock.lastCall as [{ text: string }];
+      // The address of the site, without its last "/"
+      expect(text).toContain('https://shop.example.com/reset-password#token=');
+      const token = tokenOfLastMail();
+      expect(token.length).toBeGreaterThanOrEqual(43);
+      const [id, storedHash, end] = users.setPasswordReset.mock.calls[0] as [
+        number,
+        string,
+        Date,
+      ];
+      expect(id).toBe(7);
+      expect(storedHash).toBe(hashResetToken(token));
+      expect(storedHash).not.toContain(token);
+      // Valid 30 minutes
+      expect(end.getTime() - before).toBeGreaterThanOrEqual(30 * 60_000);
+      expect(end.getTime() - before).toBeLessThan(31 * 60_000);
+    });
+
+    it('answers the same for an unknown email, and sends nothing', async () => {
+      users.findByEmail.mockResolvedValue(null);
+
+      await expect(
+        service.forgotPassword('nobody@example.com'),
+      ).resolves.toBeUndefined();
+      expect(users.setPasswordReset).not.toHaveBeenCalled();
+      expect(mail.send).not.toHaveBeenCalled();
+    });
+
+    it('sets the new password with a valid link', async () => {
+      await service.resetPassword('the-secret', 'a-new-password');
+
+      expect(users.findByPasswordReset).toHaveBeenCalledWith(
+        hashResetToken('the-secret'),
+        expect.any(Date),
+      );
+      const [id, newHash] = users.updatePassword.mock.calls[0] as [
+        number,
+        string,
+      ];
+      expect(id).toBe(7);
+      await expect(compare('a-new-password', newHash)).resolves.toBe(true);
+    });
+
+    it('refuses an unknown, used or expired link (400)', async () => {
+      users.findByPasswordReset.mockResolvedValue(null);
+
+      await expect(
+        service.resetPassword('the-secret', 'a-new-password'),
+      ).rejects.toThrow('This link is invalid or has expired');
+      expect(users.updatePassword).not.toHaveBeenCalled();
     });
   });
 

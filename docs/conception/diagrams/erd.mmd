@@ -22,6 +22,8 @@ erDiagram
         datetime updated_at
         datetime deleted_at "anonymised account"
         datetime password_changed_at "ends older tokens"
+        char password_reset_hash UK "hash of the reset link"
+        datetime password_reset_expires_at
     }
     ASSOCIATIONS {
         int id PK

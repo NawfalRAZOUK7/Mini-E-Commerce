@@ -4,9 +4,13 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
 import { QueryFailedError } from 'typeorm';
+import { MailService } from '../mail/mail.service';
+import { passwordResetMail } from '../mail/password-reset.mail';
 import type { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import {
@@ -21,12 +25,29 @@ import { RegisterDto } from './dto/register.dto';
 /** bcrypt cost factor: 2^10 rounds, about 100 ms per hash. */
 const BCRYPT_ROUNDS = 10;
 
+/** #113: how long the link of a forgotten password works. */
+export const PASSWORD_RESET_MINUTES = 30;
+
+/** #113: only this hash of the secret of a link is stored. */
+export function hashResetToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
 @Injectable()
 export class AuthService {
+  /** Address of the site, for the links in the emails (#113). */
+  private readonly appUrl: string;
+
   constructor(
     private readonly users: UsersService,
     private readonly jwt: JwtService,
-  ) {}
+    private readonly mail: MailService,
+    config: ConfigService,
+  ) {
+    this.appUrl = (
+      config.get<string>('APP_URL') ?? 'http://localhost:8081'
+    ).replace(/\/+$/, '');
+  }
 
   /** US6: creates a CUSTOMER account. Admins are only created by seed (BR9). */
   async register(dto: RegisterDto): Promise<AuthResponse> {
@@ -102,6 +123,46 @@ export class AuthService {
       await hash(newPassword, BCRYPT_ROUNDS),
     );
     return this.issueSession(user);
+  }
+
+  /**
+   * #113: sends a link to choose a new password, valid PASSWORD_RESET_MINUTES.
+   * Says nothing about the email: the answer is the same whether an account
+   * uses it or not, and the email is sent without waiting for it.
+   */
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.users.findByEmail(email);
+    if (!user || user.deletedAt) {
+      return;
+    }
+    // 32 random bytes: 256 bits, impossible to guess before the link expires
+    const token = randomBytes(32).toString('base64url');
+    await this.users.setPasswordReset(
+      user.id,
+      hashResetToken(token),
+      new Date(Date.now() + PASSWORD_RESET_MINUTES * 60_000),
+    );
+    const link = `${this.appUrl}/reset-password#token=${token}`;
+    void this.mail.send(passwordResetMail(user, link, PASSWORD_RESET_MINUTES));
+  }
+
+  /**
+   * #113: the new password, with the secret of the link. The link works once;
+   * as with a change of password (#87), every open session ends.
+   */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    const user = await this.users.findByPasswordReset(
+      hashResetToken(token),
+      new Date(),
+    );
+    if (!user) {
+      throw new BadRequestException('This link is invalid or has expired');
+    }
+    // Also clears the link (see UsersService.updatePassword)
+    await this.users.updatePassword(
+      user.id,
+      await hash(newPassword, BCRYPT_ROUNDS),
+    );
   }
 
   /** A new token for this user, with the public fields of the account. */

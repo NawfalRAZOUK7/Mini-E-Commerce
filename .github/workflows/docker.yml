@@ -185,7 +185,7 @@ jobs:
       - name: Smoke 6/13 - catalog and association pages
         run: bash scripts/ci/smoke/06-catalog.sh
 
-      - name: Smoke 7/13 - Account - profile, password, GDPR
+      - name: Smoke 7/13 - Account - profile, password, forgotten password, GDPR
         run: bash scripts/ci/smoke/07-gdpr.sh
 
       - name: Smoke 8/13 - pickup code and email

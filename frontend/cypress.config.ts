@@ -69,6 +69,8 @@ export default defineConfig({
   // (CYPRESS_managerPassword=... for another one)
   expose: {
     managerEmail: 'manager@mini-ecommerce.local',
+    // API of Mailpit, which catches the emails of the stack (#113)
+    mailpitApi: 'http://localhost:8025/api/v1',
   },
   env: {
     managerPassword: 'ci-manager-password',

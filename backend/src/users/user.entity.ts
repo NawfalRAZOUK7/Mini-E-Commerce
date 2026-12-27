@@ -23,6 +23,7 @@ export enum UserRole {
 
 @Entity({ name: 'users' })
 @Index('UQ_users_email', ['email'], { unique: true })
+@Index('UQ_users_password_reset_hash', ['passwordResetHash'], { unique: true })
 // BR11: a manager always belongs to an association
 @Check(
   'CHK_users_manager_association',
@@ -94,6 +95,29 @@ export class User {
     nullable: true,
   })
   passwordChangedAt: Date | null;
+
+  /**
+   * #113: SHA-256 (hex) of the secret of the last "forgotten password" link.
+   * The secret itself is only in the email. Hidden from default queries.
+   */
+  @Column({
+    name: 'password_reset_hash',
+    type: 'char',
+    length: 64,
+    nullable: true,
+    select: false,
+  })
+  passwordResetHash: string | null;
+
+  /** #113: end of the validity of that link. */
+  @Column({
+    name: 'password_reset_expires_at',
+    type: 'datetime',
+    precision: 6,
+    nullable: true,
+    select: false,
+  })
+  passwordResetExpiresAt: Date | null;
 
   @OneToMany(() => Order, (order) => order.user)
   orders: Relation<Order[]>;

@@ -10,6 +10,8 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 |---|---|---|---|---|
 | POST | `/auth/register` | Public | Create a customer account. 429 with `Retry-After` after `AUTH_RATE_LIMIT` attempts (10) per minute and IP (#94) | 201 |
 | POST | `/auth/login` | Public | Log in, returns a JWT. 429 with `Retry-After` after `AUTH_RATE_LIMIT` attempts (10) per minute and IP (#94) | 200 |
+| POST | `/auth/forgot-password` | Public | `{ email }`: emails a link `<APP_URL>/reset-password#token=…`, valid 30 minutes, if an account uses the address. Always 204, so the answer tells nothing about the email. 429 like the login (BR19) | 204 |
+| POST | `/auth/reset-password` | Public | `{ token, newPassword }` (8–72 characters): the new password; the link works once and every session of the account ends. 400 unknown, used or expired link. 429 like the login (BR19) | 204 |
 | GET | `/auth/me` | Logged in | Current user (`associationId` is set for managers) | 200 |
 | PATCH | `/account` | Logged in | Change my name `{ firstName?, lastName? }` (trimmed, 1–100 characters); the email and the role cannot change (400). Returns the user (BR18) | 200 |
 | POST | `/account/password` | Logged in | Change my password `{ currentPassword, newPassword }` (8–72 characters, different). Returns `{ accessToken, user }`: my other sessions end (their tokens get 401), this one goes on with the new token. 400 wrong current password, 429 after `AUTH_RATE_LIMIT` attempts per minute (BR18) | 200 |
