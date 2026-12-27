@@ -13,4 +13,19 @@ describe('PickupQr (#119)', () => {
     expect(wrapper.get('.pickup__code').text()).toBe('K7M 2QX')
     expect(wrapper.text()).toContain('Local du BDE')
   })
+
+  it('is the ticket of an event, shown at the entrance (#123)', async () => {
+    const wrapper = mount(PickupQr, {
+      props: {
+        code: 'K7M2QX',
+        event: { startsAt: '2027-06-12T18:30:00.000Z', place: 'Casino de Biarritz' },
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.get('.pickup__title').text()).toBe('Ton billet')
+    expect(wrapper.text()).toContain('Casino de Biarritz')
+    expect(wrapper.text()).toContain('à l’entrée')
+    expect(wrapper.get('.pickup__code').text()).toBe('K7M 2QX')
+  })
 })
