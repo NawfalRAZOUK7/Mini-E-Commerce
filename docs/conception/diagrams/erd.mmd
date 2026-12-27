@@ -9,6 +9,10 @@ erDiagram
     PRODUCTS ||--o{ PRODUCT_VARIANTS : "comes in"
     PRODUCT_VARIANTS |o--o{ ORDER_ITEMS : "is chosen in"
     ORDERS ||--o| PAYMENTS : "is paid by"
+    USERS ||--o{ FAVORITES : keeps
+    PRODUCTS ||--o{ FAVORITES : "is kept in"
+    USERS ||--o{ STOCK_ALERTS : "waits with"
+    PRODUCTS ||--o{ STOCK_ALERTS : "is awaited by"
 
     USERS {
         int id PK
@@ -87,6 +91,16 @@ erDiagram
         varchar variant_label
         int quantity
         decimal unit_price
+    }
+    FAVORITES {
+        int user_id PK, FK
+        int product_id PK, FK
+        datetime created_at
+    }
+    STOCK_ALERTS {
+        int user_id PK, FK
+        int product_id PK, FK
+        datetime created_at "removed once told"
     }
     PAYMENTS {
         int id PK
