@@ -4,7 +4,7 @@
 |---|---|---|---|
 | `/` | Home | Public | |
 | `/catalogue` | Catalog: search, sort, filters by association and by category (`?category=<slug>`, #122) | Public | UC1 |
-| `/products/:id` | Product details, with links to its association and its category | Public | UC2 |
+| `/products/:id` | Product details, with links to its association and its category; for a ticket, the date and place of its event and the seats left (BR20) | Public | UC2 |
 | `/associations` | The associations of the campus: description, pickup place, number of products (#121) | Public | UC1 |
 | `/associations/:slug` | Page of one association: description, pickup place, its products (#121) | Public | UC1 |
 | `/account` | My account: change my name and my password (BR18, #87), download my data, delete my account (BR17, #124) | Logged in | - |
@@ -14,7 +14,7 @@
 | `/forgot-password` | Ask for a link to choose a new password; the same message whatever the email (BR19, #113) | Visitors | UC5 |
 | `/reset-password#token=…` | The page of the link: choose a new password, then log in again; reads the secret and removes it from the address (BR19, #113) | Public | UC5 |
 | `/checkout` | Simulated checkout | Customer | UC6 |
-| `/orders` | My orders | Customer | UC7 |
+| `/orders` | My orders; an order of tickets shows the ticket: event and QR code to show at the entrance (BR20) | Customer | UC7 |
 | `/admin/dashboard` | Dashboard of every association: revenue, orders, average basket, customers, low stock, revenue per day (chart with a table), orders by status, best sellers, revenue per association; 7 days to 1 year (#92). `/admin` opens it | Admin | |
 | `/admin/products` | Product management | Admin | UC8 |
 | `/admin/orders` | All orders | Admin | UC9 |
