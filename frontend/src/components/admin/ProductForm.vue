@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 
-import type { Association, CategorySummary, Product, ProductInput } from '@/api/types'
+import type {
+  Association,
+  CategorySummary,
+  ManagedProduct,
+  Product,
+  ProductInput,
+  ProductType,
+} from '@/api/types'
+import { fromLocalInput, toLocalInput } from '@/utils/event'
 
 const props = defineProps<{
   /** Product to edit; none to create a new one. */
-  product?: Product | null
+  product?: Product | ManagedProduct | null
   /** Associations that can sell the product (choice shown in the form). */
   associations: Association[]
   /** #122: categories the product can be put in (optional choice). */
@@ -71,7 +79,15 @@ const form = reactive({
     (props.associations.length === 1 ? props.associations[0]!.id : ''),
   // #122: '' = no category
   categoryId: props.product?.category?.id ?? ('' as number | ''),
+  // #123: a ticket for an event; the stock is its seats
+  type: (props.product?.type ?? 'ITEM') as ProductType,
+  eventStartsAt: toLocalInput(
+    (props.product as ManagedProduct | undefined)?.eventStartsAt ?? props.product?.event?.startsAt,
+  ),
+  eventPlace:
+    (props.product as ManagedProduct | undefined)?.eventPlace ?? props.product?.event?.place ?? '',
 })
+const isTicket = computed(() => form.type === 'TICKET')
 const problem = ref<string | null>(null)
 
 /** Same rules as CreateProductDto: checked here first for a quicker answer. */
@@ -91,6 +107,12 @@ function validate(): ProductInput | string {
 
   if (form.associationId === '') return 'Choisis l’association qui vend le produit.'
 
+  const eventStartsAt = isTicket.value ? fromLocalInput(form.eventStartsAt) : null
+  const eventPlace = isTicket.value ? form.eventPlace.trim() : ''
+  if (isTicket.value && !eventStartsAt) return 'Indique la date et l’heure de l’événement.'
+  if (isTicket.value && !eventPlace) return 'Indique le lieu de l’événement.'
+  if (eventPlace.length > 150) return 'Le lieu fait au plus 150 caractères.'
+
   return {
     name,
     description: form.description.trim() || null,
@@ -99,6 +121,9 @@ function validate(): ProductInput | string {
     imageUrl: form.imageUrl.trim() || null,
     associationId: Number(form.associationId),
     categoryId: form.categoryId === '' ? null : Number(form.categoryId),
+    type: form.type,
+    eventStartsAt,
+    eventPlace: eventPlace || null,
   }
 }
 
@@ -138,6 +163,35 @@ function submit(): void {
       </select>
     </label>
 
+    <fieldset class="field kind">
+      <legend>Type</legend>
+      <label><input v-model="form.type" type="radio" name="type" value="ITEM" /> Article</label>
+      <label>
+        <input
+          v-model="form.type"
+          type="radio"
+          name="type"
+          value="TICKET"
+          :disabled="variantStock !== null"
+        />
+        Billet d’événement
+      </label>
+      <span v-if="variantStock !== null" class="field__hint">
+        Un produit avec des tailles ne peut pas devenir un billet.
+      </span>
+    </fieldset>
+
+    <div v-if="isTicket" class="form__row">
+      <label class="field">
+        Date et heure
+        <input v-model="form.eventStartsAt" name="eventStartsAt" type="datetime-local" required />
+      </label>
+      <label class="field">
+        Lieu
+        <input v-model="form.eventPlace" name="eventPlace" maxlength="150" required />
+      </label>
+    </div>
+
     <label class="field">
       Catégorie
       <select v-model="form.categoryId" name="categoryId">
@@ -159,7 +213,7 @@ function submit(): void {
         <input v-model="form.price" name="price" inputmode="decimal" required />
       </label>
       <label class="field">
-        Stock
+        {{ isTicket ? 'Places' : 'Stock' }}
         <input
           v-if="variantStock === null"
           v-model="form.stock"
@@ -205,6 +259,27 @@ function submit(): void {
 .product-form h2 {
   font-size: 1.15rem;
   margin: 0;
+}
+
+.kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kind legend {
+  width: 100%;
+  margin-bottom: var(--space-1);
+}
+
+.kind label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
 }
 
 .photo {

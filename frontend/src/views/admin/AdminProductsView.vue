@@ -212,8 +212,9 @@ onMounted(load)
       @submit="save"
       @cancel="editing = null"
     />
+    <!-- #123: a ticket has no sizes: its stock is its seats -->
     <VariantsEditor
-      v-if="editing && editing !== 'new'"
+      v-if="editing && editing !== 'new' && editing.type !== 'TICKET'"
       :product="editing"
       @changed="onVariantsChanged"
     />
