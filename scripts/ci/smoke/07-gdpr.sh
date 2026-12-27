@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test: my account: name and password (#87); GDPR: export of the data, deletion of the account.
+# Smoke test: my account: name and password (#87), forgotten password (#113); GDPR: export of the data, deletion of the account.
 # shellcheck source=scripts/ci/smoke/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -25,3 +25,29 @@ test "$(curl -s -o /dev/null -w '%{http_code}' "$api/auth/me" -H "Authorization:
 test "$(curl -fsS "$api/auth/me" -H "Authorization: Bearer $fresh" | jq -r .firstName)" = "Pauline"
 curl -fsS -o /dev/null -X POST "$api/auth/login" -H 'Content-Type: application/json' \
   -d '{"email":"profile@example.com","password":"profile-password-2"}'
+
+echo "15g. Forgotten password: a link by email (Mailpit), valid once (#113)"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/auth/forgot-password" -H 'Content-Type: application/json' \
+  -d '{"email":"nobody@example.com"}')" = "204"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$api/auth/forgot-password" -H 'Content-Type: application/json' \
+  -d '{"email":"profile@example.com"}')" = "204"
+for _ in $(seq 1 10); do
+  curl -fsS "$mailpit/messages" > mails.json
+  jq -e '.messages[] | select(.Subject == "Choisis un nouveau mot de passe" and .To[0].Address == "profile@example.com")' \
+    mails.json > /dev/null && break
+  sleep 1
+done
+id=$(jq -r '[.messages[] | select(.Subject == "Choisis un nouveau mot de passe" and .To[0].Address == "profile@example.com")][0].ID' mails.json)
+secret=$(curl -fsS "$mailpit/message/$id" | jq -r .Text | grep -o 'reset-password#token=[A-Za-z0-9_-]*' | cut -d= -f2)
+test "${#secret}" -ge 43
+refute jq -e '.messages[] | select(.To[0].Address == "nobody@example.com")' mails.json
+sleep 1 # a token carries its time in seconds
+reset() {
+  curl -s -o /dev/null -w '%{http_code}' -X POST "$api/auth/reset-password" -H 'Content-Type: application/json' \
+    -d "{\"token\":\"$secret\",\"newPassword\":\"$1\"}"
+}
+test "$(reset profile-password-3)" = "204"
+test "$(reset profile-password-4)" = "400"
+test "$(curl -s -o /dev/null -w '%{http_code}' "$api/auth/me" -H "Authorization: Bearer $fresh")" = "401"
+curl -fsS -o /dev/null -X POST "$api/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email":"profile@example.com","password":"profile-password-3"}'

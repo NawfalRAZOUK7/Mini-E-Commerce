@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { MailService } from '../src/mail/mail.service';
 import {
   type Api,
   api,
@@ -17,6 +18,75 @@ describe('Auth on a real database (#109)', () => {
     http = api(app);
   });
   afterAll(() => app.close());
+
+  describe('forgotten password (#113)', () => {
+    /** Catches the email instead of sending it, and gives the secret of its link. */
+    async function linkFor(email: string): Promise<string> {
+      const send = jest.spyOn(app.get(MailService), 'send');
+      send.mockClear();
+      await http.post('/api/auth/forgot-password').send({ email }).expect(204);
+      const [mail] = send.mock.lastCall as [{ to: string; text: string }];
+      expect(mail.to).toBe(email);
+      return /reset-password#token=([\w-]+)/.exec(mail.text)![1];
+    }
+
+    it('says the same for an unknown email, and sends nothing', async () => {
+      const send = jest.spyOn(app.get(MailService), 'send');
+      send.mockClear();
+      await http
+        .post('/api/auth/forgot-password')
+        .send({ email: uniqueEmail('nobody') })
+        .expect(204);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('sets a new password with the link, once, and ends the sessions', async () => {
+      const {
+        token: session,
+        email,
+        password,
+      } = await newCustomer(http, 'forgot');
+      const secret = await linkFor(email);
+      // A token carries its time in seconds: the change comes a second later
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+
+      await http
+        .post('/api/auth/reset-password')
+        .send({ token: secret, newPassword: 'short' })
+        .expect(400);
+      await http
+        .post('/api/auth/reset-password')
+        .send({ token: secret, newPassword: 'a-new-password' })
+        .expect(204);
+
+      // The link works once; the old password and the old session are over
+      await http
+        .post('/api/auth/reset-password')
+        .send({ token: secret, newPassword: 'another-password' })
+        .expect(400);
+      await http.get('/api/auth/me').set(bearer(session)).expect(401);
+      await http.post('/api/auth/login').send({ email, password }).expect(401);
+      await http
+        .post('/api/auth/login')
+        .send({ email, password: 'a-new-password' })
+        .expect(200);
+    });
+
+    it('keeps only the last link of an account', async () => {
+      const { email } = await newCustomer(http, 'twice-forgot');
+      const first = await linkFor(email);
+      const second = await linkFor(email);
+
+      await http
+        .post('/api/auth/reset-password')
+        .send({ token: first, newPassword: 'a-new-password' })
+        .expect(400);
+      await http
+        .post('/api/auth/reset-password')
+        .send({ token: second, newPassword: 'a-new-password' })
+        .expect(204);
+    });
+  });
 
   it('registers a customer, who can log in and read their account', async () => {
     const { email, password } = await newCustomer(http, 'auth');
