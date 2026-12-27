@@ -122,3 +122,96 @@ describe('UsersService.updateRole (admin)', () => {
     ).rejects.toThrow(NotFoundException);
   });
 });
+
+describe('UsersService.tokenStatus (#87)', () => {
+  let findOne: jest.Mock;
+  let service: UsersService;
+  /** 2026-12-23 10:00:00.500 UTC, in seconds: 1798020000 (+ 0.5) */
+  const changedAt = new Date(1_798_020_000_500);
+
+  beforeEach(() => {
+    findOne = jest.fn();
+    service = new UsersService(
+      { findOne } as unknown as Repository<User>,
+      {} as AssociationsService,
+    );
+  });
+
+  it('accepts any token while the password never changed', async () => {
+    findOne.mockResolvedValue({ id: 4, passwordChangedAt: null });
+    await expect(service.tokenStatus(4, 1)).resolves.toBe('valid');
+    expect(findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 4, deletedAt: IsNull() } }),
+    );
+  });
+
+  it.each([
+    [1_798_019_999, 'ended'],
+    [1_798_020_000, 'valid'],
+    [1_798_020_001, 'valid'],
+    [undefined, 'ended'],
+  ])('a token issued at %s is %s', async (issuedAt, status) => {
+    findOne.mockResolvedValue({ id: 4, passwordChangedAt: changedAt });
+    await expect(service.tokenStatus(4, issuedAt)).resolves.toBe(status);
+  });
+
+  it('says so when the account was deleted', async () => {
+    findOne.mockResolvedValue(null);
+    await expect(service.tokenStatus(4, 1)).resolves.toBe('deleted');
+  });
+});
+
+describe('UsersService.updateProfile (#87)', () => {
+  let repository: Record<'update' | 'findOneBy', jest.Mock>;
+  let service: UsersService;
+
+  beforeEach(() => {
+    repository = {
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      findOneBy: jest.fn().mockResolvedValue({ id: 4, firstName: 'Léa' }),
+    };
+    service = new UsersService(
+      repository as unknown as Repository<User>,
+      {} as AssociationsService,
+    );
+  });
+
+  it('changes only the fields sent, never those of a deleted account', async () => {
+    await expect(
+      service.updateProfile(4, { firstName: 'Léa', lastName: undefined }),
+    ).resolves.toMatchObject({ firstName: 'Léa' });
+    expect(repository.update).toHaveBeenCalledWith(
+      { id: 4, deletedAt: IsNull() },
+      { firstName: 'Léa' },
+    );
+  });
+
+  it('writes nothing for an empty body', async () => {
+    await service.updateProfile(4, {});
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a deleted account (401)', async () => {
+    repository.findOneBy.mockResolvedValue(null);
+    await expect(service.updateProfile(4, { firstName: 'X' })).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+});
+
+describe('UsersService.updatePassword (#87)', () => {
+  it('stores the hash and the date of the change', async () => {
+    const update = jest.fn().mockResolvedValue({ affected: 1 });
+    const service = new UsersService(
+      { update } as unknown as Repository<User>,
+      {} as AssociationsService,
+    );
+
+    await service.updatePassword(4, 'new-hash');
+
+    expect(update).toHaveBeenCalledWith(
+      { id: 4, deletedAt: IsNull() },
+      { passwordHash: 'new-hash', passwordChangedAt: expect.any(Date) },
+    );
+  });
+});

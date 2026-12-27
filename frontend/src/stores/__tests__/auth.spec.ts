@@ -147,4 +147,33 @@ describe('auth store', () => {
 
     expect(auth.user?.firstName).toBe('Alicia')
   })
+
+  it('keeps a new name with the same token (#87)', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: 'valid', user: customer }))
+    const auth = useAuthStore()
+
+    auth.setUser({ ...customer, firstName: 'Léa' })
+
+    expect(auth.token).toBe('valid')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
+      token: 'valid',
+      user: { ...customer, firstName: 'Léa' },
+    })
+  })
+
+  it('ignores a new name when logged out', () => {
+    const auth = useAuthStore()
+    auth.setUser(customer)
+    expect(auth.user).toBeNull()
+  })
+
+  it('goes on with the token given after a change of password (#87)', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: 'old', user: customer }))
+    const auth = useAuthStore()
+
+    auth.startSession(authResponse(customer, 'new'))
+
+    expect(auth.token).toBe('new')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).token).toBe('new')
+  })
 })

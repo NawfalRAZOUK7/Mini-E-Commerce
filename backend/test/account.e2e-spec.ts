@@ -9,7 +9,7 @@ import {
   product,
 } from './helpers';
 
-describe('GDPR account on a real database (#109, #124)', () => {
+describe('My account on a real database (#109, #124, #87)', () => {
   let app: NestExpressApplication;
   let http: Api;
 
@@ -69,6 +69,64 @@ describe('GDPR account on a real database (#109, #124)', () => {
       orders.body as { id: number; customer: { email: string } }[]
     ).find((o) => o.id === order.id);
     expect(kept?.customer.email).toMatch(/@deleted\.invalid$/);
+  });
+
+  it('changes my name, but never my email or my role (#87)', async () => {
+    const { token, email } = await newCustomer(http, 'profile');
+
+    const res = await http
+      .patch('/api/account')
+      .set(bearer(token))
+      .send({ firstName: '  Léa ', lastName: 'Dupont' })
+      .expect(200);
+    expect(res.body).toMatchObject({
+      email,
+      firstName: 'Léa',
+      lastName: 'Dupont',
+      role: 'CUSTOMER',
+    });
+    await http
+      .patch('/api/account')
+      .set(bearer(token))
+      .send({ firstName: ' ' })
+      .expect(400);
+    await http
+      .patch('/api/account')
+      .set(bearer(token))
+      .send({ email: 'other@example.com', role: 'ADMIN' })
+      .expect(400);
+
+    const me = await http.get('/api/auth/me').set(bearer(token)).expect(200);
+    expect(me.body).toMatchObject({
+      email,
+      firstName: 'Léa',
+      role: 'CUSTOMER',
+    });
+  });
+
+  it('changes my password and ends my other sessions (#87)', async () => {
+    const { token: old, email, password } = await newCustomer(http, 'password');
+    // A token carries its time in seconds: the change must come a second later
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+
+    const change = (currentPassword: string, newPassword: string) =>
+      http
+        .post('/api/account/password')
+        .set(bearer(old))
+        .send({ currentPassword, newPassword });
+    await change('wrong-password', 'a-new-password').expect(400);
+    await change(password, 'short').expect(400);
+    const res = await change(password, 'a-new-password').expect(200);
+    const fresh = (res.body as { accessToken: string }).accessToken;
+
+    // The old session ends, this one goes on with the new token
+    await http.get('/api/auth/me').set(bearer(old)).expect(401);
+    await http.get('/api/auth/me').set(bearer(fresh)).expect(200);
+    await http.post('/api/auth/login').send({ email, password }).expect(401);
+    await http
+      .post('/api/auth/login')
+      .send({ email, password: 'a-new-password' })
+      .expect(200);
   });
 
   it('refuses to delete a staff account (403)', async () => {

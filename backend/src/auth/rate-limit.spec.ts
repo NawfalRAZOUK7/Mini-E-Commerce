@@ -1,4 +1,5 @@
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { AccountController } from '../account/account.controller';
 import { AuthController } from './auth.controller';
 import { AUTH_THROTTLER, rateLimitOptions } from './rate-limit';
 
@@ -35,4 +36,14 @@ describe('rate limit of login and register (#94)', () => {
       expect(guardsOf('me')).toBeUndefined();
     },
   );
+
+  it('guards the change of password, which checks the current one (#87)', () => {
+    const handler = Object.getOwnPropertyDescriptor(
+      AccountController.prototype,
+      'changePassword',
+    )?.value as object;
+    expect(Reflect.getMetadata('__guards__', handler)).toContain(
+      ThrottlerGuard,
+    );
+  });
 });

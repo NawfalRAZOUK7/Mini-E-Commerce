@@ -6,6 +6,8 @@ export interface JwtPayload {
   sub: number;
   email: string;
   role: UserRole;
+  /** Issued at, in seconds: set by the JWT library when it signs the token. */
+  iat?: number;
 }
 
 /** A request that went through JwtAuthGuard: the decoded token is in `user`. */

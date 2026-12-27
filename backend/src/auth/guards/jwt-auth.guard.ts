@@ -43,9 +43,17 @@ export class JwtAuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Invalid or expired access token');
     }
-    // A token stays valid until it expires: refuse it once its account is deleted (#124)
-    if (!(await this.users.isActiveAccount(request.user.sub))) {
+    // A token stays valid until it expires: refuse it once its account is
+    // deleted (#124), or once the password changed after it was issued (#87)
+    const status = await this.users.tokenStatus(
+      request.user.sub,
+      request.user.iat,
+    );
+    if (status === 'deleted') {
       throw new UnauthorizedException('This account no longer exists');
+    }
+    if (status === 'ended') {
+      throw new UnauthorizedException('The password changed: log in again');
     }
     return true;
   }

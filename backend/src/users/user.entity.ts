@@ -83,6 +83,18 @@ export class User {
   })
   deletedAt: Date | null;
 
+  /**
+   * #87: last change of the password. A token issued before it is refused,
+   * so changing the password closes the sessions left open elsewhere.
+   */
+  @Column({
+    name: 'password_changed_at',
+    type: 'datetime',
+    precision: 6,
+    nullable: true,
+  })
+  passwordChangedAt: Date | null;
+
   @OneToMany(() => Order, (order) => order.user)
   orders: Relation<Order[]>;
 }

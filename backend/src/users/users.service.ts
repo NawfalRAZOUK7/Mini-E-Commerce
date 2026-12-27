@@ -94,9 +94,30 @@ export class UsersService {
     return this.users.findOneBy({ id, deletedAt: IsNull() });
   }
 
-  /** Checked on every request: a valid token of a deleted account is refused (#124). */
-  isActiveAccount(id: number): Promise<boolean> {
-    return this.users.existsBy({ id, deletedAt: IsNull() });
+  /**
+   * Checked on every request. Can a token of this account, issued at
+   * `issuedAt` (JWT `iat`, in seconds), still be used? `deleted` once the account is deleted (#124), `ended` when
+   * the password changed after the token was issued (#87).
+   */
+  async tokenStatus(
+    id: number,
+    issuedAt: number | undefined,
+  ): Promise<'valid' | 'deleted' | 'ended'> {
+    const user = await this.users.findOne({
+      where: { id, deletedAt: IsNull() },
+      select: { id: true, passwordChangedAt: true },
+    });
+    if (!user) {
+      return 'deleted';
+    }
+    // `iat` has a precision of one second: compare in seconds
+    const changedAt = user.passwordChangedAt
+      ? Math.floor(user.passwordChangedAt.getTime() / 1000)
+      : null;
+    if (changedAt !== null && (issuedAt ?? 0) < changedAt) {
+      return 'ended';
+    }
+    return 'valid';
   }
 
   /** 401 if the account behind a valid token no longer exists. */
@@ -106,6 +127,32 @@ export class UsersService {
       throw new UnauthorizedException('This account no longer exists');
     }
     return { id: user.id, role: user.role, associationId: user.associationId };
+  }
+
+  /** #87: the user changes their own name. */
+  async updateProfile(
+    id: number,
+    profile: { firstName?: string; lastName?: string },
+  ): Promise<User> {
+    const changes = Object.fromEntries(
+      Object.entries(profile).filter(([, value]) => value !== undefined),
+    );
+    if (Object.keys(changes).length > 0) {
+      await this.users.update({ id, deletedAt: IsNull() }, changes);
+    }
+    const user = await this.findById(id);
+    if (!user) {
+      throw new UnauthorizedException('This account no longer exists');
+    }
+    return user;
+  }
+
+  /** #87: a new password; the tokens issued before it are refused from now on. */
+  async updatePassword(id: number, passwordHash: string): Promise<void> {
+    await this.users.update(
+      { id, deletedAt: IsNull() },
+      { passwordHash, passwordChangedAt: new Date() },
+    );
   }
 
   /** Loads passwordHash too: only to confirm a password before a sensitive action. */

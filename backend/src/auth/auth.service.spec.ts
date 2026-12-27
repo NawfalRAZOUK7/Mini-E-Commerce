@@ -12,7 +12,12 @@ describe('AuthService', () => {
   const secret = 'unit-test-secret';
   let alice: User;
   let users: Record<
-    'findByEmail' | 'findByEmailWithPassword' | 'create' | 'findById',
+    | 'findByEmail'
+    | 'findByEmailWithPassword'
+    | 'create'
+    | 'findById'
+    | 'findByIdWithPassword'
+    | 'updatePassword',
     jest.Mock
   >;
   let jwt: JwtService;
@@ -43,6 +48,8 @@ describe('AuthService', () => {
           ),
         ),
       findById: jest.fn().mockResolvedValue(alice),
+      findByIdWithPassword: jest.fn().mockResolvedValue(alice),
+      updatePassword: jest.fn().mockResolvedValue(undefined),
     };
     jwt = new JwtService({ secret });
     service = new AuthService(users as unknown as UsersService, jwt);
@@ -114,6 +121,47 @@ describe('AuthService', () => {
         password: 'secret-password',
       });
       await expect(unknown).rejects.toThrow('Invalid email or password');
+    });
+  });
+
+  describe('changePassword (#87)', () => {
+    it('stores a new hash and gives a new token', async () => {
+      const response = await service.changePassword(
+        7,
+        'secret-password',
+        'a-new-password',
+      );
+
+      const [id, newHash] = users.updatePassword.mock.calls[0] as [
+        number,
+        string,
+      ];
+      expect(id).toBe(7);
+      await expect(compare('a-new-password', newHash)).resolves.toBe(true);
+      const payload = await jwt.verifyAsync<JwtPayload>(response.accessToken);
+      expect(payload).toMatchObject({ sub: 7, role: UserRole.CUSTOMER });
+      expect(response.user).not.toHaveProperty('passwordHash');
+    });
+
+    it('refuses a wrong current password (400), and changes nothing', async () => {
+      await expect(
+        service.changePassword(7, 'wrong-password', 'a-new-password'),
+      ).rejects.toThrow('The current password is not correct');
+      expect(users.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('refuses the same password', async () => {
+      await expect(
+        service.changePassword(7, 'secret-password', 'secret-password'),
+      ).rejects.toThrow('must be different');
+      expect(users.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('refuses an account that no longer exists', async () => {
+      users.findByIdWithPassword.mockResolvedValue(null);
+      await expect(
+        service.changePassword(7, 'secret-password', 'a-new-password'),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
 
