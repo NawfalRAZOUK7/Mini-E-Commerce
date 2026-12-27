@@ -6,7 +6,22 @@ import {
   type CategorySummary,
   toCategorySummary,
 } from '../categories/category.response';
-import type { Product } from './product.entity';
+import type { Product, ProductType } from './product.entity';
+
+/** #123: the event of a ticket. */
+export interface ProductEvent {
+  startsAt: Date;
+  place: string;
+}
+
+/** #123: null for an item. */
+export function eventOf(product: Product): ProductEvent | null {
+  return product.type === 'TICKET' &&
+    product.eventStartsAt &&
+    product.eventPlace
+    ? { startsAt: product.eventStartsAt, place: product.eventPlace }
+    : null;
+}
 
 /** A size or colour the customer can choose (#118). */
 export interface PublicVariant {
@@ -29,6 +44,9 @@ export interface PublicProduct {
   category: CategorySummary | null;
   /** Active variants, in the order they were added; empty for most products. */
   variants: PublicVariant[];
+  /** #123: ITEM, or TICKET with its event. */
+  type: ProductType;
+  event: ProductEvent | null;
 }
 
 export function toPublicProduct(product: Product): PublicProduct {
@@ -41,6 +59,8 @@ export function toPublicProduct(product: Product): PublicProduct {
     imageUrl: product.imageUrl,
     association: toAssociationSummary(product.association),
     category: product.category ? toCategorySummary(product.category) : null,
+    type: product.type,
+    event: eventOf(product),
     variants: (product.variants ?? [])
       .filter((v) => v.isActive)
       .sort((a, b) => a.id - b.id)

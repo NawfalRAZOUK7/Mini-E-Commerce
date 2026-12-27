@@ -1,6 +1,8 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDate,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -11,6 +13,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { ProductType } from '../product.entity';
 import { trim } from './create-product.dto';
 
 /** Only validate a field if the client sent it (null is NOT allowed for required columns). */
@@ -55,6 +58,24 @@ export class UpdateProductDto {
   @IsInt()
   @Min(1)
   categoryId?: number | null;
+
+  /** #123: ITEM or TICKET. */
+  @ifSent
+  @IsEnum(ProductType)
+  type?: ProductType;
+
+  /** #123: date of the event of a ticket. */
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  eventStartsAt?: Date | null;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  eventPlace?: string | null;
 
   @IsOptional()
   @IsString()

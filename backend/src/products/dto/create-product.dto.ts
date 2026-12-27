@@ -1,5 +1,7 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsDate,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -9,6 +11,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { ProductType } from '../product.entity';
 
 export const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -52,6 +55,25 @@ export class CreateProductDto {
   @IsInt()
   @Min(1)
   categoryId?: number | null;
+
+  /** #123: ITEM (default) or TICKET; a ticket's stock is its number of seats. */
+  @IsOptional()
+  @IsEnum(ProductType)
+  type?: ProductType;
+
+  /** #123: required for a ticket (ISO date); ignored for an item. */
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  eventStartsAt?: Date | null;
+
+  /** #123: required for a ticket; ignored for an item. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  eventPlace?: string | null;
 
   /** URL or path of the image (no upload in this project). */
   @IsOptional()

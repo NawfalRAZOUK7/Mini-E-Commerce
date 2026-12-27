@@ -7,14 +7,20 @@ import {
 import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Like, type Repository } from 'typeorm';
+import { Like, MoreThan, type Repository } from 'typeorm';
 import type { AssociationsService } from '../associations/associations.service';
 import type { CategoriesService } from '../categories/categories.service';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import type { ProductVariant } from './product-variant.entity';
-import type { Product } from './product.entity';
-import { activeStock, escapeLike, ProductsService } from './products.service';
+import { type Product, ProductType } from './product.entity';
+import {
+  activeStock,
+  applyEventRules,
+  escapeLike,
+  isPastEvent,
+  ProductsService,
+} from './products.service';
 
 /**
  * Unit tests: the TypeORM repository is replaced by a fake (no database).
@@ -101,6 +107,15 @@ describe('ProductsService', () => {
 
   describe('findCatalog (US1, #86)', () => {
     const active = { isActive: true, association: { isActive: true } };
+    /** #123: the items, and the tickets of events still to come. */
+    const upcoming = (where: object) => [
+      { ...where, type: ProductType.ITEM },
+      {
+        ...where,
+        type: ProductType.TICKET,
+        eventStartsAt: MoreThan(expect.any(Date)),
+      },
+    ];
 
     beforeEach(() => {
       repository.findAndCount.mockResolvedValue([[aProduct()], 1]);
@@ -109,7 +124,7 @@ describe('ProductsService', () => {
     it('lists active products of active associations, by name, 100 at most (BR6)', async () => {
       await expect(service.findCatalog()).resolves.toEqual([[aProduct()], 1]);
       expect(repository.findAndCount).toHaveBeenCalledWith({
-        where: active,
+        where: upcoming(active),
         relations: { association: true, category: true, variants: true },
         order: { name: 'ASC', id: 'ASC' },
         skip: 0,
@@ -122,10 +137,10 @@ describe('ProductsService', () => {
 
       expect(repository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
+          where: upcoming({
             isActive: true,
             association: { isActive: true, slug: 'bds-anglet' },
-          },
+          }),
         }),
       );
     });
@@ -135,7 +150,7 @@ describe('ProductsService', () => {
 
       expect(repository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { ...active, category: { slug: 'vetements' } },
+          where: upcoming({ ...active, category: { slug: 'vetements' } }),
         }),
       );
     });
@@ -145,10 +160,10 @@ describe('ProductsService', () => {
 
       expect(repository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: [
-            { ...active, name: Like('%mug%') },
-            { ...active, description: Like('%mug%') },
-          ],
+          where: upcoming(active).flatMap((where) => [
+            { ...where, name: Like('%mug%') },
+            { ...where, description: Like('%mug%') },
+          ]),
         }),
       );
     });
@@ -592,5 +607,50 @@ describe('ProductsService', () => {
       );
       expect(readdirSync(dir)).toEqual([]);
     });
+  });
+});
+
+describe('tickets (#123)', () => {
+  const ticket = (fields: Partial<Product> = {}) =>
+    ({
+      type: ProductType.TICKET,
+      eventStartsAt: new Date('2027-06-12T18:30:00Z'),
+      eventPlace: 'Casino de Biarritz',
+      ...fields,
+    }) as Product;
+
+  it('needs the date and the place of the event', () => {
+    expect(() => applyEventRules(ticket(), [])).not.toThrow();
+    expect(() => applyEventRules(ticket({ eventPlace: null }), [])).toThrow(
+      'A ticket needs the date and the place of its event',
+    );
+    expect(() => applyEventRules(ticket({ eventStartsAt: null }), [])).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('has no sizes or colours', () => {
+    const size = { isActive: true } as ProductVariant;
+    expect(() => applyEventRules(ticket(), [size])).toThrow(
+      'A ticket has no sizes or colours',
+    );
+    // A size taken off sale is not in the way
+    expect(() =>
+      applyEventRules(ticket(), [{ isActive: false } as ProductVariant]),
+    ).not.toThrow();
+  });
+
+  it('forgets the event of an item', () => {
+    const item = ticket({ type: ProductType.ITEM });
+    applyEventRules(item, []);
+    expect(item.eventStartsAt).toBeNull();
+    expect(item.eventPlace).toBeNull();
+  });
+
+  it('is past once its event has started, never for an item', () => {
+    const now = new Date('2027-06-12T18:30:00Z');
+    expect(isPastEvent(ticket(), now)).toBe(true);
+    expect(isPastEvent(ticket(), new Date('2027-06-12T18:29:59Z'))).toBe(false);
+    expect(isPastEvent(ticket({ type: ProductType.ITEM }), now)).toBe(false);
   });
 });
