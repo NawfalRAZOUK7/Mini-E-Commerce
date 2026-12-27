@@ -20,3 +20,8 @@ echo "15a. Categories: listed in order, the catalog filters by one (#122)"
 test "$(curl -fsS "$api/categories" | jq -r '.[0].slug')" = "vetements"
 test "$(curl -fsS "$api/categories" | jq '[.[] | select(.slug == "billetterie") | .productCount][0]')" -eq 2
 test "$(curl -fsS "$api/products?category=billetterie" | jq -c '[.[].category.slug] | unique')" = '["billetterie"]'
+
+echo "15h. Tickets: the seeded events are tickets, with their date and place (#123)"
+curl -fsS "$api/products?category=billetterie" > tickets.json
+jq -e 'length == 2 and all(.[]; .type == "TICKET" and .event.place != null and .event.startsAt != null)' tickets.json > /dev/null
+test "$(curl -fsS "$api/products?q=Mug" | jq -r '.[0].type')" = "ITEM"

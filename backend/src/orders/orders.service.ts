@@ -13,7 +13,8 @@ import { orderReadyMail } from '../mail/order-ready.mail';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { Payment, PaymentStatus } from '../payments/payment.entity';
 import { ProductVariant } from '../products/product-variant.entity';
-import { Product } from '../products/product.entity';
+import { Product, ProductType } from '../products/product.entity';
+import { isPastEvent } from '../products/products.service';
 import { UserRole } from '../users/user.entity';
 import type { Actor } from '../users/users.service';
 import type { CreateOrderDto, OrderItemDto } from './dto/create-order.dto';
@@ -133,6 +134,12 @@ export class OrdersService {
         if (!product) {
           throw new NotFoundException(`Product ${productId} is not available`);
         }
+        // #123: no ticket for an event that has started
+        if (isPastEvent(product)) {
+          throw new ConflictException(
+            `The event of "${product.name}" has already started`,
+          );
+        }
         const variant = pickVariant(product, variantId, variants);
         const name = variant
           ? `${product.name} (${variant.label})`
@@ -183,13 +190,21 @@ export class OrdersService {
 
       const orders: OrderResponse[] = [];
       for (const [associationId, group] of groups) {
+        // #123: tickets only, nothing to prepare: the order is READY at once,
+        // and its pickup code is the ticket shown at the entrance (BR14)
+        const ticketsOnly = group.items.every(
+          (item) => item.product.type === ProductType.TICKET,
+        );
         const order = await manager.save(
           manager.create(Order, {
             userId,
             associationId,
             association: group.association,
             // Paid: the order is confirmed right away (BR5, BR15)
-            status: OrderStatus.CONFIRMED,
+            status: ticketsOnly ? OrderStatus.READY : OrderStatus.CONFIRMED,
+            ...(ticketsOnly
+              ? { readyAt: new Date(), pickupCode: newPickupCode() }
+              : {}),
             totalAmount: group.cents / 100,
             items: group.items, // saved together with the order (cascade insert)
           }),

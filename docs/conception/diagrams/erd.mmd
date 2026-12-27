@@ -46,6 +46,9 @@ erDiagram
         int id PK
         int association_id FK
         int category_id FK "nullable"
+        enum type "ITEM or TICKET"
+        datetime event_starts_at "tickets only"
+        varchar event_place "tickets only"
         varchar name
         text description
         decimal price

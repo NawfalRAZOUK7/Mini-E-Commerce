@@ -1,9 +1,20 @@
 <script setup lang="ts">
-/** #119: the pickup code of a READY order, as a QR code the association scans. */
+/**
+ * #119: the pickup code of a READY order, as a QR code the association scans.
+ * #123: for an order of tickets, it is the ticket shown at the entrance.
+ */
 import { ref, watchEffect } from 'vue'
 import QRCode from 'qrcode'
 
-const props = defineProps<{ code: string; place?: string | null }>()
+import type { ProductEvent } from '@/api/types'
+import { formatEventDate } from '@/utils/event'
+
+const props = defineProps<{
+  code: string
+  place?: string | null
+  /** #123: the event of an order of tickets. */
+  event?: ProductEvent | null
+}>()
 
 /** SVG drawn by the library from the code only (letters and digits): safe to insert. */
 const svg = ref('')
@@ -27,7 +38,15 @@ watchEffect(async () => {
   <section class="pickup" aria-label="Retrait de la commande">
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div v-if="svg" class="pickup__qr" role="img" :aria-label="`QR code ${code}`" v-html="svg" />
-    <div class="pickup__text">
+    <div v-if="event" class="pickup__text">
+      <p class="pickup__title">Ton billet</p>
+      <p class="pickup__hint">
+        {{ formatEventDate(event.startsAt) }} · {{ event.place }}.<br />
+        Montre ce QR code à l’entrée, ou donne ce code :
+      </p>
+      <p class="pickup__code">{{ code.slice(0, 3) }} {{ code.slice(3) }}</p>
+    </div>
+    <div v-else class="pickup__text">
       <p class="pickup__title">Ta commande est prête</p>
       <p class="pickup__hint">
         Montre ce QR code à l’association<template v-if="place"> ({{ place }})</template>, ou

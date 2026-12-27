@@ -4,10 +4,11 @@ import { useRoute } from 'vue-router'
 
 import { ApiError } from '@/api/http'
 import { cancelOrder, fetchInvoice, fetchMyOrders } from '@/api/orders'
-import type { Order, OrderStatus } from '@/api/types'
+import type { Order, OrderStatus, ProductEvent } from '@/api/types'
 import PickupQr from '@/components/orders/PickupQr.vue'
 import ProductArt from '@/components/ProductArt.vue'
 import { UiBadge, UiButton, UiChip } from '@/components/ui'
+import { formatEventDate } from '@/utils/event'
 import { formatDate, formatPrice } from '@/utils/format'
 import { STATUS_LABELS } from '@/utils/orderStatus'
 import { invoiceFilename, saveFile } from '@/utils/download'
@@ -120,6 +121,12 @@ async function cancel(order: Order): Promise<void> {
 }
 
 onMounted(load)
+
+/** #123: an order of tickets only shows its ticket; the event of the first one. */
+function ticketEvent(order: Order): ProductEvent | null {
+  const events = order.items.map((item) => item.event ?? null)
+  return events.every((event) => event !== null) ? events[0]! : null
+}
 </script>
 
 <template>
@@ -204,7 +211,13 @@ onMounted(load)
 
           <ul class="order__items">
             <li v-for="item in order.items" :key="`${item.productId}:${item.variantId ?? ''}`">
-              <span>{{ item.quantity }} × {{ withVariant(item.name, item.variantLabel) }}</span>
+              <span>
+                {{ item.quantity }} × {{ withVariant(item.name, item.variantLabel) }}
+                <!-- #123: the event of a ticket -->
+                <span v-if="item.event" class="order__event">
+                  {{ formatEventDate(item.event.startsAt) }} · {{ item.event.place }}
+                </span>
+              </span>
               <span>{{ formatPrice(item.unitPrice * item.quantity) }}</span>
             </li>
           </ul>
@@ -213,6 +226,7 @@ onMounted(load)
             v-if="order.status === 'READY' && order.pickupCode"
             :code="order.pickupCode"
             :place="order.association.pickupLocation"
+            :event="ticketEvent(order)"
           />
 
           <p v-if="order.status === 'CANCELLED'" class="order__cancelled">
@@ -416,6 +430,12 @@ onMounted(load)
   justify-content: space-between;
   gap: var(--space-3);
   padding: 2px 0;
+}
+
+.order__event {
+  display: block;
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 .order__cancelled {

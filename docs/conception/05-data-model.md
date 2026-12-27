@@ -68,6 +68,9 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | description | TEXT | NULL |
 | price | DECIMAL(10,2) | NOT NULL, ≥ 0 |
 | stock | INT | NOT NULL, ≥ 0 |
+| type | ENUM('ITEM','TICKET') | NOT NULL, default `ITEM` (#123) |
+| event_starts_at | DATETIME | NULL; start of the event of a ticket |
+| event_place | VARCHAR(150) | NULL; place of the event; CHECK: a ticket has both (BR20) |
 | image_url | VARCHAR(500) | NULL |
 | is_active | BOOLEAN | NOT NULL, default `true` |
 | created_at / updated_at | DATETIME | NOT NULL |
@@ -128,7 +131,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 |---|---|---|
 | Entities | `backend/src/{associations,categories,users,products,orders,payments}/*.entity.ts` (variants: `products/product-variant.entity.ts`) | The model above, as TypeORM classes |
 | Migrations | `db/migrations/` | Generated from the entities (`npm run migration:generate`), reviewed, then committed |
-| Seeds | `db/seeds/` | 6 associations, 5 categories (clothes, goodies, stationery, food, tickets), 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations and the categories, one of them out of stock; sizes S to XL for the sweat and the T-shirt (#118) |
+| Seeds | `db/seeds/` | 6 associations, 5 categories (clothes, goodies, stationery, food, tickets), 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations and the categories (the gala and the welcome party are tickets, #123), one of them out of stock; sizes S to XL for the sweat and the T-shirt (#118) |
 
 - `synchronize` is disabled: the schema only changes through migrations (D4).
 - Seeds are **idempotent**: an existing association (same slug), user (same email) or product (same name) is skipped; an existing sample product is moved to its association.

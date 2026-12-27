@@ -95,6 +95,15 @@ export interface Category extends CategorySummary {
   productCount: number
 }
 
+/** #123: an item to collect, or a ticket for an event. */
+export type ProductType = 'ITEM' | 'TICKET'
+
+/** #123: the event of a ticket (ISO date of its start). */
+export interface ProductEvent {
+  startsAt: string
+  place: string
+}
+
 export interface Product {
   id: number
   name: string
@@ -107,6 +116,10 @@ export interface Product {
   category?: CategorySummary | null
   /** Active variants (#118); empty or missing for a product without sizes. */
   variants?: Variant[]
+  /** #123: missing means ITEM. */
+  type?: ProductType
+  /** #123: the event of a ticket, null or missing for an item. */
+  event?: ProductEvent | null
 }
 
 /** Back office view of a product: also the ones removed from the catalog (BR6). */
@@ -114,6 +127,9 @@ export interface ManagedProduct extends Product {
   isActive: boolean
   /** Every variant, sold or not. */
   variants?: ManagedVariant[]
+  /** #123: the columns of a ticket, as the back office reads them. */
+  eventStartsAt?: string | null
+  eventPlace?: string | null
 }
 
 /** BR14: CONFIRMED -> READY -> PICKED_UP, or CANCELLED. */
@@ -127,6 +143,8 @@ export interface OrderItem {
   name: string
   quantity: number
   unitPrice: number
+  /** #123: the event of a ticket, null or missing for an item. */
+  event?: ProductEvent | null
 }
 
 export interface Order {
@@ -169,6 +187,10 @@ export interface ProductInput {
   associationId: number
   /** #122: null for no category. */
   categoryId: number | null
+  /** #123: a ticket needs the date (ISO) and the place of its event. */
+  type: ProductType
+  eventStartsAt: string | null
+  eventPlace: string | null
 }
 
 /** Error body sent by NestJS (validation errors put one message per field in an array). */

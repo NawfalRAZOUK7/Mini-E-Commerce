@@ -9,7 +9,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { FindOptionsOrder, FindOptionsWhere, Like, Repository } from 'typeorm';
+import {
+  FindOptionsOrder,
+  FindOptionsWhere,
+  Like,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 import { AssociationsService } from '../associations/associations.service';
 import { CategoriesService } from '../categories/categories.service';
 import { UserRole } from '../users/user.entity';
@@ -24,7 +30,7 @@ import { CreateVariantDto, UpdateVariantDto } from './dto/variant.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { detectImageType, uploadsDir, UPLOADS_URL } from './product-image';
 import { ProductVariant } from './product-variant.entity';
-import { Product } from './product.entity';
+import { Product, ProductType } from './product.entity';
 
 /** Each sort ends on a unique column, so pages never overlap. */
 const SORTS: Record<CatalogSort, FindOptionsOrder<Product>> = {
@@ -60,6 +66,40 @@ function assertPrices(price: number, variants: ProductVariant[]): void {
 }
 
 /** `%` and `_` typed by the customer are plain characters, not LIKE wildcards. */
+/**
+ * #123: a ticket needs the date and the place of its event, and has no sizes
+ * (its stock is its seats); an item has no event. Changes the product in place.
+ */
+export function applyEventRules(
+  product: Product,
+  variants: ProductVariant[],
+): void {
+  if (product.type !== ProductType.TICKET) {
+    product.eventStartsAt = null;
+    product.eventPlace = null;
+    return;
+  }
+  if (!product.eventStartsAt || !product.eventPlace) {
+    throw new BadRequestException(
+      'A ticket needs the date and the place of its event',
+    );
+  }
+  if (variants.some((v) => v.isActive)) {
+    throw new BadRequestException(
+      'A ticket has no sizes or colours: remove them first',
+    );
+  }
+}
+
+/** #123: a ticket can no longer be bought once its event has started. */
+export function isPastEvent(product: Product, now = new Date()): boolean {
+  return (
+    product.type === ProductType.TICKET &&
+    product.eventStartsAt !== null &&
+    product.eventStartsAt.getTime() <= now.getTime()
+  );
+}
+
 export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
@@ -89,16 +129,25 @@ export class ProductsService {
       },
       ...(query.category ? { category: { slug: query.category } } : {}),
     };
+    // #123: the items, and the tickets of events still to come
+    const bases: FindOptionsWhere<Product>[] = [
+      { ...base, type: ProductType.ITEM },
+      {
+        ...base,
+        type: ProductType.TICKET,
+        eventStartsAt: MoreThan(new Date()),
+      },
+    ];
     const pattern = query.q ? Like(`%${escapeLike(query.q)}%`) : undefined;
     const limit = query.limit ?? MAX_PAGE_SIZE;
     return this.products.findAndCount({
-      // Two conditions in an array are joined with OR
+      // Conditions in an array are joined with OR
       where: pattern
-        ? [
-            { ...base, name: pattern },
-            { ...base, description: pattern },
-          ]
-        : base,
+        ? bases.flatMap((b) => [
+            { ...b, name: pattern },
+            { ...b, description: pattern },
+          ])
+        : bases,
       relations: { association: true, category: true, variants: true },
       order: SORTS[query.sort ?? 'name'],
       skip: ((query.page ?? 1) - 1) * limit,
@@ -156,8 +205,12 @@ export class ProductsService {
       imageUrl: dto.imageUrl ?? null,
       associationId,
       categoryId: dto.categoryId ?? null,
+      type: dto.type ?? ProductType.ITEM,
+      eventStartsAt: dto.eventStartsAt ?? null,
+      eventPlace: dto.eventPlace ?? null,
       isActive: true,
     });
+    applyEventRules(product, []);
     return this.products.save(product);
   }
 
@@ -177,6 +230,7 @@ export class ProductsService {
     await this.assertCategory(dto.categoryId);
     const variants = await this.variants.findBy({ productId: id });
     this.products.merge(product, dto);
+    applyEventRules(product, variants);
     assertPrices(product.price, variants);
     // BR16: with active variants, the stock is theirs (a stock sent here is ignored)
     const sum = activeStock(variants);
@@ -192,6 +246,9 @@ export class ProductsService {
   ): Promise<ProductVariant[]> {
     const product = await this.findById(productId);
     this.assertCanManage(product, actor);
+    if (product.type === ProductType.TICKET) {
+      throw new BadRequestException('A ticket has no sizes or colours');
+    }
     const variants = await this.variantsOf(productId);
     assertUniqueLabel(variants, dto.label);
     const variant = this.variants.create({

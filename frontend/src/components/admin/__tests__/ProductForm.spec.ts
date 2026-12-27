@@ -69,6 +69,9 @@ describe('ProductForm', () => {
         imageUrl: null,
         associationId: 2,
         categoryId: null,
+        type: 'ITEM',
+        eventStartsAt: null,
+        eventPlace: null,
       },
       null,
     ])
@@ -89,9 +92,68 @@ describe('ProductForm', () => {
         imageUrl: null,
         associationId: 1,
         categoryId: null,
+        type: 'ITEM',
+        eventStartsAt: null,
+        eventPlace: null,
       },
       null,
     ])
+  })
+
+  describe('ticket (#123)', () => {
+    it('asks for the date and the place of the event, and calls the stock seats', async () => {
+      const wrapper = mount(ProductForm, { props: { associations } })
+      expect(wrapper.find('[name="eventPlace"]').exists()).toBe(false)
+
+      await wrapper.get('input[name="type"][value="TICKET"]').setValue(true)
+      expect(wrapper.text()).toContain('Places')
+
+      await fill(wrapper, { name: 'Gala', price: '25', stock: '120', associationId: '1' })
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        'Indique la date et l’heure de l’événement.',
+      )
+
+      await wrapper.get('[name="eventStartsAt"]').setValue('2027-06-12T20:30')
+      await fill(wrapper, { eventPlace: ' Casino de Biarritz ' })
+
+      expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({
+        type: 'TICKET',
+        eventStartsAt: new Date('2027-06-12T20:30').toISOString(),
+        eventPlace: 'Casino de Biarritz',
+        stock: 120,
+      })
+    })
+
+    it('starts from the event of the ticket to edit', () => {
+      const wrapper = mount(ProductForm, {
+        props: {
+          product: {
+            ...mug,
+            type: 'TICKET',
+            eventStartsAt: '2027-06-12T18:30:00.000Z',
+            eventPlace: 'Casino de Biarritz',
+            isActive: true,
+          },
+          associations,
+        },
+      })
+
+      const date = wrapper.get('[name="eventStartsAt"]').element as HTMLInputElement
+      expect(new Date(date.value).toISOString()).toBe('2027-06-12T18:30:00.000Z')
+      expect((wrapper.get('[name="eventPlace"]').element as HTMLInputElement).value).toBe(
+        'Casino de Biarritz',
+      )
+    })
+
+    it('sends no event for an item', async () => {
+      const wrapper = mount(ProductForm, { props: { product: mug, associations } })
+      await fill(wrapper, {})
+      expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({
+        type: 'ITEM',
+        eventStartsAt: null,
+        eventPlace: null,
+      })
+    })
   })
 
   describe('category (#122)', () => {

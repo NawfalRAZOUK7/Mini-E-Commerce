@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -15,7 +16,18 @@ import { Category } from '../categories/category.entity';
 import { decimalTransformer } from '../common/decimal.transformer';
 import { ProductVariant } from './product-variant.entity';
 
+/** #123: an item to collect, or a ticket for an event. */
+export enum ProductType {
+  ITEM = 'ITEM',
+  TICKET = 'TICKET',
+}
+
 @Entity({ name: 'products' })
+// #123: a ticket always has the date and the place of its event
+@Check(
+  'CHK_products_ticket_event',
+  "`type` <> 'TICKET' OR (`event_starts_at` IS NOT NULL AND `event_place` IS NOT NULL)",
+)
 @Index('IDX_products_association', ['associationId'])
 @Index('IDX_products_category', ['categoryId'])
 export class Product {
@@ -70,6 +82,17 @@ export class Product {
    */
   @Column({ type: 'int', unsigned: true, default: 0 })
   stock: number;
+
+  /** #123: a ticket's stock is the number of seats left. */
+  @Column({ type: 'enum', enum: ProductType, default: ProductType.ITEM })
+  type: ProductType;
+
+  /** #123: start of the event of a ticket (null for an item). */
+  @Column({ name: 'event_starts_at', type: 'datetime', nullable: true })
+  eventStartsAt: Date | null;
+
+  @Column({ name: 'event_place', type: 'varchar', length: 150, nullable: true })
+  eventPlace: string | null;
 
   @Column({ name: 'image_url', type: 'varchar', length: 500, nullable: true })
   imageUrl: string | null;

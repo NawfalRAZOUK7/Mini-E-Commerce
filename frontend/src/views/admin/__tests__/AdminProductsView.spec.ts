@@ -116,6 +116,9 @@ describe('AdminProductsView', () => {
       imageUrl: null,
       associationId: 2,
       categoryId: null,
+      type: 'ITEM',
+      eventStartsAt: null,
+      eventPlace: null,
     })
     expect(wrapper.text()).toContain('« Gourde » a été ajouté.')
     expect(wrapper.find('form').exists()).toBe(false)
