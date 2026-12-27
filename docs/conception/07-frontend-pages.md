@@ -15,10 +15,12 @@
 | `/reset-password#token=…` | The page of the link: choose a new password, then log in again; reads the secret and removes it from the address (BR19, #113) | Public | UC5 |
 | `/checkout` | Simulated checkout | Customer | UC6 |
 | `/orders` | My orders | Customer | UC7 |
+| `/admin/dashboard` | Dashboard of every association: revenue, orders, average basket, customers, low stock, revenue per day (chart with a table), orders by status, best sellers, revenue per association; 7 days to 1 year (#92). `/admin` opens it | Admin | |
 | `/admin/products` | Product management | Admin | UC8 |
 | `/admin/orders` | All orders | Admin | UC9 |
 | `/admin/associations` | Associations | Admin | |
 | `/admin/users` | Users and roles | Admin | |
+| `/manager/dashboard` | The same dashboard, for my association only (#84). `/manager` opens it | Manager | |
 | `/manager/orders` | Orders of my association: tabs to prepare and to hand over, status steps (same page as `/admin/orders`, BR14) | Manager | UC9 |
 | `/manager/products` | Products of my association (same page as `/admin/products`, BR12); editing a product also edits its sizes and colours, each with its stock (BR16) | Manager | UC8 |
 
