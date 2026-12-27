@@ -26,3 +26,16 @@ export function exportMyData(): Promise<Blob> {
 export function deleteMyAccount(password: string): Promise<void> {
   return api.delete('/account', { password })
 }
+
+/**
+ * POST /api/auth/forgot-password (#113): emails a link if an account uses this
+ * address. The answer is the same either way, so it says nothing about the email.
+ */
+export function requestPasswordReset(email: string): Promise<void> {
+  return api.post('/auth/forgot-password', { email })
+}
+
+/** POST /api/auth/reset-password (#113): the secret of the link and the new password. */
+export function resetPassword(token: string, newPassword: string): Promise<void> {
+  return api.post('/auth/reset-password', { token, newPassword })
+}
