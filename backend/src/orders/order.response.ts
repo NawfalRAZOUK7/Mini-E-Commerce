@@ -3,6 +3,7 @@ import {
   toAssociationSummary,
 } from '../associations/association.response';
 import type { PaymentStatus } from '../payments/payment.entity';
+import { eventOf, type ProductEvent } from '../products/product.response';
 import { type Order, OrderStatus } from './order.entity';
 
 export interface OrderItemResponse {
@@ -13,6 +14,8 @@ export interface OrderItemResponse {
   name: string;
   quantity: number;
   unitPrice: number;
+  /** #123: the event of a ticket, null for an item. */
+  event: ProductEvent | null;
 }
 
 /** "T-shirt BDE (M)": the name of a line, with its size or colour if any. */
@@ -69,6 +72,7 @@ export function toOrderResponse(order: Order): OrderResponse {
       name: item.product.name,
       quantity: item.quantity,
       unitPrice: item.unitPrice,
+      event: eventOf(item.product),
     })),
     payment: payment
       ? {

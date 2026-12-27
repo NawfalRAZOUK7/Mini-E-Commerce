@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { DataSource, Repository } from 'typeorm';
 import type { Association } from '../associations/association.entity';
-import type { Product } from '../products/product.entity';
+import { type Product, ProductType } from '../products/product.entity';
 import { ProductVariant } from '../products/product-variant.entity';
 import { type Order, OrderStatus } from './order.entity';
 import { UserRole } from '../users/user.entity';
@@ -48,6 +48,9 @@ function aProduct(overrides: Partial<Product>): Product {
     stock: 10,
     imageUrl: null,
     isActive: true,
+    type: ProductType.ITEM,
+    eventStartsAt: null,
+    eventPlace: null,
     createdAt: new Date('2026-11-01'),
     updatedAt: new Date('2026-11-01'),
     ...overrides,
@@ -182,6 +185,7 @@ describe('OrdersService', () => {
           name: 'Sweat BDE',
           quantity: 2,
           unitPrice: 35,
+          event: null,
         },
         {
           productId: 1,
@@ -190,6 +194,7 @@ describe('OrdersService', () => {
           name: 'Sweat BDE',
           quantity: 1,
           unitPrice: 32.5,
+          event: null,
         },
       ]);
       expect(order.totalAmount).toBe(102.5);
@@ -239,6 +244,64 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('checkout of tickets (#123)', () => {
+    const gala = (startsAt: Date) =>
+      aProduct({
+        id: 20,
+        name: 'Place Gala',
+        price: 25,
+        stock: 120,
+        type: ProductType.TICKET,
+        eventStartsAt: startsAt,
+        eventPlace: 'Casino de Biarritz',
+      });
+    const tomorrow = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    it('gives a ticket-only order its pickup code at once (READY)', async () => {
+      productsInDb.push(gala(tomorrow()));
+
+      const [order] = await service.checkout(2, {
+        paymentToken: 'tok_visa',
+        items: [{ productId: 20, quantity: 2 }],
+      });
+
+      expect(order.status).toBe(OrderStatus.READY);
+      expect(order.pickupCode).toMatch(/^[A-Z0-9]{6}$/);
+      expect(order.readyAt).toBeInstanceOf(Date);
+      expect(order.items[0]!.event).toEqual({
+        startsAt: expect.any(Date),
+        place: 'Casino de Biarritz',
+      });
+    });
+
+    it('keeps an order with an item to prepare CONFIRMED', async () => {
+      productsInDb.push(gala(tomorrow()));
+
+      const [order] = await service.checkout(2, {
+        paymentToken: 'tok_visa',
+        items: [
+          { productId: 20, quantity: 1 },
+          { productId: 3, quantity: 1 },
+        ],
+      });
+
+      expect(order.status).toBe(OrderStatus.CONFIRMED);
+      expect(order.pickupCode).toBeNull();
+    });
+
+    it('refuses a ticket once its event has started, and sells nothing', async () => {
+      productsInDb.push(gala(new Date(Date.now() - 60_000)));
+
+      await expect(
+        service.checkout(2, {
+          paymentToken: 'tok_visa',
+          items: [{ productId: 20, quantity: 1 }],
+        }),
+      ).rejects.toThrow('The event of "Place Gala" has already started');
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+  });
+
   describe('checkout (US4)', () => {
     it('computes the total from the database prices (BR3) and freezes them in the lines (BR7)', async () => {
       const [order] = await service.checkout(2, {
@@ -258,6 +321,7 @@ describe('OrdersService', () => {
           name: 'Sweat BDE',
           quantity: 2,
           unitPrice: 32.5,
+          event: null,
         },
         {
           productId: 3,
@@ -266,6 +330,7 @@ describe('OrdersService', () => {
           name: 'Mug UPPA',
           quantity: 1,
           unitPrice: 8,
+          event: null,
         },
       ]);
     });
