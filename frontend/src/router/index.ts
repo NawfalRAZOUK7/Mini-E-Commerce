@@ -78,7 +78,13 @@ const router = createRouter({
     },
 
     // Administrators
-    { path: '/admin', redirect: { name: 'admin-products' } },
+    { path: '/admin', redirect: { name: 'admin-dashboard' } },
+    {
+      path: '/admin/dashboard',
+      name: 'admin-dashboard',
+      component: () => import('@/views/admin/DashboardView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
     {
       path: '/admin/products',
       name: 'admin-products',
@@ -105,7 +111,14 @@ const router = createRouter({
     },
 
     // Association managers: same pages, limited to their association (BR12)
-    { path: '/manager', redirect: { name: 'manager-products' } },
+    { path: '/manager', redirect: { name: 'manager-dashboard' } },
+    {
+      path: '/manager/dashboard',
+      name: 'manager-dashboard',
+      component: () => import('@/views/admin/DashboardView.vue'),
+      meta: { roles: ['MANAGER'] },
+      props: { managerPage: true },
+    },
     {
       path: '/manager/orders',
       name: 'manager-orders',

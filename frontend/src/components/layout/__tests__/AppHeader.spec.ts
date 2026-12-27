@@ -19,10 +19,12 @@ const ROUTE_NAMES = [
   'login',
   'register',
   'orders',
+  'admin-dashboard',
   'admin-products',
   'admin-orders',
   'admin-associations',
   'admin-users',
+  'manager-dashboard',
   'manager-products',
   'manager-orders',
 ]
@@ -91,6 +93,7 @@ describe('AppHeader', () => {
 
     expect(wrapper.text()).toContain('Produits')
     expect(wrapper.text()).toContain('Commandes')
+    expect(wrapper.get('a[href="/admin-dashboard"]').text()).toBe('Tableau de bord')
     expect(wrapper.text()).not.toContain('Panier')
     // The admin gets the back office page of the associations, not the public one
     expect(wrapper.find('a[href="/associations"]').exists()).toBe(false)
@@ -100,6 +103,7 @@ describe('AppHeader', () => {
     const { wrapper } = await mountHeader({ ...customer, role: 'MANAGER', associationId: 1 })
 
     expect(wrapper.text()).toContain('Mes produits')
+    expect(wrapper.get('a[href="/manager-dashboard"]').text()).toBe('Tableau de bord')
     expect(wrapper.text()).toContain('Commandes')
     expect(wrapper.text()).not.toContain('Mes commandes')
     expect(wrapper.text()).not.toContain('Panier')
