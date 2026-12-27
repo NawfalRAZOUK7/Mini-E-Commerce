@@ -182,7 +182,7 @@ jobs:
       - name: Smoke 5/13 - product photos
         run: bash scripts/ci/smoke/05-photos.sh
 
-      - name: Smoke 6/13 - catalog, association pages, categories, tickets
+      - name: Smoke 6/13 - catalog, associations, categories, tickets, favorites, stock alerts
         run: bash scripts/ci/smoke/06-catalog.sh
 
       - name: Smoke 7/13 - Account - profile, password, forgotten password, GDPR

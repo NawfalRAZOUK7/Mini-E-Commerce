@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Smoke test: Catalog: search, sort, pages; association pages; categories.
+# Smoke test: Catalog: search, sort, pages; association pages; categories; tickets;
+# favorites and back-in-stock alerts.
 # shellcheck source=scripts/ci/smoke/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -25,3 +26,24 @@ echo "15h. Tickets: the seeded events are tickets, with their date and place (#1
 curl -fsS "$api/products?category=billetterie" > tickets.json
 jq -e 'length == 2 and all(.[]; .type == "TICKET" and .event.place != null and .event.startsAt != null)' tickets.json > /dev/null
 test "$(curl -fsS "$api/products?q=Mug" | jq -r '.[0].type')" = "ITEM"
+
+echo "15i. Favorites, and an email (Mailpit) when a product out of stock is back (#88, #125)"
+customer=$(load customer_token)
+manager_token=$(load manager_token)
+mug=$(curl -fsS "$api/products?q=Mug" | jq '.[0].id')
+curl -fsS -o /dev/null -X PUT "$api/favorites/$mug" -H "Authorization: Bearer $customer"
+test "$(curl -fsS "$api/favorites" -H "Authorization: Bearer $customer" | jq -r '.[0].name')" = "Mug UPPA"
+# The welcome party is sold out in the seeds
+party=$(curl -fsS "$api/products?category=billetterie" | jq '[.[] | select(.stock == 0)][0].id')
+curl -fsS -o /dev/null -X PUT "$api/stock-alerts/$party" -H "Authorization: Bearer $customer"
+curl -fsS -o /dev/null -X PATCH "$api/products/$party" -H "Authorization: Bearer $manager_token" \
+  -H 'Content-Type: application/json' -d '{"stock":50}'
+for _ in $(seq 1 10); do
+  curl -fsS "$mailpit/messages" > mails.json
+  jq -e '.messages[] | select((.Subject | startswith("De retour")) and .To[0].Address == "smoke@example.com")' \
+    mails.json > /dev/null && break
+  sleep 1
+done
+jq -e '.messages[] | select((.Subject | startswith("De retour")) and .To[0].Address == "smoke@example.com")' \
+  mails.json > /dev/null
+test "$(curl -fsS "$api/stock-alerts" -H "Authorization: Bearer $customer" | jq length)" -eq 0
