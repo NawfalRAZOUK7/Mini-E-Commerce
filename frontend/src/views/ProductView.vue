@@ -4,10 +4,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError } from '@/api/http'
 import { fetchProduct, fetchProducts } from '@/api/products'
 import type { Product, Variant } from '@/api/types'
+import FavoriteButton from '@/components/FavoriteButton.vue'
 import ProductArt from '@/components/ProductArt.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import { UiButton, UiChip } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth'
+import { useFavoritesStore } from '@/stores/favorites'
 import { maxQuantity, useCartStore } from '@/stores/cart'
 import { formatEventDate } from '@/utils/event'
 import { formatPrice } from '@/utils/format'
@@ -28,6 +30,22 @@ const notFound = ref(false)
 
 const cart = useCartStore()
 const auth = useAuthStore()
+const favorites = useFavoritesStore()
+
+/** #125: out of stock, a customer can ask for an email when it is back. */
+const canWait = computed(
+  () => !!product.value && product.value.stock === 0 && !pastEvent.value && canOrder.value,
+)
+const alertError = ref<string | null>(null)
+async function toggleAlert(): Promise<void> {
+  if (!product.value) return
+  alertError.value = null
+  try {
+    await favorites.toggleAlert(product.value.id)
+  } catch {
+    alertError.value = 'Ta demande n’a pas pu être enregistrée. Réessaie.'
+  }
+}
 /** Quantity chosen with the − / + buttons. */
 const quantity = ref(1)
 /** Message shown under the button after a click. */
@@ -134,7 +152,10 @@ async function load(): Promise<void> {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void favorites.ensureLoaded()
+})
 // Same component reused for another product: load the new one
 watch(() => props.id, load)
 </script>
@@ -194,7 +215,10 @@ watch(() => props.id, load)
             </RouterLink>
           </div>
 
-          <h1 class="detail__name">{{ product.name }}</h1>
+          <div class="detail__title">
+            <h1 class="detail__name">{{ product.name }}</h1>
+            <FavoriteButton :product-id="product.id" :name="product.name" />
+          </div>
           <p class="detail__price">{{ price }}</p>
           <!-- #123: the event of a ticket -->
           <p v-if="product.event" class="detail__event">
@@ -260,6 +284,26 @@ watch(() => props.id, load)
                           : 'Ajouter au panier'
               }}
             </UiButton>
+          </div>
+          <!-- #125 -->
+          <div v-if="canWait" class="wait">
+            <template v-if="favorites.isCustomer">
+              <p v-if="favorites.isAlerted(product.id)" role="status" class="wait__text">
+                ✓ Tu recevras un email dès son retour.
+                <button type="button" class="wait__link" @click="toggleAlert">Annuler</button>
+              </p>
+              <UiButton v-else variant="secondary" @click="toggleAlert">
+                Me prévenir de son retour
+              </UiButton>
+              <p v-if="alertError" role="alert" class="wait__error">{{ alertError }}</p>
+            </template>
+            <RouterLink
+              v-else
+              :to="{ name: 'login', query: { redirect: `/products/${product.id}` } }"
+              class="wait__link"
+            >
+              Connecte-toi pour être prévenu de son retour
+            </RouterLink>
           </div>
           <p v-if="canOrder && inCart > 0" class="detail__note">
             {{ inCart }} dans votre panier ·
@@ -465,6 +509,42 @@ watch(() => props.id, load)
   text-decoration: line-through;
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.detail__title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.wait {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.wait__text {
+  margin: 0;
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.wait__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.wait__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
 }
 
 .detail__event {

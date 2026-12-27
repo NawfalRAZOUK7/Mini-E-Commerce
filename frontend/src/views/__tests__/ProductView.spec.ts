@@ -9,7 +9,17 @@ import { fetchProduct, fetchProducts } from '@/api/products'
 import type { Product } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
+import { addStockAlert, fetchFavorites, fetchStockAlerts, removeStockAlert } from '@/api/favorites'
 import ProductView from '../ProductView.vue'
+
+vi.mock('@/api/favorites', () => ({
+  fetchFavorites: vi.fn<typeof fetchFavorites>().mockResolvedValue([]),
+  fetchStockAlerts: vi.fn<typeof fetchStockAlerts>().mockResolvedValue([]),
+  addFavorite: vi.fn<() => Promise<void>>(),
+  removeFavorite: vi.fn<() => Promise<void>>(),
+  addStockAlert: vi.fn<typeof addStockAlert>(),
+  removeStockAlert: vi.fn<typeof removeStockAlert>(),
+}))
 
 vi.mock('@/api/products', () => ({
   fetchProduct: vi.fn<typeof fetchProduct>(),
@@ -35,6 +45,7 @@ const router = createRouter({
     { path: '/cart', name: 'cart', component: { render: () => null } },
     { path: '/products/:id', name: 'product', component: { render: () => null } },
     { path: '/associations/:slug', name: 'association', component: { render: () => null } },
+    { path: '/login', name: 'login', component: { render: () => null } },
   ],
 })
 
@@ -322,6 +333,53 @@ describe('ProductView', () => {
       expect(wrapper.get('.detail__stock').text()).toContain('Événement passé')
       const button = wrapper.findAll('button').find((b) => b.text() === 'Événement passé')!
       expect(button.attributes('disabled')).toBeDefined()
+    })
+  })
+
+  describe('back in stock (#125) and heart (#88)', () => {
+    function asCustomer() {
+      const auth = useAuthStore()
+      auth.token = 'token'
+      auth.user = { id: 7, email: 'a@b.c', firstName: 'A', lastName: 'B', role: 'CUSTOMER' }
+    }
+
+    it('lets a visitor log in to be told', async () => {
+      fetchProductMock.mockResolvedValue({ ...sweat, stock: 0 })
+      const wrapper = mountView()
+      await flushPromises()
+
+      expect(wrapper.get('.wait a').attributes('href')).toBe('/login?redirect=/products/3')
+      expect(wrapper.find('.fav').exists()).toBe(false)
+    })
+
+    it('lets a customer ask for an email, and cancel it', async () => {
+      fetchProductMock.mockResolvedValue({ ...sweat, stock: 0 })
+      vi.mocked(addStockAlert).mockResolvedValue()
+      vi.mocked(removeStockAlert).mockResolvedValue()
+      const wrapper = mountView()
+      asCustomer()
+      await flushPromises()
+
+      const ask = wrapper
+        .findAll('.wait button')
+        .find((b) => b.text() === 'Me prévenir de son retour')!
+      await ask.trigger('click')
+      await flushPromises()
+      expect(addStockAlert).toHaveBeenCalledWith(3)
+      expect(wrapper.get('.wait [role="status"]').text()).toContain('Tu recevras un email')
+
+      await wrapper.get('.wait__link').trigger('click')
+      await flushPromises()
+      expect(removeStockAlert).toHaveBeenCalledWith(3)
+      expect(wrapper.find('.fav').exists()).toBe(true)
+    })
+
+    it('offers nothing to wait for while in stock', async () => {
+      fetchProductMock.mockResolvedValue(sweat)
+      const wrapper = mountView()
+      asCustomer()
+      await flushPromises()
+      expect(wrapper.find('.wait').exists()).toBe(false)
     })
   })
 })
