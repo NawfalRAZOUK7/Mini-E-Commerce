@@ -2,125 +2,81 @@
 
 Single reference for the project plan. Updated in the same pull request as the work it describes.
 
-Versions follow [Semantic Versioning](https://semver.org): `0.x.y` while the project is in
-development, **`1.0.0` for the delivered version**. Each version gets a Git tag and a GitHub Release.
+Versions follow [Semantic Versioning](https://semver.org): `0.x.y` while the project was in
+development, **`1.0.0` for the delivered version**. Each version is a GitHub milestone, then a Git
+tag and a GitHub Release; since 1.0.0 the releases are made by release-please (D43), with the
+[changelog](../CHANGELOG.md).
 
 ## Versions
 
-Priorities: **P1** must be in the delivered version, **P2** if time allows, **P3** backlog after v1.0.0.
-
-| Version | Goal | Epic | Status |
+| Version | Goal | Epic | Released |
 |---|---|---|---|
-| **v0.1.0** | Backend MVP: database, auth, products, orders | #3 – #9 | ✅ Released |
-| **v0.2.0** | CI pipeline + frontend MVP | #31, #11 – #18 | ✅ Released |
-| **v0.3.0** | Monitoring: `/api/health`, `/api/metrics`, Prometheus, Grafana | #10, #23 | ✅ Released |
-| **v0.4.0** | Design system: identity, component kit, mobile layout, home page | #69 | 🟡 In progress |
-| **v0.5.0** | Associations and roles: `MANAGER` role, ownership, orders per association, statuses | #73 | ⏳ |
-| **v0.6.0** | Manager space: products, orders, images, stock alerts, CSV, stats | #79 | ⏳ |
-| **v0.7.0** | Customer side: search, filters, pagination, profile, favorites, invoice, dark mode | #85 | ⏳ |
-| **v0.8.0** | Admin dashboard and DevOps: Swagger, rate limiting, logs, CD, e2e, staging | #91 | ⏳ |
-| **v1.0.0** | Documentation, presentation, final polish — **delivered version** | #24, #25, #97 | 🎯 |
+| **v0.1.0** | Backend MVP: database, auth, products, orders | #3 – #9 | ✅ 2026-11-18 |
+| **v0.2.0** | CI pipeline and frontend MVP | #31, #11 – #18 | ✅ 2026-12-18 |
+| **v0.3.0** | Monitoring: health, metrics, Prometheus, Grafana | #10, #23 | ✅ 2026-12-18 |
+| **v0.4.0** | Design system: identity, component kit, mobile layout, home page | #69 | ✅ 2026-12-20 |
+| **v0.5.0** | Associations and roles: `MANAGER`, ownership, one order per association, statuses | #73 | ✅ 2026-12-22 |
+| **v0.6.0** | Manager space, simulated payment, invoice, faster CI | #79 | ✅ 2026-12-22 |
+| **v0.7.0** | Shop: photos, variants, search and filters, emails, pickup QR, GDPR | #85 | ✅ 2026-12-23 |
+| **v0.8.0** | DevOps: Swagger, rate limit, logs, backups, integration tests, security, CD | #91 | ✅ 2026-12-23 |
+| **v0.9.0** | CI and tooling: CI v2, Dependabot, templates, Cypress e2e | | ✅ 2026-12-23 |
+| **v0.10.0** | Features: categories, profile, password reset, dashboards, tickets, favorites, stock alerts | #79, #85 | ✅ 2026-12-29 |
+| **v1.0.0** | Quality and delivery: accessibility, Lighthouse, load test, releases, documentation, presentation | #91 | 🎯 |
 
 Out of scope: real payment (the checkout stays simulated), real-time chat, translations.
+Backlog after v1.0.0: #96 staging environment.
 
 ## Roles
 
 | Role | Who | Can |
 |---|---|---|
 | Visitor | Anyone | Browse the catalog, fill a local cart |
-| `CUSTOMER` | Student | + Order, follow and cancel their orders, profile, favorites |
-| `MANAGER` | Member of an association (one association) | Products and orders of **their** association, order status, stats |
-| `ADMIN` | Platform | Associations, users and roles, every product and order |
+| `CUSTOMER` | Student | + Order and pay, follow and cancel orders, tickets, favorites, back-in-stock alerts, profile |
+| `MANAGER` | Member of an association (one association) | Products, orders and dashboard of **their** association |
+| `ADMIN` | Platform | Associations, users and roles, every product and order, dashboard of the platform |
 
-## Detail
+The detail of each permission is in [8. Architecture](conception/08-architecture.md#4-roles-and-permissions).
 
-### Released
+## Tickets of each version
 
 | Version | Tickets |
 |---|---|
 | v0.1.0 | #3 conception · #4 GitLab mirror · #5 Docker Compose · #6 migrations and seeds · #7 auth · #8 products · #9 orders |
 | v0.2.0 | #31 CI · #11 layout, router, API client · #13 catalog · #14 product details · #15 cart · #12 login and register · #16 checkout · #17 my orders · #18 admin |
 | v0.3.0 | #10 health and metrics endpoints · #23 Prometheus, alerts and Grafana dashboard |
+| v0.4.0 | #70 identity · #71 component kit · #72 mobile layout and home page |
+| v0.5.0 | #74 associations, `MANAGER` role · #75 ownership guard · #76 one order per association · #77 statuses and cancellation · #78 admin of associations, users and roles |
+| v0.6.0 | #80 products of my association · #81 orders of my association · #89 invoice PDF · #120 simulated payment · #107 faster CI · #97 UI polish |
+| v0.7.0 | #82 product photos · #83 low stock and CSV · #86 search, sort, filters, pages · #90 dark mode · #112 emails (Mailpit) · #118 sizes and colours · #119 pickup QR code · #121 association pages · #124 GDPR export and delete |
+| v0.8.0 | #93 Swagger · #94 rate limit · #95 JSON logs · #108 backups and restore test · #109 integration tests on MySQL · #19 backend tests · #111 security hardening · #33 CD to GHCR |
+| v0.9.0 | #156 CI v2 · #157 Dependabot and auto-merge · #116 issue and PR templates · #21 Cypress e2e |
+| v0.10.0 | #122 categories · #87 profile · #113 password reset · #92 admin dashboard · #84 manager dashboard · #123 event tickets · #88 favorites · #125 back-in-stock alert |
+| v1.0.0 | #114 axe and Lighthouse · #191 images built once · #110 k6 load test · #115 release-please · #117 C4 and runbook · #24 README and architecture · #25 presentation |
 
-### v0.4.0 — Design system (#69) 🟡
-
-Our own components on the design tokens of `main.css`, no UI library (decision D14).
-
-| Ticket | P | Content |
-|---|---|---|
-| #70 | P1 | Identity: logo, palette, typography, dark mode tokens |
-| #71 | P1 | Component kit: Button, Input, Card, Badge, Modal, Toast, Table, Skeleton |
-| #72 | P1 | Mobile layout (burger menu) and home page |
-
-### v0.5.0 — Associations and roles (#73)
-
-| Ticket | P | Content |
-|---|---|---|
-| #74 | P1 | Migration: `associations`, `MANAGER` role, `associationId` on users, products and orders; seeds |
-| #75 | P1 | Ownership guard: a manager only manages their own association |
-| #76 | P1 | Checkout split into one order per association |
-| #77 | P1 | Statuses `CONFIRMED → READY → PICKED_UP`, cancellation by the customer (stock given back) |
-| #78 | P1 | Admin: associations, users and roles |
-
-### v0.6.0 — Manager space (#79)
-
-| Ticket | P | Content |
-|---|---|---|
-| #80 | P1 | Products of my association |
-| #81 | P1 | Orders of my association, status changes |
-| #82 | P2 | Product image upload (Docker volume served by Nginx) |
-| #83 | P2 | Low stock alert, CSV export |
-| #84 | P3 | Statistics of my association |
-
-### v0.7.0 — Customer side (#85)
-
-| Ticket | P | Content |
-|---|---|---|
-| #86 | P1 | Search, sort, filter by association, pagination |
-| #87 | P2 | Profile (name, password) |
-| #88 | P3 | Favorites |
-| #89 | P3 | Invoice PDF |
-| #90 | P3 | Dark mode switch |
-
-### v0.8.0 — Admin dashboard and DevOps (#91)
-
-| Ticket | P | Content |
-|---|---|---|
-| #93 | P1 | Swagger (`/api/docs`) |
-| #94 | P1 | Rate limiting on login and register |
-| #92 | P2 | Global dashboard, reactivation of removed products |
-| #95 | P2 | Structured JSON logs |
-| #19 | P2 | Backend tests: `AuthService`, `JwtAuthGuard`, integration tests on MySQL |
-| #21 | P2 | End-to-end tests (Cypress) on the Docker stack |
-| #33 | P2 | CD: images published on GitHub Container Registry on each release |
-| #96 | P3 | Staging environment |
-
-### v1.0.0 — Delivery 🎯
-
-| Ticket | P | Content |
-|---|---|---|
-| #24 | P1 | README and architecture documentation |
-| #25 | P1 | Slides and live demo |
-| #97 | P2 | Final UI polish |
-
-## How the CI grows
+## How the CI grew
 
 The pipeline is extended in the same pull request as the code it checks. Every pull request
 ships its own unit tests (backend Jest, frontend Vitest).
 
 | Version | Added to the CI |
 |---|---|
-| v0.2.0 | Backend, frontend, migrations, Docker build + Trivy + smoke tests, dependency audit, GitLab report |
-| v0.3.0 | Smoke tests of `/api/health`, `/api/metrics`, Prometheus scraping and the Grafana dashboard |
-| v0.5.0 | Migration of the associations checked up and down |
-| v0.8.0 | Integration tests (MySQL service), e2e Cypress job, release workflow publishing the images |
+| v0.2.0 | Backend, frontend, migrations, Docker build, Trivy and smoke tests, dependency audit, GitLab report |
+| v0.3.0 | Smoke tests of `/api/health`, `/api/metrics`, Prometheus and the Grafana dashboard |
+| v0.5.0 | Migrations checked up and down |
+| v0.6.0 | Only what changed runs, one required check (D16) |
+| v0.8.0 | Integration tests on MySQL, backup and restore test, gitleaks, CodeQL, images published on release |
+| v0.9.0 | One workflow per part and `CI OK` (D30), run summaries, Dependabot, Cypress e2e |
+| v1.0.0 | axe and Lighthouse, images built once (D41), load test by hand (D42), release-please (D43) |
 
 ## Working conventions
 
-- **One branch per ticket**, created from an up-to-date `main`: `feature/…`, `fix/…`, `ci/…`, `docs/…`.
-- **Small commits**, one logical step each, using [Conventional Commits](https://www.conventionalcommits.org)
-  (`feat`, `fix`, `test`, `docs`, `ci`, `build`, `refactor`, `style`, `chore`).
-- **Pull request title** in the same format; description with `Closes #N` (or `Part of #N`).
-- **Merge only when every CI check is green**, with "Create a merge commit" to keep the commit history.
-- **Release** when a version goal is reached: annotated tag `git tag -a vX.Y.Z`, `git push origin vX.Y.Z`,
-  then a GitHub Release (marked *pre-release* before v1.0.0).
+- **One branch per ticket** (or a few small ones), created from an up-to-date `main`:
+  `feat/…`, `fix/…`, `ci/…`, `docs/…`, `test/…`.
+- **Small commits**, one logical step each, in [Conventional Commits](https://www.conventionalcommits.org)
+  (`feat`, `fix`, `test`, `docs`, `ci`, `build`, `refactor`, `style`, `chore`): they make the version
+  and the changelog.
+- **Pull request title** in the same format; description with `Closes #N` (or `Refs #N`).
+- **Merge only when `CI OK` is green**, as a merge commit to keep the steps, with another body
+  than the title (`gh pr merge --merge --body "..."`, D43).
+- **Release** when the milestone has no open issue: merge the release pull request of
+  release-please ([runbook](runbook.md#releases-33-115)).
