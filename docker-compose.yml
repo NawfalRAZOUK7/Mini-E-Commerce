@@ -126,6 +126,8 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=7d
+      # #110: k6 sends the metrics of a load test here (remote write)
+      - --web.enable-remote-write-receiver
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./docker/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -158,6 +160,31 @@ services:
         condition: service_healthy
     ports:
       - "${GRAFANA_PORT:-3001}:3000"
+
+  # #110: load test of the shop, only on demand:
+  #   docker compose --profile load run --rm k6
+  # Metrics in Prometheus, dashboard "Load test (k6)" in Grafana; table in tools/k6/results
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: [load]
+    environment:
+      BASE_URL: http://frontend
+      MANAGER_EMAIL: ${SEED_MANAGER_EMAIL:-manager@mini-ecommerce.local}
+      MANAGER_PASSWORD: ${SEED_MANAGER_PASSWORD:-}
+      VUS: ${K6_VUS:-20}
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: p(50),p(95),p(99),max
+      # No usage report to grafana.com
+      K6_NO_USAGE_REPORT: "true"
+    command: run --out experimental-prometheus-rw --tag testid=shop /scripts/shop.js
+    volumes:
+      - ./tools/k6:/scripts:ro
+      - ./tools/k6/results:/results
+    depends_on:
+      frontend:
+        condition: service_started
+      prometheus:
+        condition: service_healthy
 
 volumes:
   db_data:
