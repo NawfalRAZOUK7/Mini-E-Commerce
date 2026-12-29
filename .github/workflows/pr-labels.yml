@@ -1,0 +1,56 @@
+# Labels of the pull requests (#221): what a pull request touches, from its folders
+# (.github/labeler.yml), and its size, from the lines it changes (lock files left out):
+# size/XS under 10, S under 50, M under 250, L under 1000, XL above.
+# Dependabot labels its own pull requests ("dependencies" and the ecosystem), and its
+# GITHUB_TOKEN is read-only, so they are left out.
+
+name: PR labels
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: pr-labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  labels:
+    name: Labels
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Labels from the changed folders
+        uses: actions/labeler@v5
+        with:
+          sync-labels: true
+
+      - name: Size label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          lines=$(gh pr view "$PR" --repo "$REPO" --json files \
+            --jq '[.files[] | select(.path | endswith("package-lock.json") | not) | .additions + .deletions] | add // 0')
+          if   [ "$lines" -lt 10 ];   then size=XS
+          elif [ "$lines" -lt 50 ];   then size=S
+          elif [ "$lines" -lt 250 ];  then size=M
+          elif [ "$lines" -lt 1000 ]; then size=L
+          else                             size=XL
+          fi
+          # Only one size label: the others are taken off
+          for old in $(gh pr view "$PR" --repo "$REPO" --json labels --jq '.labels[].name | select(startswith("size/"))'); do
+            if [ "$old" != "size/$size" ]; then gh pr edit "$PR" --repo "$REPO" --remove-label "$old"; fi
+          done
+          gh pr edit "$PR" --repo "$REPO" --add-label "size/$size"
+          echo "Size: size/$size ($lines changed lines, lock files left out)" >> "$GITHUB_STEP_SUMMARY"
