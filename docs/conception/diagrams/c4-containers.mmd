@@ -11,7 +11,7 @@ flowchart LR
 
     subgraph SYS["Mini E-Commerce (Docker Compose)"]
         F["<b>Frontend</b><br/><i>[Container: Vue 3, Nginx]</i><br/>Single-page app, security headers,<br/>proxy of /api, product photos"]:::container
-        B["<b>Backend API</b><br/><i>[Container: NestJS, Node 24]</i><br/>REST /api, JWT auth, business rules,<br/>emails, /api/metrics, JSON logs"]:::container
+        B["<b>Backend API</b><br/><i>[Container: NestJS, Node 26]</i><br/>REST /api, JWT auth, business rules,<br/>emails, /api/metrics, JSON logs"]:::container
         DB[("<b>Database</b><br/><i>[Container: MySQL 8.4]</i><br/>volume db-data")]:::store
         UP[("<b>Photos</b><br/><i>[Volume: uploads]</i>")]:::store
         BK["<b>Backup</b><br/><i>[Container: mysqldump]</i><br/>daily dump and photos,<br/>kept 7 days"]:::container

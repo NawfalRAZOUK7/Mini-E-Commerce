@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/actions/workflows/ci.yml/badge.svg)](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/NawfalRAZOUK7/Mini-E-Commerce)](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Online shop of the university associations of a campus (DevOps project, M1, UPPA): each
 association sells its products and tickets, students order and pay online (simulated payment),
@@ -25,7 +26,7 @@ reaches a real inbox. The user stories and the business rules are in
 | Part | Technology |
 |---|---|
 | Frontend | Vue 3, TypeScript, Pinia, Vite; served by Nginx |
-| Backend | NestJS 12, TypeScript, TypeORM, JWT; Node 24 |
+| Backend | NestJS 12, TypeScript, TypeORM, JWT; Node 26 |
 | Database | MySQL 8.4 LTS, migrations and seeds in `db/` |
 | Tests | Jest and supertest (backend), Vitest (frontend), Cypress and axe (e2e), Lighthouse CI, k6 (load) |
 | Run | Docker Compose: frontend, backend, db, backup, Prometheus, Grafana, Mailpit |
@@ -323,18 +324,11 @@ Other automation:
 
 ## Contributing
 
-- **Issues**: a bug report or a feature request, through the forms of the
-  [issue chooser](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/new/choose)
-  ([`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE)). A bug report asks for the steps from a fresh
-  `docker compose up` and, for an API error, the `X-Request-Id` of the answer.
-- **Pull requests**: one branch per issue (or a few small ones), several commits in the
-  Conventional Commits format, and the [template](.github/pull_request_template.md): what and why,
-  the issue it closes, how it was tested. The title is checked by the CI; the PR is merged by
-  auto-merge once `CI OK` is green, as a merge commit whose body is not the title of the PR
-  (otherwise release-please lists the title in the changelog next to the commits, D43):
+Issues, branches, commits, pull requests and the merge are described in
+[CONTRIBUTING.md](CONTRIBUTING.md); everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
+A security problem is never reported in a public issue: see [SECURITY.md](SECURITY.md).
 
-  ```bash
-  gh pr merge --auto --merge --delete-branch --body "Merged with its commits, listed one by one in the changelog"
-  ```
-- **Security**: never in a public issue, see [SECURITY.md](SECURITY.md).
+## License
 
+[MIT](LICENSE) © 2026 Nawfal RAZOUK. To cite the project, use the "Cite this repository" button
+of GitHub, which reads [CITATION.cff](CITATION.cff).

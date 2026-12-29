@@ -32,7 +32,7 @@ Every container is a service of [`docker-compose.yml`](../../docker-compose.yml)
 | Container | Technology | Port on the machine | Role |
 |---|---|---|---|
 | frontend | Vue 3 build served by Nginx | 8081 | Single-page app with its security headers (CSP, D24); proxies `/api` to the backend; serves the product photos itself, read-only; hides `/api/metrics` |
-| backend | NestJS 12, Node 24 | 3000 | REST API under `/api`, JWT auth, business rules, emails, `/api/metrics`, one JSON log line per request |
+| backend | NestJS 12, Node 26 | 3000 | REST API under `/api`, JWT auth, business rules, emails, `/api/metrics`, one JSON log line per request |
 | db | MySQL 8.4 LTS | 3307 | Data, in the `db_data` volume; migrations applied by the backend at start-up |
 | backup | MySQL 8.4 image, `mysqldump` | - | A dump of the database and a copy of the photos every day, kept 7 days in the `backups` volume (#108) |
 | prometheus | Prometheus 3 | 9090 | Scrapes `/api/metrics` every 10 s, evaluates the alert rules; receives the metrics of k6 |
