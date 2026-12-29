@@ -1,6 +1,6 @@
-# Docker (#156): each image built (layer cache) and scanned with Trivy in its own job,
-# while other jobs start the whole stack and run the smoke tests, the e2e tests
-# (Cypress, #21, with axe) and Lighthouse (#114), all in parallel.
+# Docker (#156, #191): the two images are built once (layer cache), then the same
+# images are scanned with Trivy and run by the smoke tests, the e2e tests (Cypress,
+# #21, with axe) and Lighthouse (#114), each in its own job, all in parallel.
 # Runs on its own on every PR and push to main, without waiting for the other
 # workflows; "CI OK" (ci.yml) waits for its result.
 # Also called by nightly.yml every night, scan only (scan-only: true).
@@ -54,103 +54,41 @@ jobs:
               - 'scripts/ci/smoke/**'
               - 'scripts/ci/trivy-report.sh'
               - '.github/actions/trivy-scan/**'
+              - '.github/actions/start-stack/**'
+              - '.github/actions/stack-logs/**'
+              - 'docker-compose.ci.yml'
               - 'tools/lighthouse/**'
               - '.github/workflows/docker.yml'
 
-  # Each image built and scanned in its own job, at the same time as the smoke tests
-  scan:
-    # No matrix value in the name: GitHub adds it, "Scan (Trivy) (backend)",
-    # and a skipped job would show the raw expression instead
-    name: Scan (Trivy)
+  # #191: the two images, built once for the whole run. The next jobs load these
+  # very images: the image scanned by Trivy is the one the tests run.
+  build:
+    name: Build images
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      # The other image is still scanned: both reports are useful
-      fail-fast: false
-      matrix:
-        service: [backend, frontend]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Create the .env for Docker Compose (throwaway values)
+      # Bake reads docker-compose.yml, whose required variables (${VAR:?...}) must be set
+      - name: Variables required by docker-compose.yml (throwaway values)
         run: |
-          cat > .env <<'ENV'
-          DB_PASSWORD=ci-password
-          DB_ROOT_PASSWORD=ci-root-password
-          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
-          SEED_ADMIN_PASSWORD=ci-admin-password
-          SEED_MANAGER_PASSWORD=ci-manager-password
-          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
-          ENV
-          # Also exported to the next steps: Bake reads docker-compose.yml, whose
-          # required variables (${VAR:?...}) must be set
-          cat .env >> "$GITHUB_ENV"
+          {
+            echo DB_PASSWORD=ci-password
+            echo DB_ROOT_PASSWORD=ci-root-password
+            echo JWT_SECRET=ci-jwt-secret-only-valid-in-this-run
+            echo GRAFANA_ADMIN_PASSWORD=ci-grafana-password
+          } >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      # Same image as "docker compose build", but each Dockerfile layer is kept in the
-      # GitHub Actions cache: only the layers whose files changed are built again.
-      # This job writes the cache, the smoke test job reads it.
+      # Same images as "docker compose build"; each Dockerfile layer is kept in the
+      # GitHub Actions cache, so only the layers whose files changed are built again.
       # ignore-error: if GitHub's cache service fails, the build still counts.
-      - name: Build the image (with the layer cache)
-        uses: docker/bake-action@v7
-        with:
-          source: .
-          files: docker-compose.yml
-          targets: ${{ matrix.service }}
-          load: true
-          set: |
-            ${{ matrix.service }}.tags=mini-ecommerce-${{ matrix.service }}
-            ${{ matrix.service }}.cache-from=type=gha,scope=${{ matrix.service }}
-            ${{ matrix.service }}.cache-to=type=gha,scope=${{ matrix.service }},mode=max,ignore-error=true
-
-      - name: Scan with Trivy (fails on a CRITICAL vulnerability that has a fix)
-        uses: ./.github/actions/trivy-scan
-        with:
-          image: mini-ecommerce-${{ matrix.service }}
-
-  # The whole stack and its 13 smoke test steps (not for the nightly scan)
-  smoke:
-    name: Smoke tests
-    needs: changes
-    if: needs.changes.outputs.run == 'true' && !inputs.scan-only
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Create the .env for Docker Compose (throwaway values)
-        run: |
-          cat > .env <<'ENV'
-          DB_PASSWORD=ci-password
-          DB_ROOT_PASSWORD=ci-root-password
-          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
-          SEED_ADMIN_PASSWORD=ci-admin-password
-          SEED_MANAGER_PASSWORD=ci-manager-password
-          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
-          ENV
-          # Also exported to the next steps: Bake reads docker-compose.yml, whose
-          # required variables (${VAR:?...}) must be set
-          cat .env >> "$GITHUB_ENV"
-
-      # #33: the file that runs the published images must stay valid
-      - name: Check docker-compose.release.yml
-        run: |
-          APP_VERSION=0.0.0 docker compose -f docker-compose.yml -f docker-compose.release.yml config > release.yml
-          grep -q 'image: ghcr.io/nawfalrazouk7/mini-ecommerce-backend:0.0.0' release.yml
-          grep -q 'image: ghcr.io/nawfalrazouk7/mini-ecommerce-frontend:0.0.0' release.yml
-          ! grep -q 'dockerfile: backend/Dockerfile' release.yml
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      # From the layer cache written by the scan jobs (or by the last run)
-      - name: Build the images (from the layer cache)
+      - name: Build the images (with the layer cache)
         uses: docker/bake-action@v7
         with:
           source: .
@@ -162,9 +100,82 @@ jobs:
             frontend.tags=mini-ecommerce-frontend
             backend.cache-from=type=gha,scope=backend
             frontend.cache-from=type=gha,scope=frontend
+            backend.cache-to=type=gha,scope=backend,mode=max,ignore-error=true
+            frontend.cache-to=type=gha,scope=frontend,mode=max,ignore-error=true
 
-      - name: Start the stack and wait until every service is healthy
-        run: docker compose up -d --no-build --wait --wait-timeout 180
+      - name: Save the images (zstd)
+        run: |
+          docker save mini-ecommerce-backend mini-ecommerce-frontend | zstd -T0 -3 -o images.tar.zst
+          ls -lh images.tar.zst
+
+      # Already compressed: no second compression by the artifact
+      - name: Hand the images to the next jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: images
+          path: images.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  # Each image scanned in its own job, at the same time as the tests
+  scan:
+    # No matrix value in the name: GitHub adds it, "Scan (Trivy) (backend)",
+    # and a skipped job would show the raw expression instead
+    name: Scan (Trivy)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # The other image is still scanned: both reports are useful
+      fail-fast: false
+      matrix:
+        service: [backend, frontend]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the images of the build job
+        uses: actions/download-artifact@v8
+        with:
+          name: images
+          path: ${{ runner.temp }}/images
+
+      - name: Load the images
+        run: zstd -dc "$RUNNER_TEMP/images/images.tar.zst" | docker load
+
+      - name: Scan with Trivy (fails on a CRITICAL vulnerability that has a fix)
+        uses: ./.github/actions/trivy-scan
+        with:
+          image: mini-ecommerce-${{ matrix.service }}
+
+  # The whole stack and its 13 smoke test steps (not for the nightly scan)
+  smoke:
+    name: Smoke tests
+    needs: build
+    if: ${{ !inputs.scan-only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # #33: the file that runs the published images must stay valid
+      - name: Check docker-compose.release.yml
+        env:
+          APP_VERSION: 0.0.0
+          DB_PASSWORD: ci-password
+          DB_ROOT_PASSWORD: ci-root-password
+          JWT_SECRET: ci-jwt-secret
+          GRAFANA_ADMIN_PASSWORD: ci-grafana-password
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.release.yml config > release.yml
+          grep -q 'image: ghcr.io/nawfalrazouk7/mini-ecommerce-backend:0.0.0' release.yml
+          grep -q 'image: ghcr.io/nawfalrazouk7/mini-ecommerce-frontend:0.0.0' release.yml
+          ! grep -q 'dockerfile: backend/Dockerfile' release.yml
+
+      # Every service: the smoke tests also check the monitoring and the backups
+      - name: Start the stack
+        uses: ./.github/actions/start-stack
 
       # One step per area (scripts/ci/smoke/): a red step names what is broken.
       # They share the stack and hand tokens to each other, so they run in this order.
@@ -211,65 +222,30 @@ jobs:
         if: always()
         run: bash scripts/ci/smoke/summary.sh
 
-      - name: Show the state and logs of the containers (on failure)
+      - name: Logs of the stack (on failure)
         if: failure()
-        run: |
-          docker compose ps --all
-          docker compose logs --timestamps
-
-      - name: Stop the stack
-        if: always()
-        run: docker compose down -v
+        uses: ./.github/actions/stack-logs
 
   # #21: the main paths of the users in a real browser (Cypress), on a stack of its own,
   # at the same time as the scan and the smoke tests
   e2e:
     name: E2E tests (Cypress)
-    needs: changes
-    if: needs.changes.outputs.run == 'true' && !inputs.scan-only
+    needs: build
+    if: ${{ !inputs.scan-only }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Create the .env for Docker Compose (throwaway values)
-        run: |
-          cat > .env <<'ENV'
-          DB_PASSWORD=ci-password
-          DB_ROOT_PASSWORD=ci-root-password
-          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
-          SEED_ADMIN_PASSWORD=ci-admin-password
-          SEED_MANAGER_PASSWORD=ci-manager-password
-          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
-          ENV
-          # Also exported to the next steps: Bake reads docker-compose.yml, whose
-          # required variables (${VAR:?...}) must be set
-          cat .env >> "$GITHUB_ENV"
-
-      # Every test creates its own customer: more sign-ups and logins than the limit of
-      # #94 allows in a minute (the limit itself is checked by the smoke tests)
-      - name: Raise the rate limit of login and register for this stack
-        run: echo "AUTH_RATE_LIMIT=500" >> .env
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build the images (from the layer cache)
-        uses: docker/bake-action@v7
+      # Only what the pages use (with the database and Mailpit, which the backend
+      # needs); every test signs up its own customer, more than the limit of #94
+      # allows in a minute (the limit itself is checked by the smoke tests)
+      - name: Start the shop (Nginx, API, MySQL, Mailpit)
+        uses: ./.github/actions/start-stack
         with:
-          source: .
-          files: docker-compose.yml
-          targets: backend,frontend
-          load: true
-          set: |
-            backend.tags=mini-ecommerce-backend
-            frontend.tags=mini-ecommerce-frontend
-            backend.cache-from=type=gha,scope=backend
-            frontend.cache-from=type=gha,scope=frontend
-
-      - name: Start the stack and wait until every service is healthy
-        run: docker compose up -d --no-build --wait --wait-timeout 180
+          services: frontend
+          extra-env: AUTH_RATE_LIMIT=500
 
       # The Cypress app (about 500 MB) is downloaded once per version of the lockfile
       - name: Restore the Cypress binary
@@ -296,58 +272,26 @@ jobs:
           path: frontend/cypress/screenshots
           retention-days: 7
 
-      - name: Show the state and logs of the containers (on failure)
+      - name: Logs of the stack (on failure)
         if: failure()
-        run: |
-          docker compose ps --all
-          docker compose logs --timestamps
-
-      - name: Stop the stack
-        if: always()
-        run: docker compose down -v
+        uses: ./.github/actions/stack-logs
 
   # #114: Lighthouse on the home page and the catalog, served by Nginx as in production,
   # with minimum scores (tools/lighthouse/lighthouserc.json), at the same time as the rest
   lighthouse:
     name: Lighthouse
-    needs: changes
-    if: needs.changes.outputs.run == 'true' && !inputs.scan-only
+    needs: build
+    if: ${{ !inputs.scan-only }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Create the .env for Docker Compose (throwaway values)
-        run: |
-          cat > .env <<'ENV'
-          DB_PASSWORD=ci-password
-          DB_ROOT_PASSWORD=ci-root-password
-          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
-          SEED_ADMIN_PASSWORD=ci-admin-password
-          SEED_MANAGER_PASSWORD=ci-manager-password
-          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
-          ENV
-          cat .env >> "$GITHUB_ENV"
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build the images (from the layer cache)
-        uses: docker/bake-action@v7
+      - name: Start the shop (Nginx, API, MySQL)
+        uses: ./.github/actions/start-stack
         with:
-          source: .
-          files: docker-compose.yml
-          targets: backend,frontend
-          load: true
-          set: |
-            backend.tags=mini-ecommerce-backend
-            frontend.tags=mini-ecommerce-frontend
-            backend.cache-from=type=gha,scope=backend
-            frontend.cache-from=type=gha,scope=frontend
-
-      - name: Start the stack and wait until every service is healthy
-        run: docker compose up -d --no-build --wait --wait-timeout 180
+          services: frontend
 
       - name: Set up Lighthouse CI
         uses: ./.github/actions/setup-node-app
@@ -373,7 +317,6 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - name: Stop the stack
-        if: always()
-        run: docker compose down -v
-
+      - name: Logs of the stack (on failure)
+        if: failure()
+        uses: ./.github/actions/stack-logs
