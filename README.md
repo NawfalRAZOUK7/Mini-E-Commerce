@@ -202,6 +202,20 @@ npm run test:e2e:open          # the same in the Cypress window, test by test
 The CI runs them in the job "E2E tests (Cypress)" of the Docker workflow, with the table of the
 scenarios in the summary of the run and the screenshots of a failed test kept as an artifact.
 
+Load test (#110): [`tools/k6/shop.js`](tools/k6/shop.js) sends visitors who browse the
+catalog (up to 20 at the same time) and customers who log in and pay (2 checkouts a second),
+through Nginx, for 2 minutes. It fails if the p95 of the requests is over 500 ms, more than 1 %
+of them fail, or more than 1 % of the checks fail. On a computer, the metrics go to Prometheus
+and fill the **Load test (k6)** dashboard of Grafana (http://localhost:3001):
+
+```bash
+docker compose up -d
+docker compose --profile load run --rm k6        # K6_VUS=50 for more visitors
+```
+
+In the CI it runs only by hand (Actions > Load test > Run workflow), with the table of the
+results in the summary of the run.
+
 Same checks as the CI, to run before pushing:
 
 ```bash
@@ -230,6 +244,7 @@ pull request ─┬─► Backend    Changes → Quality │ Unit tests │ Buil
 | [Database](.github/workflows/database.yml) | Three jobs, each on its own MySQL: migrations (schema matches the entities, `down()` works, seeds idempotent) · API integration tests · backup and restore |
 | [Docker](.github/workflows/docker.yml) | The two images built once (layer cache), then in parallel on these same images: a Trivy scan per image; the whole stack with its smoke tests (13 named steps, one script each in [`scripts/ci/smoke/`](scripts/ci/smoke)); the e2e tests in a real browser (Cypress, with axe); and Lighthouse with minimum scores |
 | [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · shellcheck of every shell script · PR title in the Conventional Commits format |
+| [Load test](.github/workflows/load-test.yml) | By hand only: the stack and k6 (catalog, login, checkout), with the goals of #110 |
 | [CI](.github/workflows/ci.yml) | **CI OK**, the only check required by the branch ruleset: waits until the five workflows have finished for the commit, green only if all five are; then reports every result to GitLab |
 
 Speed (D16, D30):

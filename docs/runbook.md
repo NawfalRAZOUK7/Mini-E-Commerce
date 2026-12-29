@@ -175,6 +175,23 @@ every table has the same number of rows and runs a query on the restored data. I
 that a cut dump is refused. The Docker smoke tests check that the service made a complete
 dump of the database and a copy of the photos when the stack started.
 
+## Load test (#110)
+
+Before a release, or after a change that may slow the shop down (a query, an index):
+
+1. `docker compose up -d`, then `docker compose --profile load run --rm k6`. The test lasts
+   about 2 minutes; `K6_VUS=50 docker compose --profile load run --rm k6` sends more visitors.
+2. Open Grafana (http://localhost:3001), dashboard **Load test (k6)**: the requests per second,
+   the p95 per route and the failures, while the **Mini E-Commerce** dashboard shows the same
+   minutes from the side of the backend.
+3. The table of the results is in `tools/k6/results/summary.md` (`summary.json`: every metric).
+   An exit code 99 means a goal was missed (p95 < 500 ms, failures < 1 %, checks > 99 %).
+
+The setup signs up 8 customers and logs them in: the limit of #94 (10 a minute per IP) allows
+one run a minute. A failed setup says "wait a minute". The test puts its own product on sale
+(a huge stock, so the seeds are never sold out) and takes it off sale at the end; its orders
+stay, as test data. In the CI: Actions > Load test > Run workflow.
+
 ## Releases (#33)
 
 ### Publish a release
