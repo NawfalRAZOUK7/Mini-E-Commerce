@@ -26,7 +26,8 @@ runs:
       shell: bash
       env:
         EXTRA_ENV: ${{ inputs.extra-env }}
-      run: |
+      # GITHUB_ENV gets constants and the extra-env of our own workflows, never text of a PR
+      run: | # zizmor: ignore[github-env]
         cat > .env <<'ENV'
         DB_PASSWORD=ci-password
         DB_ROOT_PASSWORD=ci-root-password
