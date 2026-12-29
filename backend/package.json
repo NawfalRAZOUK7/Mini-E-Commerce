@@ -1,10 +1,10 @@
 {
   "name": "backend",
   "version": "0.0.1",
-  "description": "",
-  "author": "",
+  "description": "REST API of Mini E-Commerce, the shop of the university associations",
+  "author": "Nawfal RAZOUK",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": {
     "node": ">=24.9.0"
   },
