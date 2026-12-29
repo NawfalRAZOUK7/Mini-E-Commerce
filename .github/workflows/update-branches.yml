@@ -1,0 +1,65 @@
+# Up to date branches (#220): the ruleset of main requires a pull request to be up to date
+# with main before it is merged, so that two pull requests that are green alone cannot break
+# main together. A merge queue would do the same, but GitHub only offers it to repositories
+# of organisations (D44).
+#
+# After every push to main, this workflow brings up to date the open pull requests that wait
+# for their auto-merge: Dependabot is asked to rebase its own (it keeps managing them), the
+# others get main merged into their branch. Their CI runs again, and the auto-merge goes on as
+# soon as "CI OK" is green. A pull request without auto-merge is left as it is.
+#
+# Uses the secret RELEASE_GITHUB_ECOMMERCE, like release-please: GitHub starts no workflow for
+# what the GITHUB_TOKEN pushes, so the updated pull requests would never get their CI.
+
+name: Update branches
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The last push to main is the one that matters
+concurrency:
+  group: update-branches
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  update:
+    name: Bring the auto-merge pull requests up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Update the branches that are behind main
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_GITHUB_ECOMMERCE }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret RELEASE_GITHUB_ECOMMERCE is not set (docs/runbook.md, Releases)"
+            exit 1
+          fi
+          {
+            echo "### Pull requests brought up to date"
+            echo
+            echo "| Pull request | Author | Action |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # BEHIND: mergeable, but main moved since the last update of the branch
+          gh pr list --repo "$REPO" --state open --base main --limit 100 \
+            --json number,author,autoMergeRequest,mergeStateStatus \
+            --jq '.[] | select(.autoMergeRequest != null and .mergeStateStatus == "BEHIND") | [.number, .author.login] | @tsv' |
+            while IFS=$'\t' read -r number author; do
+              if [ "$author" = "app/dependabot" ]; then
+                gh pr comment "$number" --repo "$REPO" --body "@dependabot rebase"
+                action="asked Dependabot to rebase"
+              else
+                gh api -X PUT "repos/$REPO/pulls/$number/update-branch" --silent
+                action="merged main into the branch"
+              fi
+              echo "| #$number | $author | $action |" >> "$GITHUB_STEP_SUMMARY"
+              echo "#$number ($author): $action"
+            done
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo "Pull requests without auto-merge, or already up to date, are left as they are." >> "$GITHUB_STEP_SUMMARY"
