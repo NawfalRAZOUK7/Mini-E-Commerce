@@ -29,7 +29,8 @@ describe('Catalog on a real database (#109)', () => {
     const res = await http.get('/api/products').expect(200);
     const total = Number(res.headers['x-total-count']);
     expect(total).toBeGreaterThanOrEqual(10);
-    expect(res.body).toHaveLength(Math.min(total, 12));
+    // Without ?limit=, a page has 100 products at most (#86)
+    expect(res.body).toHaveLength(Math.min(total, 100));
   });
 
   it('searches by name, without caring about the case', async () => {

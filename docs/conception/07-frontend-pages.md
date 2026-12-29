@@ -14,6 +14,7 @@
 | `/forgot-password` | Ask for a link to choose a new password; the same message whatever the email (BR19, #113) | Visitors | UC5 |
 | `/reset-password#token=…` | The page of the link: choose a new password, then log in again; reads the secret and removes it from the address (BR19, #113) | Public | UC5 |
 | `/checkout` | Simulated checkout | Customer | UC6 |
+| `/favorites` | My favorites: the cards of the products I keep aside, the heart takes one off (BR21, #88). Every card has a heart for a customer; the product page also offers, out of stock, an email when it is back (#125) | Customer | |
 | `/orders` | My orders; an order of tickets shows the ticket: event and QR code to show at the entrance (BR20) | Customer | UC7 |
 | `/admin/dashboard` | Dashboard of every association: revenue, orders, average basket, customers, low stock, revenue per day (chart with a table), orders by status, best sellers, revenue per association; 7 days to 1 year (#92). `/admin` opens it | Admin | |
 | `/admin/products` | Product management | Admin | UC8 |

@@ -15,6 +15,7 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 - An **order** has 0..1 **payment** (orders placed before v0.7.0 have none, BR15).
 - A **product** has 0..n **variants** (sizes, colours), each with its own stock (BR16).
 - A **product** appears in 0..n order items; an order item names 0..1 variant.
+- A **customer** keeps 0..n **favorites** and waits for 0..n products out of stock (**stock alerts**), each product once (BR21).
 
 ## Tables
 
@@ -124,6 +125,22 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | status | ENUM('PAID','REFUNDED') | NOT NULL, default `PAID` |
 | created_at | DATETIME | NOT NULL |
 | refunded_at | DATETIME | NULL until the order is cancelled |
+
+### `favorites`
+
+| Column | Type | Constraints |
+|---|---|---|
+| user_id | INT | PK (with product_id), FK → users.id, ON DELETE CASCADE |
+| product_id | INT | PK (with user_id), FK → products.id, ON DELETE CASCADE, indexed |
+| created_at | DATETIME | NOT NULL; the list shows the last added first (BR21, #88) |
+
+### `stock_alerts`
+
+| Column | Type | Constraints |
+|---|---|---|
+| user_id | INT | PK (with product_id), FK → users.id, ON DELETE CASCADE |
+| product_id | INT | PK (with user_id), FK → products.id, ON DELETE CASCADE, indexed |
+| created_at | DATETIME | NOT NULL; the row is removed once the email is sent (BR21, #125) |
 
 ## Migrations and seeds
 

@@ -211,6 +211,9 @@ export class UsersService {
         deletedAt: new Date(),
       },
     );
+    // #88: the favorites are personal data too; the orders stay (BR17)
+    await this.users.manager.delete('Favorite', { userId: id });
+    await this.users.manager.delete('StockAlert', { userId: id }); // #125
   }
 
   findByEmail(email: string): Promise<User | null> {

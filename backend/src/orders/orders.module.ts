@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MailModule } from '../mail/mail.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { StockAlertsModule } from '../stock-alerts/stock-alerts.module';
 import { UsersModule } from '../users/users.module';
 import { Order } from './order.entity';
 import { OrdersController } from './orders.controller';
@@ -13,6 +14,7 @@ import { OrdersService } from './orders.service';
     UsersModule,
     PaymentsModule,
     MailModule,
+    StockAlertsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

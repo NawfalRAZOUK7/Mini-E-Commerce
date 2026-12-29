@@ -12,6 +12,7 @@ import { MailService } from '../mail/mail.service';
 import { orderReadyMail } from '../mail/order-ready.mail';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { Payment, PaymentStatus } from '../payments/payment.entity';
+import { StockAlertsService } from '../stock-alerts/stock-alerts.service';
 import { ProductVariant } from '../products/product-variant.entity';
 import { Product, ProductType } from '../products/product.entity';
 import { isPastEvent } from '../products/products.service';
@@ -80,6 +81,7 @@ export class OrdersService {
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     private readonly payments: PaymentGateway,
     private readonly mail: MailService,
+    private readonly stockAlerts: StockAlertsService,
   ) {}
 
   private readonly logger = new Logger(OrdersService.name);
@@ -293,8 +295,11 @@ export class OrdersService {
    * BR14: a customer cancels their own order while it is still CONFIRMED.
    * The stock comes back. Someone else's order is "not found" (no information leak).
    */
-  cancelByCustomer(userId: number, orderId: number): Promise<OrderResponse> {
-    return this.dataSource.transaction(async (manager) => {
+  async cancelByCustomer(
+    userId: number,
+    orderId: number,
+  ): Promise<OrderResponse> {
+    const cancelled = await this.dataSource.transaction(async (manager) => {
       const order = await this.lockOrder(manager, orderId);
       if (order.userId !== userId) {
         throw new NotFoundException(`Order ${orderId} not found`);
@@ -306,6 +311,15 @@ export class OrdersService {
       }
       return this.applyStatus(manager, order, OrderStatus.CANCELLED);
     });
+    this.stockCameBack(cancelled);
+    return cancelled;
+  }
+
+  /** #125: the stock of a cancelled order is back: tell who waited for it. */
+  private stockCameBack(order: OrderResponse): void {
+    void this.stockAlerts.notifyBackInStock(
+      order.items.map((item) => item.productId),
+    );
   }
 
   /**
@@ -338,6 +352,7 @@ export class OrdersService {
     if (status === OrderStatus.READY) {
       void this.notifyReady(orderId);
     }
+    if (status === OrderStatus.CANCELLED) this.stockCameBack(updated);
     return updated;
   }
 

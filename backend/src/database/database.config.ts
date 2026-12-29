@@ -2,11 +2,13 @@ import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import { Association } from '../associations/association.entity';
 import { Category } from '../categories/category.entity';
+import { Favorite } from '../favorites/favorite.entity';
 import { OrderItem } from '../orders/order-item.entity';
 import { Order } from '../orders/order.entity';
 import { Payment } from '../payments/payment.entity';
 import { ProductVariant } from '../products/product-variant.entity';
 import { Product } from '../products/product.entity';
+import { StockAlert } from '../stock-alerts/stock-alert.entity';
 import { User } from '../users/user.entity';
 
 /** Reads one setting. Nest passes ConfigService; the CLI and seeds use process.env. */
@@ -37,6 +39,8 @@ export const ENTITIES: NonNullable<DataSourceOptions['entities']> = [
   Order,
   OrderItem,
   Payment,
+  Favorite,
+  StockAlert,
 ];
 
 export function buildDataSourceOptions(

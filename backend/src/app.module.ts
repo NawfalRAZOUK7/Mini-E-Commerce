@@ -13,8 +13,10 @@ import { rateLimitOptions } from './auth/rate-limit';
 import { buildDataSourceOptions } from './database/database.config';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { OrdersModule } from './orders/orders.module';
+import { FavoritesModule } from './favorites/favorites.module';
 import { ProductsModule } from './products/products.module';
 import { StatsModule } from './stats/stats.module';
+import { StockAlertsModule } from './stock-alerts/stock-alerts.module';
 import { UsersModule } from './users/users.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -45,6 +47,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     OrdersModule,
     AccountModule,
     StatsModule,
+    FavoritesModule,
+    StockAlertsModule,
     MonitoringModule,
 
     // Distributed tracing, auto-correlated logs, request/job metrics, error

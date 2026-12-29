@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
@@ -78,6 +79,9 @@ function lastQuery() {
 }
 
 describe('CatalogView', () => {
+  // #88: the cards have the heart of the favorites, which reads a store
+  beforeEach(() => setActivePinia(createPinia()))
+
   beforeEach(async () => {
     await router.replace('/')
     fetchCatalogMock.mockReset().mockResolvedValue({ items: products, total: 2 })

@@ -62,7 +62,8 @@ export function corsOptions(
     .filter(Boolean);
   return {
     origin: origins,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    // PUT: favorites and stock alerts (#88, #125)
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type', 'Accept'],
     exposedHeaders: ['X-Total-Count', 'Retry-After', 'Content-Disposition'],
     maxAge: 600,

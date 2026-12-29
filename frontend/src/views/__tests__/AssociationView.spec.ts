@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { fetchAssociation } from '@/api/associations'
@@ -45,6 +46,9 @@ function mountView(slug = 'bds-anglet') {
 }
 
 describe('AssociationView (#121)', () => {
+  // #88: the cards have the heart of the favorites, which reads a store
+  beforeEach(() => setActivePinia(createPinia()))
+
   beforeEach(async () => {
     await router.replace('/')
     vi.mocked(fetchAssociation).mockReset().mockResolvedValue(bds)
