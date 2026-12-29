@@ -1,6 +1,6 @@
 # Docker (#156): each image built (layer cache) and scanned with Trivy in its own job,
-# while other jobs start the whole stack and run the smoke tests and the e2e tests
-# (Cypress, #21), all in parallel.
+# while other jobs start the whole stack and run the smoke tests, the e2e tests
+# (Cypress, #21, with axe) and Lighthouse (#114), all in parallel.
 # Runs on its own on every PR and push to main, without waiting for the other
 # workflows; "CI OK" (ci.yml) waits for its result.
 # Also called by nightly.yml every night, scan only (scan-only: true).
@@ -54,6 +54,7 @@ jobs:
               - 'scripts/ci/smoke/**'
               - 'scripts/ci/trivy-report.sh'
               - '.github/actions/trivy-scan/**'
+              - 'tools/lighthouse/**'
               - '.github/workflows/docker.yml'
 
   # Each image built and scanned in its own job, at the same time as the smoke tests
@@ -304,3 +305,75 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
+
+  # #114: Lighthouse on the home page and the catalog, served by Nginx as in production,
+  # with minimum scores (tools/lighthouse/lighthouserc.json), at the same time as the rest
+  lighthouse:
+    name: Lighthouse
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && !inputs.scan-only
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create the .env for Docker Compose (throwaway values)
+        run: |
+          cat > .env <<'ENV'
+          DB_PASSWORD=ci-password
+          DB_ROOT_PASSWORD=ci-root-password
+          JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
+          SEED_ADMIN_PASSWORD=ci-admin-password
+          SEED_MANAGER_PASSWORD=ci-manager-password
+          GRAFANA_ADMIN_PASSWORD=ci-grafana-password
+          ENV
+          cat .env >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the images (from the layer cache)
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: backend,frontend
+          load: true
+          set: |
+            backend.tags=mini-ecommerce-backend
+            frontend.tags=mini-ecommerce-frontend
+            backend.cache-from=type=gha,scope=backend
+            frontend.cache-from=type=gha,scope=frontend
+
+      - name: Start the stack and wait until every service is healthy
+        run: docker compose up -d --no-build --wait --wait-timeout 180
+
+      - name: Set up Lighthouse CI
+        uses: ./.github/actions/setup-node-app
+        with:
+          directory: tools/lighthouse
+
+      # 3 runs per page, the median is checked; Chrome is already on the runner
+      - name: Lighthouse on / and /catalogue (minimum scores)
+        working-directory: tools/lighthouse
+        run: npm run lighthouse
+
+      - name: Table of the scores in the summary
+        if: always()
+        working-directory: tools/lighthouse
+        run: node summary.mjs || true
+
+      - name: Keep the Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-reports
+          path: tools/lighthouse/.lighthouseci/reports
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+

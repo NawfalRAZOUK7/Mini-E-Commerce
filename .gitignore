@@ -27,3 +27,6 @@ Thumbs.db
 # Test reports written by the CI (scripts/ci/test-summary.mjs)
 test-results.json
 e2e-results.json
+
+# Lighthouse CI (#114): reports of a local run
+.lighthouseci/

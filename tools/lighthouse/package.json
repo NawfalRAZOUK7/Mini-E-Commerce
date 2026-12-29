@@ -1,0 +1,11 @@
+{
+  "name": "mini-ecommerce-lighthouse",
+  "private": true,
+  "description": "Lighthouse CI of the shop (#114): scores of the home page and the catalog",
+  "scripts": {
+    "lighthouse": "lhci autorun --config=lighthouserc.json"
+  },
+  "devDependencies": {
+    "@lhci/cli": "^0.18.0"
+  }
+}
