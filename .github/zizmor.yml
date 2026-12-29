@@ -1,0 +1,8 @@
+# zizmor (#222), the security lint of the workflows and the composite actions.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # Actions are pinned to a major version and kept up to date by Dependabot (D45);
+        # pinning them to a commit SHA comes with the OpenSSF Scorecard ticket (#229)
+        "*": ref-pin

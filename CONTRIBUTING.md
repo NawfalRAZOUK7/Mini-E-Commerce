@@ -69,7 +69,12 @@ it with the change. Never edit a migration that was already released.
 Push the branch and open a pull request with the
 [template](.github/pull_request_template.md): what changes and why, `Closes #<issue>`, and how it
 was tested. Its title follows the same format as a commit (`feat(orders): pickup QR code`); the
-Audit workflow checks it.
+Audit workflow checks it. Labels are added by themselves: what the pull request touches
+(`backend`, `frontend`, `ci`…) and its size (`size/XS` to `size/XL`); a large one is easier to
+review when split.
+
+A change to a workflow or a composite action is checked by actionlint and zizmor (Audit); run
+them before pushing if you can: `actionlint` and `zizmor .github`.
 
 Update the documentation in the same pull request when needed: README, runbook,
 `docs/conception/09-decisions.md` for a technical decision, `docs/roadmap.md`.

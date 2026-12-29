@@ -257,8 +257,9 @@ pull request ─┬─► Backend    Changes → Quality │ Unit tests │ Buil
 | [Frontend](.github/workflows/frontend.yml) | Lint, formatting and type-check · unit tests (Vitest) · build |
 | [Database](.github/workflows/database.yml) | Three jobs, each on its own MySQL: migrations (schema matches the entities, `down()` works, seeds idempotent) · API integration tests · backup and restore |
 | [Docker](.github/workflows/docker.yml) | The two images built once (layer cache), then in parallel on these same images: a Trivy scan per image; the whole stack with its smoke tests (13 named steps, one script each in [`scripts/ci/smoke/`](scripts/ci/smoke)); the e2e tests in a real browser (Cypress, with axe); and Lighthouse with minimum scores |
-| [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · shellcheck of every shell script · PR title in the Conventional Commits format |
+| [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · shellcheck of every shell script · PR title in the Conventional Commits format · actionlint and zizmor on the workflows and actions, when one changes |
 | [Load test](.github/workflows/load-test.yml) | By hand only: the stack and k6 (catalog, login, checkout), with the goals of #110 |
+| [PR labels](.github/workflows/pr-labels.yml) | Labels each pull request from the folders it changes (`backend`, `frontend`, `ci`, `docs`…, [`labeler.yml`](.github/labeler.yml)) and its size (`size/XS` to `size/XL`) |
 | [Update branches](.github/workflows/update-branches.yml) | After each push to `main`: brings up to date the pull requests that wait for their auto-merge, since the ruleset requires an up to date branch (D44) |
 | [CI](.github/workflows/ci.yml) | **CI OK**, the only check required by the branch ruleset: waits until the five workflows have finished for the commit, green only if all five are; then reports every result to GitLab |
 
