@@ -43,16 +43,13 @@
 
 ### Tests
 
-* accessibility checks (axe) and Lighthouse CI ([327bc5e](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/327bc5ebfe5651eee6bf3795b2202dd29fc43fc1))
 * **e2e:** axe on the main pages of each role, light and dark ([c0e0fec](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/c0e0fec252e90ed29cee7d774b1e0028d2f1f1ed))
 * **e2e:** cy.checkA11y with axe-core, WCAG 2.1 AA ([230c159](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/230c159e5253d688dd877d186b422845f6d870ad))
 * k6 load test of the catalog, the login and the checkout ([ad7a8ee](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/ad7a8ee73abcd008181b8916c10b89cc38b0f58c))
-* load test with k6, results in Grafana ([2f5f16a](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/2f5f16ad9d95ace6f3e026a9a827a5381fb3af75))
 
 
 ### CI/CD
 
-* build the images once, one action to start the stack ([861dd09](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/861dd091c61ed2f0747b2df672313ca322da0c84))
 * build the images once, scan and test these same images ([4169fd0](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/4169fd09ad74a5b6a7b4b0509f38f4c94898958d))
 * Dependabot merge commits without the title of the PR in their body ([20eab7b](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/20eab7ba6ca8d6759daaea8d94c4f7bbccd1adf4))
 * docker-compose.ci.yml, the database of the CI in memory ([4b2b145](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/4b2b1451d566754286a804644e4185b5f977cc04))
@@ -60,14 +57,11 @@
 * Load test workflow, by hand ([d522b80](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/d522b80e773b76c2752892c239a51e815f3361b4))
 * Release Please workflow, the release starts Release images ([e3adac7](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/e3adac74d4aac844ea627369571d2d916cf93b95))
 * **release:** release-please keeps the version of CITATION.cff up to date ([fa1ed06](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/fa1ed06dc824d4e33df8f86c6ebd69aac3511740))
-* releases with release-please ([638ae05](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/638ae05d648c5196015d8377ba1284a93f33d592))
 * start-stack and stack-logs actions ([7befe70](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/7befe70679d0b22919dc19a9266fff26f4ed7a79))
 
 
 ### Build and dependencies
 
 * **deps:** bump grafana/grafana ([23d0406](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/23d0406056c245c890387e5bbd7dfd0f709f8894))
-* **deps:** bump grafana/grafana from 13.4.0 to 13.4.1 in the minor-and-patch group ([0f47012](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/0f4701230340aed58a84cc407d9666c33886d698))
-* **deps:** bump the minor-and-patch group in /backend with 10 updates ([cd4c221](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/cd4c221d949c91543df22298bdc8cdfedd2a64aa))
 * **deps:** bump the minor-and-patch group in /backend with 10 updates ([2cbef53](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/2cbef5319acda3b4828a8429e84b97568dafa978))
 * release-please config, one version for the repository, next one 1.0.0 ([a0c4d2f](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/a0c4d2f194b1fdf08557f4eadbcca441641c6069))
