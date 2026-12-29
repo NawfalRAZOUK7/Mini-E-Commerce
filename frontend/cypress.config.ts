@@ -17,7 +17,9 @@ function writeSummary(results: RunResults): void {
     )
     return
   }
-  const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').slice(0, 200)
+  // A Markdown table cell: the backslashes first, then the pipes, on one line
+  const cell = (text: string) =>
+    text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, ' ').slice(0, 200)
   const lines = [
     `### ${results.totalFailed === 0 ? '✅' : '❌'} E2E tests (Cypress)`,
     '',

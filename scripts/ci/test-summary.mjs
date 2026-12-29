@@ -64,7 +64,8 @@ if (!existsSync(resultsFile)) {
           .split('\n')
           .map((l) => l.trim())
           .find((l) => l && !l.startsWith('●')) ?? '';
-      const cell = (text) => text.replace(/\|/g, '\\|').slice(0, 200);
+      // A Markdown table cell: the backslashes first, then the pipes
+      const cell = (text) => text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').slice(0, 200);
       out(`| \`${f.file}\` | ${cell(f.name)} | ${cell(error)} |`);
     }
     out();
