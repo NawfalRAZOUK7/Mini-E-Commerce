@@ -192,19 +192,29 @@ one run a minute. A failed setup says "wait a minute". The test puts its own pro
 (a huge stock, so the seeds are never sold out) and takes it off sale at the end; its orders
 stay, as test data. In the CI: Actions > Load test > Run workflow.
 
-## Releases (#33)
+## Releases (#33, #115)
 
 ### Publish a release
 
+Releases are made by release-please (`release-please.yml`): after every merge into `main`, it
+updates one pull request **chore(main): release X.Y.Z**. It holds the next version, chosen from
+the commits since the last release (`feat` raises the minor version, `fix` the patch version, a
+`!` or a `BREAKING CHANGE` footer the major version), and the new entry of `CHANGELOG.md`.
+
 1. Check that `main` is green and that the milestone has no open issue left.
-2. Create the release on GitHub, from `main`, with a new tag `vMAJOR.MINOR.PATCH`:
+2. Read the release pull request (`gh pr list --label "autorelease: pending"`): the version and
+   the changelog. Its CI runs like on any pull request.
+3. Merge it once `CI OK` is green:
 
    ```bash
-   gh release create v0.8.0 --target main --title "v0.8.0" --generate-notes
+   gh pr merge <number> --merge --delete-branch
    ```
 
-3. The workflow "Release images" starts by itself. It builds both images from the tag, refuses to
-   publish fixable CRITICAL vulnerabilities (Trivy), then pushes them to GitHub Container Registry:
+   release-please then creates the tag `vX.Y.Z` and the GitHub release, with the changelog as
+   notes (run "Release Please" on `main`).
+4. The release starts the workflow "Release images". It builds both images from the tag, refuses
+   to publish fixable CRITICAL vulnerabilities (Trivy), then pushes them to GitHub Container
+   Registry:
 
    | Image | Tags |
    |---|---|
@@ -213,8 +223,24 @@ stay, as test data. In the CI: Actions > Load test > Run workflow.
 
    A pre-release never moves `latest`. Follow it with `gh run watch`.
 
-4. The first time only: the packages are private when GitHub creates them. To let anyone pull
+5. The first time only: the packages are private when GitHub creates them. To let anyone pull
    them, open each package (profile, "Packages"), "Package settings", "Change visibility": Public.
+
+To choose the version by hand (e.g. the first `1.0.0`), set `"release-as": "1.0.0"` for `"."` in
+`release-please-config.json`, and remove it after the release; otherwise every next release
+would ask for the same version.
+
+### The token of release-please
+
+The release pull request and the release must start workflows (the CI, then "Release images").
+GitHub does not start any for what the `GITHUB_TOKEN` creates, so release-please uses the secret
+`RELEASE_GITHUB_ECOMMERCE`: a fine-grained personal access token.
+
+1. GitHub, Settings > Developer settings > Personal access tokens > Fine-grained tokens >
+   Generate new token. Repository access: only `Mini-E-Commerce`. Permissions: Contents, Issues
+   and Pull requests, all "Read and write". An expiration date (e.g. 90 days).
+2. Save it without showing it: `gh secret set RELEASE_GITHUB_ECOMMERCE` and paste it at the prompt.
+3. When it expires, the run "Release Please" fails with a 401: create a new one the same way.
 
 If the run failed for a temporary reason, publish the same tag again:
 `gh workflow run release.yml -f tag=v0.8.0`.

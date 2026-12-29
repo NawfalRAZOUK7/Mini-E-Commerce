@@ -273,6 +273,10 @@ Other automation:
 - **Security** ([`security.yml`](.github/workflows/security.yml)): CodeQL analysis of the code and the workflows.
 - **Nightly** ([`nightly.yml`](.github/workflows/nightly.yml)): every night the Docker images are rebuilt and
   scanned again with Trivy, so a vulnerability published after the last merge is still found.
+- **Release Please** ([`release-please.yml`](.github/workflows/release-please.yml), #115): on every
+  push to `main`, one pull request "chore(main): release X.Y.Z" is kept up to date with the next
+  version (from the Conventional Commits) and the [`CHANGELOG.md`](CHANGELOG.md). Merging it creates the
+  tag and the GitHub release ([runbook](docs/runbook.md#releases-33-115)).
 - **Release images** ([`release.yml`](.github/workflows/release.yml)), the CD: when a GitHub release
   is published, the backend and frontend images are built from its tag, scanned with Trivy and pushed
   to GitHub Container Registry (`ghcr.io/nawfalrazouk7/mini-ecommerce-backend:0.8.0`, also `0.8` and
