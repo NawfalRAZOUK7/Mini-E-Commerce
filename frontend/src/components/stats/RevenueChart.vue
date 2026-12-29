@@ -134,6 +134,7 @@ function barPath(b: { x: number; top: number; width: number; height: number }): 
               :width="slot"
               :height="plotH"
               class="chart__hit"
+              role="img"
               tabindex="0"
               :aria-label="`${label(b.date)} : ${formatPrice(b.revenue)}, ${b.orders} commande(s)`"
               @mouseenter="active = i"

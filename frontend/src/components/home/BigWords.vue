@@ -1,7 +1,17 @@
 <template>
-  <section class="words" aria-hidden="true">
-    <div class="words__line words__line--outline">ASSOS · CAMPUS · ASSOS · CAMPUS · ASSOS</div>
-    <div class="words__line words__line--solid">CRÉATIF · DYNAMIQUE · CRÉATIF · DYNAMIQUE</div>
+  <!--
+    Decorative: the words are drawn by CSS (content: attr()), not text of the page,
+    so screen readers and the contrast checks (WCAG 1.4.3, incidental text, #114) skip them
+  -->
+  <section class="words" aria-hidden="true" data-decorative>
+    <div
+      class="words__line words__line--outline"
+      data-text="ASSOS · CAMPUS · ASSOS · CAMPUS · ASSOS"
+    />
+    <div
+      class="words__line words__line--solid"
+      data-text="CRÉATIF · DYNAMIQUE · CRÉATIF · DYNAMIQUE"
+    />
   </section>
 </template>
 
@@ -20,6 +30,10 @@
 
 .words__line {
   width: max-content;
+}
+
+.words__line::before {
+  content: attr(data-text);
 }
 
 .words__line--outline {

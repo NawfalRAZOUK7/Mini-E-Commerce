@@ -53,6 +53,24 @@ updates:
         applies-to: security-updates
         patterns: ['*']
 
+  # #114: Lighthouse CI, a tool of the CI only
+  - package-ecosystem: npm
+    directory: /tools/lighthouse
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
   # Base images of the Dockerfiles (node, nginx)
   - package-ecosystem: docker
     directories: [/backend, /frontend]
