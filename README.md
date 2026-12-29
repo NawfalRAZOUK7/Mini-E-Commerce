@@ -259,6 +259,7 @@ pull request ─┬─► Backend    Changes → Quality │ Unit tests │ Buil
 | [Docker](.github/workflows/docker.yml) | The two images built once (layer cache), then in parallel on these same images: a Trivy scan per image; the whole stack with its smoke tests (13 named steps, one script each in [`scripts/ci/smoke/`](scripts/ci/smoke)); the e2e tests in a real browser (Cypress, with axe); and Lighthouse with minimum scores |
 | [Audit](.github/workflows/audit.yml) | `npm audit` of the production dependencies · Dependency Review (no new dependency with a HIGH or CRITICAL vulnerability) · gitleaks on the whole history · shellcheck of every shell script · PR title in the Conventional Commits format |
 | [Load test](.github/workflows/load-test.yml) | By hand only: the stack and k6 (catalog, login, checkout), with the goals of #110 |
+| [Update branches](.github/workflows/update-branches.yml) | After each push to `main`: brings up to date the pull requests that wait for their auto-merge, since the ruleset requires an up to date branch (D44) |
 | [CI](.github/workflows/ci.yml) | **CI OK**, the only check required by the branch ruleset: waits until the five workflows have finished for the commit, green only if all five are; then reports every result to GitLab |
 
 Speed (D16, D30):
@@ -267,7 +268,8 @@ Speed (D16, D30):
   a frontend-only PR does not build the backend, a docs-only PR builds nothing;
 - a new push cancels the runs of the same branch that became useless;
 - npm packages and Docker layers are cached between runs;
-- pull requests are merged with GitHub auto-merge, as soon as `CI OK` is green.
+- pull requests are merged with GitHub auto-merge, as soon as `CI OK` is green on a branch up to
+  date with `main`; "Update branches" updates them after each merge (D44).
 
 What failed, without reading the logs: the summary of each run (its first page) shows
 - the tests of the backend, the frontend and the API integration tests: totals, failed tests with their error, every test file, and the backend coverage per folder;

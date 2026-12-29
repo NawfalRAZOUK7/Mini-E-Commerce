@@ -85,6 +85,11 @@ pull request, otherwise release-please lists it in the changelog next to the com
 gh pr merge --auto --merge --delete-branch --body "Merged with its commits, listed one by one in the changelog"
 ```
 
+The branch must also be up to date with `main`: two pull requests that are green alone could
+break `main` together. You do not have to update it yourself: after each push to `main`, the
+workflow "Update branches" merges `main` into the open pull requests that wait for their
+auto-merge (it asks Dependabot to rebase its own), and their CI runs again (D44).
+
 ## Security and secrets
 
 - Never put a password, a token or real customer data in the code, the tests, an issue or a

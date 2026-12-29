@@ -330,15 +330,17 @@ would ask for the same version.
 
 ### The token of release-please
 
-The release pull request and the release must start workflows (the CI, then "Release images").
-GitHub does not start any for what the `GITHUB_TOKEN` creates, so release-please uses the secret
+The release pull request and the release must start workflows (the CI, then "Release images"),
+and so must the pull requests that "Update branches" brings up to date (D44). GitHub does not
+start any for what the `GITHUB_TOKEN` creates, so both workflows use the secret
 `RELEASE_GITHUB_ECOMMERCE`: a fine-grained personal access token.
 
 1. GitHub, Settings > Developer settings > Personal access tokens > Fine-grained tokens >
    Generate new token. Repository access: only `Mini-E-Commerce`. Permissions: Contents, Issues
    and Pull requests, all "Read and write". An expiration date (e.g. 90 days).
 2. Save it without showing it: `gh secret set RELEASE_GITHUB_ECOMMERCE` and paste it at the prompt.
-3. When it expires, the run "Release Please" fails with a 401: create a new one the same way.
+3. When it expires, the runs "Release Please" and "Update branches" fail with a 401: create a
+   new one the same way.
 
 If the run failed for a temporary reason, publish the same tag again:
 `gh workflow run release.yml -f tag=v1.0.0`.
