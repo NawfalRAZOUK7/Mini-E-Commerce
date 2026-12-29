@@ -26,7 +26,7 @@ reaches a real inbox. The user stories and the business rules are in
 | Part | Technology |
 |---|---|
 | Frontend | Vue 3, TypeScript, Pinia, Vite; served by Nginx |
-| Backend | NestJS 12, TypeScript, TypeORM, JWT; Node 24 |
+| Backend | NestJS 12, TypeScript, TypeORM, JWT; Node 26 |
 | Database | MySQL 8.4 LTS, migrations and seeds in `db/` |
 | Tests | Jest and supertest (backend), Vitest (frontend), Cypress and axe (e2e), Lighthouse CI, k6 (load) |
 | Run | Docker Compose: frontend, backend, db, backup, Prometheus, Grafana, Mailpit |
