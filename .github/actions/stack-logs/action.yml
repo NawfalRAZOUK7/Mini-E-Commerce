@@ -1,0 +1,13 @@
+# What the containers said, for a job that failed (#191). Nothing to stop after:
+# the runner and its containers are thrown away at the end of the job.
+name: Logs of the stack
+description: State and logs of every container of docker compose
+
+runs:
+  using: composite
+  steps:
+    - name: State and logs of the containers
+      shell: bash
+      run: |
+        docker compose ps --all
+        docker compose logs --timestamps

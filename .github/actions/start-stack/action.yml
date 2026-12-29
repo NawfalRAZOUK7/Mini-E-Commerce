@@ -1,0 +1,51 @@
+# The stack of docker-compose.yml started in a CI job (#191), from the images built
+# once by the "Build images" job of docker.yml (artifact "images"), never built again.
+# Used by the smoke tests, the e2e tests and Lighthouse (after actions/checkout).
+name: Start the stack
+description: Throwaway .env, the images of the build job, then docker compose up --wait
+
+inputs:
+  services:
+    description: Services to start with what they depend on (empty = all of them)
+    required: false
+    default: ''
+  extra-env:
+    description: More lines for the .env of this job (KEY=value)
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Create the .env (throwaway values)
+      shell: bash
+      env:
+        EXTRA_ENV: ${{ inputs.extra-env }}
+      run: |
+        cat > .env <<'ENV'
+        DB_PASSWORD=ci-password
+        DB_ROOT_PASSWORD=ci-root-password
+        JWT_SECRET=ci-jwt-secret-only-valid-in-this-job
+        SEED_ADMIN_PASSWORD=ci-admin-password
+        SEED_MANAGER_PASSWORD=ci-manager-password
+        GRAFANA_ADMIN_PASSWORD=ci-grafana-password
+        ENV
+        if [ -n "$EXTRA_ENV" ]; then printf '%s\n' "$EXTRA_ENV" >> .env; fi
+        # Every later docker compose of the job (smoke scripts too) adds the CI file
+        echo "COMPOSE_FILE=$GITHUB_WORKSPACE/docker-compose.yml:$GITHUB_WORKSPACE/docker-compose.ci.yml" >> "$GITHUB_ENV"
+
+    - name: Download the images of the build job
+      uses: actions/download-artifact@v8
+      with:
+        name: images
+        path: ${{ runner.temp }}/images
+
+    - name: Load the images
+      shell: bash
+      run: zstd -dc "$RUNNER_TEMP/images/images.tar.zst" | docker load
+
+    - name: Start the stack and wait until its services are healthy
+      shell: bash
+      env:
+        SERVICES: ${{ inputs.services }}
+      run: docker compose up -d --no-build --wait --wait-timeout 180 $SERVICES
