@@ -1,0 +1,28 @@
+%% CI/CD: from a pull request to the images of a release
+flowchart LR
+    classDef step fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef gate fill:#2e7d32,stroke:#1b5e20,color:#fff
+    classDef out fill:#85bbf0,stroke:#5d82a8,color:#000
+
+    PR["Pull request<br/>(or Dependabot,<br/>every Monday)"]:::step
+    subgraph WF["Workflows, in parallel, only what changed"]
+        BEW["Backend<br/>lint, unit tests, build"]:::step
+        FEW["Frontend<br/>lint, types, unit tests, build"]:::step
+        DBW["Database<br/>migrations, seeds, integration<br/>tests, backup and restore"]:::step
+        DOW["Docker<br/>build once, then Trivy, smoke,<br/>e2e Cypress, Lighthouse"]:::step
+        AUW["Audit<br/>npm audit, dependency review,<br/>gitleaks, shellcheck, PR title"]:::step
+        SEW["Security<br/>CodeQL"]:::step
+    end
+    OK{{"CI OK"}}:::gate
+    MAIN["Merge into main"]:::step
+    GL["GitLab<br/>mirror and status"]:::out
+    RP["Release Please<br/>release pull request"]:::step
+    REL["GitHub release<br/>vX.Y.Z"]:::step
+    IMG["Release images<br/>build, Trivy, push to GHCR"]:::out
+    NIGHT["Nightly, every night<br/>images of main<br/>scanned again"]:::out
+
+    PR --> WF --> OK --> MAIN
+    OK --> GL
+    MAIN --> GL
+    MAIN --> RP
+    RP -->|"merged"| REL --> IMG
