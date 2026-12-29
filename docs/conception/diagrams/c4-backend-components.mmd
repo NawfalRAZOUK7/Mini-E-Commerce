@@ -1,0 +1,44 @@
+%% C4, level 3: the components (NestJS modules) of the backend
+flowchart TB
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef external fill:#8a8a8a,stroke:#6b6b6b,color:#fff
+
+    F["<b>Frontend</b><br/><i>[Container]</i>"]:::container
+
+    subgraph BE["Backend API (NestJS)"]
+        GU["<b>Guards</b><br/>JWT and ended sessions, roles,<br/>association of a manager, rate limit"]:::component
+        subgraph MOD["Feature modules"]
+            AUTH["<b>Auth</b><br/>register, login,<br/>forgotten password"]:::component
+            ACC["<b>Account</b><br/>profile, password,<br/>GDPR export and delete"]:::component
+            USR["<b>Users</b><br/>roles (admin)"]:::component
+            ASSO["<b>Associations</b><br/>public pages, admin"]:::component
+            CAT["<b>Categories</b>"]:::component
+            PROD["<b>Products</b><br/>variants, tickets, photos"]:::component
+            ORD["<b>Orders</b><br/>checkout transaction, statuses,<br/>pickup code, invoice PDF, CSV"]:::component
+            PAY["<b>Payments</b><br/>simulated gateway"]:::component
+            STATS["<b>Stats</b><br/>dashboards"]:::component
+            FAV["<b>Favorites</b>"]:::component
+            SA["<b>Stock alerts</b><br/>back in stock"]:::component
+        end
+        MAILM["<b>Mail</b><br/>never blocks an action"]:::component
+        REPO["<b>Repositories</b><br/>TypeORM entities,<br/>transactions"]:::component
+        MON["<b>Monitoring</b><br/>/api/health, /api/metrics,<br/>request logs"]:::component
+    end
+
+    DB[("<b>MySQL</b><br/><i>[Container]</i>")]:::container
+    SMTP["<b>Mailpit / SMTP</b><br/><i>[External]</i>"]:::external
+    PROM["<b>Prometheus</b><br/><i>[Container]</i>"]:::container
+
+    F -->|"REST /api [JSON, JWT]"| GU
+    GU --> MOD
+    ORD --> PAY
+    ORD --> MAILM
+    AUTH --> MAILM
+    PROD -->|"stock back"| SA
+    ORD -->|"cancel gives stock back"| SA
+    SA --> MAILM
+    MOD --> REPO
+    REPO -->|"SQL"| DB
+    MAILM -->|"[SMTP]"| SMTP
+    PROM -->|"scrapes"| MON

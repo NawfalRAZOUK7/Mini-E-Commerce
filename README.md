@@ -1,21 +1,49 @@
 # Mini E-Commerce
 
 [![CI](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/actions/workflows/ci.yml/badge.svg)](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/NawfalRAZOUK7/Mini-E-Commerce)](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/releases)
 
-E-commerce app for university associations (DevOps project, UPPA).
+Online shop of the university associations of a campus (DevOps project, M1, UPPA): each
+association sells its products and tickets, students order and pay online (simulated payment),
+then pick up their order on the campus with a code.
+
+## Features
+
+| Role | Can |
+|---|---|
+| **Visitor** | Browse the catalog (search, sort, filters by association and category, pages), the products with their sizes and colours, the event tickets, the pages of the associations; fill a cart kept in the browser; register |
+| **Customer** | Everything above, plus: pay with a test card, one order per association; follow the orders (confirmed, ready, picked up), cancel one before it is ready, download its invoice (PDF); show the pickup code or the ticket (QR code); favorites; an email when a product is back in stock; profile and password; forgotten password by email; download my data, delete my account (GDPR) |
+| **Association manager** | The products of **their** association: create, edit, photo, variants with their own stock, tickets, remove and bring back; its orders: prepare, hand over with the pickup code, CSV export; the dashboard of the association (revenue, orders, best sellers, low stock) |
+| **Administrator** | Every product and order; the associations; the users and their roles; the dashboard of the platform |
+
+The emails (order ready, forgotten password, back in stock) are caught by Mailpit: nothing
+reaches a real inbox. The user stories and the business rules are in
+[docs/conception](docs/conception/README.md).
 
 ## Stack
-- Backend: NestJS
-- Frontend: Vue.js
-- Database: MySQL
-- Docker / Docker Compose
+
+| Part | Technology |
+|---|---|
+| Frontend | Vue 3, TypeScript, Pinia, Vite; served by Nginx |
+| Backend | NestJS 12, TypeScript, TypeORM, JWT; Node 24 |
+| Database | MySQL 8.4 LTS, migrations and seeds in `db/` |
+| Tests | Jest and supertest (backend), Vitest (frontend), Cypress and axe (e2e), Lighthouse CI, k6 (load) |
+| Run | Docker Compose: frontend, backend, db, backup, Prometheus, Grafana, Mailpit |
+| CI/CD | GitHub Actions, Trivy, CodeQL, gitleaks, Dependabot, release-please, GitHub Container Registry; mirror on GitLab |
+
+Architecture (C4 diagrams, roles, CI/CD, monitoring): [docs/conception/08-architecture.md](docs/conception/08-architecture.md).
 
 ## Structure
-- `frontend/` Vue.js app
-- `backend/` NestJS API
-- `db/` migrations and seeds
-- `docker/` Docker configuration
-- `docs/` documentation ([roadmap](docs/roadmap.md), [conception](docs/conception/README.md))
+
+| Folder | Content |
+|---|---|
+| `frontend/` | Vue app, its unit tests and the Cypress e2e tests |
+| `backend/` | NestJS API, its unit and integration tests |
+| `db/` | Migrations and seeds |
+| `docker/` | Nginx, Prometheus (with its alerts), Grafana (dashboards), backup scripts |
+| `scripts/ci/` | Smoke tests and scripts of the CI |
+| `tools/` | Lighthouse CI and the k6 load test |
+| `docs/` | [Documentation](docs/README.md): conception, runbook, roadmap |
 
 ## Getting started
 
@@ -44,6 +72,9 @@ up with a ready database: 6 associations, 1 admin account, 1 manager account
 | Backend API | http://localhost:3000/api |
 | API documentation (Swagger) | http://localhost:3000/api/docs |
 | MySQL | localhost:3307 (user and password from `.env`) |
+| Grafana (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) | http://localhost:3001 |
+| Prometheus | http://localhost:9090 |
+| Mailpit (the emails of the shop) | http://localhost:8025 |
 
 Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database volume.
 
@@ -69,6 +100,33 @@ npm install
 npm run dev                 # http://localhost:5173 (proxies /api to the backend)
 ```
 
+## Configuration
+
+Docker Compose reads `.env` (copy of [`.env.example`](.env.example), never committed). The
+compose file refuses to start without the four secrets.
+
+| Variable | Default | Use |
+|---|---|---|
+| `DB_PASSWORD`, `DB_ROOT_PASSWORD` | required | MySQL passwords (`DB_NAME`, `DB_USER`: `mini_ecommerce`, `app`) |
+| `JWT_SECRET` | required | Secret that signs the tokens: a long random string |
+| `GRAFANA_ADMIN_PASSWORD` | required | Password of Grafana (`GRAFANA_ADMIN_USER`: `admin`) |
+| `JWT_EXPIRES_IN` | `3600` | Life of a token, in seconds |
+| `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT` | `8081`, `3000`, `3307` | Ports on the machine |
+| `PROMETHEUS_PORT`, `GRAFANA_PORT`, `MAILPIT_PORT` | `9090`, `3001`, `8025` | Ports of the tools |
+| `CORS_ORIGINS` | the shop and Vite | Origins allowed to call the API from a browser |
+| `AUTH_RATE_LIMIT`, `AUTH_RATE_TTL` | `10`, `60` | Logins and registrations per IP per window (seconds) |
+| `LOG_FORMAT` | `json` | `json` (one line per log and request) or `text` |
+| `SEED_ON_START` | `true` | Seeds when the backend starts (idempotent) |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | `admin@mini-ecommerce.local` | The admin account of the seeds |
+| `SEED_MANAGER_EMAIL`, `SEED_MANAGER_PASSWORD` | `manager@mini-ecommerce.local` | The demo manager (BDE Sciences) |
+| `MAIL_FROM` | `Mini E-Commerce <no-reply@...>` | Sender of the emails |
+| `APP_URL` | `http://localhost:8081` | Address of the shop in the links of the emails |
+| `BACKUP_INTERVAL`, `BACKUP_KEEP_DAYS` | `86400`, `7` | One backup a day, kept 7 days |
+| `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET` | empty | NestJS Observe, optional |
+| `K6_VUS` | `20` | Visitors of the load test |
+
+`backend/.env.example` has the same variables for the development mode (database on localhost:3307).
+
 ## Database
 
 Migrations and seeds live in [`db/`](db/) and are compiled with the backend
@@ -86,26 +144,24 @@ Workflow to change the schema: edit an entity in `backend/src/**/*.entity.ts`, t
 `migration:generate`, review the generated file, `migration:run`, and commit both.
 `synchronize` is disabled: the schema only changes through migrations.
 
-## Authentication
+## API
 
-Every route is described, with its body and its errors, in the generated documentation:
-**http://localhost:3000/api/docs** (Swagger UI, "Try it out" to call it; the OpenAPI document is on
-`/api/docs/openapi.json`). Click "Authorize" and paste the `accessToken` of a login to call the protected routes.
+Every route is described, with its body, its answers and its errors, in the generated
+documentation: **http://localhost:3000/api/docs** (Swagger UI; "Authorize" with the
+`accessToken` of a login, then "Try it out"). The OpenAPI document is on
+`/api/docs/openapi.json`, and the contract by use case in
+[docs/conception/06-api-contract.md](docs/conception/06-api-contract.md).
 
-The API uses **JWT** (JSON Web Tokens). Log in to get a token, then send it in the
-`Authorization: Bearer <token>` header. Tokens expire after `JWT_EXPIRES_IN` seconds (1 hour by default).
-
-| Method | Endpoint | Access | Result |
-|---|---|---|---|
-| POST | `/api/auth/register` | Public | Creates a `CUSTOMER` account, returns `{ accessToken, user }` |
-| POST | `/api/auth/login` | Public | Returns `{ accessToken, user }` |
-| GET | `/api/auth/me` | Logged in | The current user |
-
-- **Every route requires a valid token by default**; public routes are marked `@Public()`.
-- Admin-only routes are marked `@Roles(UserRole.ADMIN)`: a logged-in customer gets `403`.
-- Admins are never created through `register`: the seeded admin account is the way in.
-- `JWT_SECRET` must be a long random string (`.env` / `backend/.env`), for example:
-  `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`
+- **JWT**: `POST /api/auth/login` returns `{ accessToken, user }`; send the token in
+  `Authorization: Bearer <token>`. It ends after `JWT_EXPIRES_IN` seconds, or when the password
+  changes.
+- **Every route is protected by default**; the public ones are marked `@Public()`, the others
+  `@Roles(...)`. A manager only reaches the products and the orders of their association (403).
+- Admins and managers are never created by `register`: the seeded accounts are the way in.
+- The checkout is one transaction: the products are locked, the prices read from the database,
+  one order per association, the stock decreased; not enough stock gives `409` and changes
+  nothing. The card is checked and turned into a token by the frontend: no card number reaches
+  the backend (D17).
 
 Quick test (PowerShell):
 
@@ -114,50 +170,6 @@ $login = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/auth/logi
   -ContentType 'application/json' -Body '{"email":"admin@mini-ecommerce.local","password":"<SEED_ADMIN_PASSWORD>"}'
 Invoke-RestMethod -Uri http://localhost:3000/api/auth/me -Headers @{ Authorization = "Bearer $($login.accessToken)" }
 ```
-
-## Products API
-
-| Method | Endpoint | Access | Result |
-|---|---|---|---|
-| GET | `/api/products` | Public | Active products, sorted by name |
-| GET | `/api/products/:id` | Public | One active product (`404` if unknown or deactivated) |
-| GET | `/api/categories` | Public | Categories with their number of products on sale; filter with `/api/products?category=<slug>` |
-| POST | `/api/products` | Admin | Creates a product → `201` |
-| PATCH | `/api/products/:id` | Admin | Updates only the fields sent → `200` |
-| DELETE | `/api/products/:id` | Admin | **Deactivates** the product → `204` |
-
-- Body of `POST`: `name`, `price` (≥ 0, 2 decimals max), `stock` (integer ≥ 0), optional `description`, `imageUrl`
-  and `categoryId`.
-  Unknown fields are rejected with `400`.
-- `DELETE` is a **soft delete** (`is_active = false`): the product disappears from the catalog but
-  past orders keep it. `PATCH { "isActive": true }` brings it back.
-- Public responses only contain `id`, `name`, `description`, `price`, `stock`, `imageUrl`;
-  admin responses also include `isActive`, `createdAt` and `updatedAt`.
-
-
-## Orders API
-
-| Method | Endpoint | Access | Result |
-|---|---|---|---|
-| POST | `/api/orders` | Customer | Simulated checkout → `201` order |
-| GET | `/api/orders/me` | Customer | My orders, newest first |
-| GET | `/api/orders` | Admin | All orders with their customer, newest first |
-
-Body of `POST /api/orders` — the content of the local cart, nothing else:
-
-```json
-{ "items": [ { "productId": 1, "quantity": 2 }, { "productId": 3, "quantity": 1 } ] }
-```
-
-How the checkout works (one database transaction, all or nothing):
-
-1. The product rows are locked (`SELECT ... FOR UPDATE`), so two customers can't buy the last item at once.
-2. Prices are read from the database; a `price` sent by the client is rejected with `400`.
-3. Not enough stock → `409`; unknown or deactivated product → `404`. The whole order is refused and nothing changes.
-4. Otherwise the stock is decreased, each line keeps the price paid, and the order is `CONFIRMED`
-   straight away (simulated payment: no card data is ever sent).
-
-The same product sent twice is merged into one line. Totals are computed in cents.
 
 ## Tests
 
@@ -290,6 +302,24 @@ Other automation:
   security updates come at once, a major update gets its own PR. The minor and patch PRs are merged by
   themselves once `CI OK` is green ([`dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml));
   a major update waits for a review.
+
+## Monitoring
+
+- **Grafana** (http://localhost:3001): the dashboard **Mini E-Commerce** (orders, revenue,
+  requests per second and per route, p50 and p95, answers by code, memory) and **Load test (k6)**.
+- **Prometheus** (http://localhost:9090) scrapes `/api/metrics` and holds three alerts:
+  `BackendDown`, `HighErrorRate`, `SlowRequests`. What to do when one fires:
+  [runbook](docs/runbook.md#an-alert-fired).
+- **Logs**: one JSON line per request with its `X-Request-Id` (`docker compose logs backend`).
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [Conception](docs/conception/README.md) | Scope, use cases, user stories, business rules, data model, API contract, pages, architecture (C4), decisions D1 to D43 |
+| [Runbook](docs/runbook.md) | Start, stop, update; alerts; logs; backups and restore; load test; releases |
+| [Roadmap](docs/roadmap.md) | Versions and their tickets |
+| [Changelog](CHANGELOG.md) | What changed in each version, since 1.0.0 |
 
 ## Contributing
 

@@ -3,6 +3,104 @@
 Operations on the Docker Compose stack: what to do, and how to check it worked.
 Commands are run from the root of the repository (PowerShell or bash).
 
+| Situation | Section |
+|---|---|
+| Start, stop, update the stack | [Start, stop, update](#start-stop-update) |
+| An alert fired, the shop is down or slow | [An alert fired](#an-alert-fired) |
+| Find a request or an error | [Logs](#logs-95) |
+| Save, copy or restore the data | [Backups](#backups-108) |
+| A red pull request | [The CI failed](#the-ci-failed-156), [An e2e test failed](#an-e2e-test-failed-21) |
+| Dependabot | [Dependency updates](#dependency-updates-157) |
+| Measure the speed under load | [Load test](#load-test-110) |
+| Publish, run or roll back a version | [Releases](#releases-33-115) |
+
+## Start, stop, update
+
+### Start
+
+```bash
+cp .env.example .env          # the first time: change every password of .env
+docker compose up -d --build
+docker compose ps             # db, backend and prometheus "healthy", the others "running"
+```
+
+The backend applies the pending migrations, then the seeds (`SEED_ON_START=true`), before it
+answers: the first start takes about a minute. Check it from the outside:
+
+```bash
+curl -s http://localhost:8081/api/health      # {"status":"ok",...}
+```
+
+| Service | Address |
+|---|---|
+| Shop | http://localhost:8081 |
+| API documentation | http://localhost:3000/api/docs |
+| Grafana (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) | http://localhost:3001 |
+| Prometheus (alerts: Status > Alerts) | http://localhost:9090 |
+| Mailpit (the emails of the shop) | http://localhost:8025 |
+
+### Stop
+
+```bash
+docker compose stop           # stops, keeps the containers and the data
+docker compose down           # removes the containers, keeps the volumes (data, photos, backups)
+```
+
+`docker compose down -v` also **deletes the volumes**: the database, the photos and the
+backups. Only for a clean restart of a development machine, after copying the backups out.
+
+### Update
+
+1. Make a backup: `docker compose exec backup bash /scripts/backup.sh`.
+2. Get the new code: `git switch main` then `git pull` (or choose a released version, see
+   [Run a release](#run-a-release)).
+3. Rebuild and restart what changed: `docker compose up -d --build`. The backend applies the
+   new migrations when it starts.
+4. Check: `docker compose ps`, `/api/health`, then `docker compose logs backend` for errors.
+5. If the new version is broken: [Go back to the previous version](#go-back-to-the-previous-version).
+
+A change of `.env` needs `docker compose up -d` (the containers are created again with the new
+values); a change of `docker/prometheus/` or `docker/grafana/` needs
+`docker compose restart prometheus grafana`.
+
+## An alert fired
+
+The rules are in `docker/prometheus/alerts.yml`. Prometheus shows them in Status > Alerts
+(http://localhost:9090/alerts), Grafana on the **Mini E-Commerce** dashboard.
+
+### BackendDown (critical)
+
+Prometheus has not reached the backend for 1 minute: the API, so the whole shop, is down.
+
+1. `docker compose ps backend`: is it `exited`, `restarting` or `unhealthy`?
+2. `docker compose logs --tail 100 backend`: the cause is usually at the end. A failed migration,
+   a wrong value in `.env`, or the database that does not answer.
+3. Database: `docker compose ps db` and `docker compose logs --tail 50 db`. A full disk shows
+   here (`docker system df`).
+4. Start it again: `docker compose up -d backend`. If the last update broke it, go back to the
+   previous version; if the data is damaged, [restore](#restore) the last backup.
+5. The alert clears by itself one scrape after the backend answers again.
+
+### HighErrorRate (warning)
+
+More than 5 % of the requests ended with a 5xx error over 5 minutes.
+
+1. Grafana, panel "Réponses par code HTTP" and "Requêtes par route": which route fails?
+2. The errors in the logs, with their request id:
+   `docker compose logs --no-log-prefix backend | grep '^{' | jq -c 'select(.level == "error")'`.
+3. A database error (connection, lock wait): check `db` as above. A bug of the last version:
+   go back to the previous one, then open an issue with the request id.
+
+### SlowRequests (warning)
+
+95 % of the requests are not answered within 1 second, for 5 minutes.
+
+1. Grafana, "Temps de réponse (p50, p95)" and "Requêtes par route": one slow route (a query to
+   index) or all of them (the machine is overloaded)?
+2. `docker stats`: the CPU and the memory of each container.
+3. Compare with a load test on the same version ([Load test](#load-test-110)): a route much
+   slower than its p95 of the last run points to the change that slowed it down.
+
 ## The CI failed (#156)
 
 The pull request shows **CI OK** in red. Open it: its summary lists the five workflows with

@@ -1,0 +1,27 @@
+%% C4, level 1: the system and the people and systems around it
+flowchart TB
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef external fill:#8a8a8a,stroke:#6b6b6b,color:#fff
+
+    V["<b>Visitor</b><br/><i>[Person]</i><br/>Browses the catalog,<br/>fills a cart"]:::person
+    C["<b>Customer</b><br/><i>[Person, a student]</i><br/>Orders and pays, picks up,<br/>tickets, favorites"]:::person
+    M["<b>Association manager</b><br/><i>[Person]</i><br/>Products, orders and<br/>stats of their association"]:::person
+    A["<b>Administrator</b><br/><i>[Person]</i><br/>Associations, users,<br/>every product and order"]:::person
+
+    S["<b>Mini E-Commerce</b><br/><i>[Software system]</i><br/>Online shop of the university associations:<br/>catalog, simulated payment, pickup on the campus"]:::system
+
+    D["<b>Developer / operator</b><br/><i>[Person]</i><br/>Code, releases,<br/>monitoring"]:::person
+    MAIL["<b>Email service</b><br/><i>[External system]</i><br/>SMTP; Mailpit in<br/>development and CI"]:::external
+    GH["<b>GitHub</b><br/><i>[External system]</i><br/>Code, CI/CD (Actions),<br/>images (GHCR)"]:::external
+    GL["<b>GitLab</b><br/><i>[External system]</i><br/>Mirror of the repository,<br/>CI status"]:::external
+
+    V -->|"Uses<br/>[HTTPS]"| S
+    C -->|"Uses<br/>[HTTPS]"| S
+    M -->|"Uses<br/>[HTTPS]"| S
+    A -->|"Uses<br/>[HTTPS]"| S
+    S -->|"Sends order ready, password reset,<br/>back in stock [SMTP]"| MAIL
+    D -->|"Watches (Grafana),<br/>restores backups"| S
+    D -->|"Pushes code,<br/>merges releases"| GH
+    GH -->|"Tests, builds and<br/>publishes the images of"| S
+    GH -->|"Mirrors to"| GL

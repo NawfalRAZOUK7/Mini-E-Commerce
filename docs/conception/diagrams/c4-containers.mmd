@@ -1,0 +1,39 @@
+%% C4, level 2: the containers of docker-compose.yml
+flowchart LR
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef store fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef tool fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef external fill:#8a8a8a,stroke:#6b6b6b,color:#fff
+
+    U["<b>Users</b><br/><i>[Person]</i><br/>visitor, customer,<br/>manager, admin"]:::person
+    OP["<b>Operator</b><br/><i>[Person]</i>"]:::person
+
+    subgraph SYS["Mini E-Commerce (Docker Compose)"]
+        F["<b>Frontend</b><br/><i>[Container: Vue 3, Nginx]</i><br/>Single-page app, security headers,<br/>proxy of /api, product photos"]:::container
+        B["<b>Backend API</b><br/><i>[Container: NestJS, Node 24]</i><br/>REST /api, JWT auth, business rules,<br/>emails, /api/metrics, JSON logs"]:::container
+        DB[("<b>Database</b><br/><i>[Container: MySQL 8.4]</i><br/>volume db-data")]:::store
+        UP[("<b>Photos</b><br/><i>[Volume: uploads]</i>")]:::store
+        BK["<b>Backup</b><br/><i>[Container: mysqldump]</i><br/>daily dump and photos,<br/>kept 7 days"]:::container
+        BKV[("<b>Backups</b><br/><i>[Volume: backups]</i>")]:::store
+        P["<b>Prometheus</b><br/><i>[Container]</i><br/>metrics, alert rules"]:::tool
+        G["<b>Grafana</b><br/><i>[Container]</i><br/>dashboards: shop, load test"]:::tool
+        K6["<b>k6</b><br/><i>[Container, profile load]</i><br/>load test"]:::tool
+    end
+
+    MAIL["<b>Mailpit / SMTP</b><br/><i>[External]</i>"]:::external
+
+    U -->|":8081 [HTTP]"| F
+    F -->|"/api [HTTP]"| B
+    F -->|"reads"| UP
+    B -->|"SQL [TypeORM]"| DB
+    B -->|"writes"| UP
+    B -->|"[SMTP]"| MAIL
+    BK -->|"mysqldump"| DB
+    BK -->|"copies"| UP
+    BK -->|"writes"| BKV
+    P -->|"scrapes /api/metrics"| B
+    G -->|"PromQL"| P
+    K6 -->|"load [HTTP]"| F
+    K6 -->|"remote write"| P
+    OP -->|":3001"| G
