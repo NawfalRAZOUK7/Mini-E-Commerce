@@ -300,6 +300,11 @@ Other automation:
 - **Pull requests**: one branch per issue (or a few small ones), several commits in the
   Conventional Commits format, and the [template](.github/pull_request_template.md): what and why,
   the issue it closes, how it was tested. The title is checked by the CI; the PR is merged by
-  auto-merge once `CI OK` is green.
+  auto-merge once `CI OK` is green, as a merge commit whose body is not the title of the PR
+  (otherwise release-please lists the title in the changelog next to the commits, D43):
+
+  ```bash
+  gh pr merge --auto --merge --delete-branch --body "Merged with its commits, listed one by one in the changelog"
+  ```
 - **Security**: never in a public issue, see [SECURITY.md](SECURITY.md).
 
