@@ -11,7 +11,7 @@ Analysis and design of **Mini E-Commerce**, done before implementation.
 | 5 | [Data model](05-data-model.md) | ERD, tables, constraints |
 | 6 | [API contract](06-api-contract.md) | REST endpoints, payloads, error codes |
 | 7 | [Frontend pages](07-frontend-pages.md) | Routes, pages, access control |
-| 8 | [Architecture](08-architecture.md) | Containers, flows, checkout sequence |
+| 8 | [Architecture](08-architecture.md) | C4 diagrams (context, containers, backend components), roles and permissions, CI/CD, monitoring, checkout sequence |
 | 9 | [Design decisions](09-decisions.md) | Choices made and why |
 
 ## Folder structure
@@ -31,7 +31,7 @@ Sources in `diagrams/` are the single source of truth; images in `images/` are e
 | Diagram | Tool | Preview online |
 |---|---|---|
 | Use cases | PlantUML (`.puml`) | <https://www.plantuml.com/plantuml> |
-| ERD, architecture, checkout sequence | Mermaid (`.mmd`) | <https://mermaid.live> |
+| ERD, C4 diagrams, CI/CD, checkout sequence | Mermaid (`.mmd`) | <https://mermaid.live> |
 
 Regenerate from this folder:
 
