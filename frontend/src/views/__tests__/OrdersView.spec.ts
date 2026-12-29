@@ -245,9 +245,7 @@ describe('OrdersView', () => {
     const wrapper = await mountOrders()
     await flushPromises()
 
-    await wrapper
-      .get('button[aria-label="Télécharger la facture de la commande n° 42"]')
-      .trigger('click')
+    await wrapper.get('button[aria-label="Facture PDF de la commande n° 42"]').trigger('click')
     await flushPromises()
 
     expect(fetchInvoice).toHaveBeenCalledWith(42)

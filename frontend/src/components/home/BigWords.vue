@@ -1,5 +1,6 @@
 <template>
-  <section class="words" aria-hidden="true">
+  <!-- Decorative (WCAG 1.4.3, incidental text): skipped by the contrast checks of #114 -->
+  <section class="words" aria-hidden="true" data-decorative>
     <div class="words__line words__line--outline">ASSOS · CAMPUS · ASSOS · CAMPUS · ASSOS</div>
     <div class="words__line words__line--solid">CRÉATIF · DYNAMIQUE · CRÉATIF · DYNAMIQUE</div>
   </section>

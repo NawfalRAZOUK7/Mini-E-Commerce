@@ -250,7 +250,7 @@ function ticketEvent(order: Order): ProductEvent | null {
               variant="ghost"
               class="order__invoice"
               :loading="downloadingId === order.id"
-              :aria-label="`Télécharger la facture de la commande n° ${order.id}`"
+              :aria-label="`Facture PDF de la commande n° ${order.id}`"
               @click="downloadInvoice(order)"
             >
               Facture PDF
