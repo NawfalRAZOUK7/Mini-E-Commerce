@@ -85,7 +85,7 @@ export function toOrderResponse(order: Order): OrderResponse {
   };
 }
 
-/** US9: in the admin list, each order also shows who placed it. */
+/** US26: in the admin list, each order also shows who placed it. */
 export interface AdminOrderResponse extends OrderResponse {
   customer: {
     id: number;

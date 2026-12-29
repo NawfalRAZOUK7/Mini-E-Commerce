@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 
 import type { AssociationSummary, Product, Variant } from '@/api/types'
 
-/** The cart is local (US3): it lives in the browser, not on the server. */
+/** The cart is local (US5): it lives in the browser, not on the server. */
 const STORAGE_KEY = 'mini-ecommerce.cart'
 
 /** The API accepts at most 100 of each product in one order (CreateOrderDto). */

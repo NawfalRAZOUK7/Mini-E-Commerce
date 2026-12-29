@@ -285,7 +285,7 @@ describe('ProductsService', () => {
     });
   });
 
-  describe('findActiveById (US2)', () => {
+  describe('findActiveById (US3)', () => {
     it('returns an active product', async () => {
       repository.findOne.mockResolvedValue(aProduct({ id: 3 }));
 
@@ -305,7 +305,7 @@ describe('ProductsService', () => {
     });
   });
 
-  describe('create (US5)', () => {
+  describe('create (US25)', () => {
     it('creates an active product, with null optional fields when omitted', async () => {
       const created = await service.create(
         { name: 'Tote bag', price: 10, stock: 50, associationId: 2 },

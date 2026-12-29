@@ -16,7 +16,7 @@ import { ProductType } from '../product.entity';
 export const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
-/** Body of POST /api/products (US5, admin only). */
+/** Body of POST /api/products (US19, US25: a manager for their association, or an admin). */
 export class CreateProductDto {
   @Transform(trim)
   @IsString()
