@@ -207,7 +207,7 @@ the commits since the last release (`feat` raises the minor version, `fix` the p
 3. Merge it once `CI OK` is green:
 
    ```bash
-   gh pr merge <number> --merge --delete-branch
+   gh pr merge <number> --merge --delete-branch --body "Merged with its commits, listed one by one in the changelog"
    ```
 
    release-please then creates the tag `vX.Y.Z` and the GitHub release, with the changelog as

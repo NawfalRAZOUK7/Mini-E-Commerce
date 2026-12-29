@@ -38,7 +38,9 @@ jobs:
           UPDATE: ${{ steps.meta.outputs.update-type }}
           DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
         run: |
-          gh pr merge --auto --merge "$PR_URL"
+          # The body of the merge commit is not the title of the PR, which release-please
+          # would list in the changelog next to the commit itself (D43)
+          gh pr merge --auto --merge --body "Merged with its commits, listed one by one in the changelog" "$PR_URL"
           echo "Auto-merge on ($UPDATE): $DEPENDENCIES" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Leave a major update for a review
