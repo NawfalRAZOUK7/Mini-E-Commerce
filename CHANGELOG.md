@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/compare/v1.0.0...v1.0.1) (2026-12-29)
+
+
+### Bug fixes
+
+* **ci:** escape the backslashes before the pipes in the test summary (CodeQL) ([9b39496](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/9b39496bc8e86e0d868b0ec12803ad99da6c950c))
+* **e2e:** escape the backslashes before the pipes in the summary table (CodeQL) ([a6017fd](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/a6017fd78c732765badb2bdbfd1ff0f26970459f))
+
 ## [1.0.0](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/compare/v0.10.0...v1.0.0) (2026-12-29)
 
 
