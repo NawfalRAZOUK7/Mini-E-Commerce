@@ -29,7 +29,7 @@ reaches a real inbox. The user stories and the business rules are in
 | Backend | NestJS 12, TypeScript, TypeORM, JWT; Node 26 |
 | Database | MySQL 8.4 LTS, migrations and seeds in `db/` |
 | Tests | Jest and supertest (backend), Vitest (frontend), Cypress and axe (e2e), Lighthouse CI, k6 (load) |
-| Run | Docker Compose: frontend, backend, db, backup, Prometheus, Grafana, Mailpit |
+| Run | Docker Compose: frontend, backend, db, backup, Prometheus, Grafana, Mailpit; k6 on demand |
 | CI/CD | GitHub Actions, Trivy, CodeQL, gitleaks, Dependabot, release-please, GitHub Container Registry; mirror on GitLab |
 
 Architecture (C4 diagrams, roles, CI/CD, monitoring): [docs/conception/08-architecture.md](docs/conception/08-architecture.md).
@@ -84,7 +84,8 @@ restore one is in the [runbook](docs/runbook.md).
 
 ### Run in development mode (hot reload)
 
-Requirements: Node.js **24.9 or later** (the backend tests need it, see D10).
+Requirements: Node.js **26**, the version of [`.node-version`](.node-version) and of the images
+(24.9 at least: the backend tests need it, see D10).
 
 ```bash
 docker compose up -d db     # only MySQL, on localhost:3307
@@ -245,8 +246,8 @@ own workflow, with its own runs and history, and all of them start at the same t
 pull request ─┬─► Backend    Changes → Quality │ Unit tests │ Build
               ├─► Frontend   Changes → Quality │ Unit tests │ Build
               ├─► Database   Changes → Migrations │ Integration tests │ Backup and restore
-              ├─► Docker     Changes → Build, Trivy scan, smoke tests
-              ├─► Audit      npm audit │ Dependency review │ Secret scan │ PR title
+              ├─► Docker     Changes → Build → Trivy scan │ Smoke tests │ E2E (Cypress) │ Lighthouse
+              ├─► Audit      npm audit │ Dependency review │ Secret scan │ shellcheck │ PR title
               └─► CI ─────── CI OK: waits for the five above ──► report to GitLab
 ```
 
@@ -292,11 +293,12 @@ Other automation:
   tag and the GitHub release ([runbook](docs/runbook.md#releases-33-115)).
 - **Release images** ([`release.yml`](.github/workflows/release.yml)), the CD: when a GitHub release
   is published, the backend and frontend images are built from its tag, scanned with Trivy and pushed
-  to GitHub Container Registry (`ghcr.io/nawfalrazouk7/mini-ecommerce-backend:0.8.0`, also `0.8` and
+  to GitHub Container Registry (`ghcr.io/nawfalrazouk7/mini-ecommerce-backend:1.0.0`, also `1.0` and
   `latest`), with an SBOM and their provenance. `docker-compose.release.yml` runs them instead of
   building ([runbook](docs/runbook.md#run-a-release)).
-- **Mirror** ([`mirror.yml`](.github/workflows/mirror.yml)): every push to GitHub is replicated to GitLab.
-  GitHub is the source of truth: never push to GitLab directly.
+- **Mirror** ([`mirror.yml`](.github/workflows/mirror.yml)): every push to GitHub is replicated to GitLab,
+  and once a night to catch the merges made by the bots. GitHub is the source of truth: never push
+  to GitLab directly.
 - **Dependency updates** ([`dependabot.yml`](.github/dependabot.yml), #157): every Monday morning, Dependabot
   opens one grouped PR per ecosystem (npm backend and frontend, Dockerfile base images, images of
   `docker-compose.yml`, GitHub Actions) for the minor and patch updates of releases at least 7 days old;
