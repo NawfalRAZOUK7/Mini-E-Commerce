@@ -1,0 +1,8 @@
+# CI only (#191), on top of docker-compose.yml: the database lives in memory.
+# Its data is thrown away with the runner anyway; a tmpfs makes MySQL start and
+# write faster. Used through COMPOSE_FILE by .github/actions/start-stack.
+services:
+  db:
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/mysql

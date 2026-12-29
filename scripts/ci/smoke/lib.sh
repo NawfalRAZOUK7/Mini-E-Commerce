@@ -22,7 +22,8 @@ web=http://localhost:8081
 # shellcheck disable=SC2034
 mailpit=http://localhost:8025/api/v1
 
-compose() { docker compose --project-directory "$ROOT" -f "$ROOT/docker-compose.yml" "$@"; }
+# docker-compose.yml, plus the files of COMPOSE_FILE in the CI (docker-compose.ci.yml, #191)
+compose() { docker compose --project-directory "$ROOT" "$@"; }
 save() { printf '%s' "$2" > "$STATE/$1"; }
 load() {
   [ -s "$STATE/$1" ] || { echo "::error::$1 is missing: the step that creates it failed or did not run"; exit 1; }
