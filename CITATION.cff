@@ -1,20 +1,21 @@
 cff-version: 1.2.0
-message: "If you use or refer to this project, please cite it as below."
+message: If you use or refer to this project, please cite it as below.
 type: software
-title: "Mini E-Commerce"
+title: Mini E-Commerce
 abstract: >-
-  Online shop of the student associations of a university campus, built as the DevOps project of
-  the first year of the Master in Computer Science (SIGLIS) of the University of Pau and the Adour
-  Region (UPPA): NestJS REST API, Vue 3 frontend, MySQL, Docker Compose, CI/CD with GitHub Actions,
-  monitoring with Prometheus and Grafana.
+  Online shop of the student associations of a university campus, built as the
+  DevOps project of the first year of the Master in Computer Science (SIGLIS) of
+  the University of Pau and the Adour Region (UPPA): NestJS REST API, Vue 3
+  frontend, MySQL, Docker Compose, CI/CD with GitHub Actions, monitoring with
+  Prometheus and Grafana.
 authors:
-  - family-names: "Razouk"
-    given-names: "Nawfal"
-    email: "nawfalrazouk7@gmail.com"
-    affiliation: "Université de Pau et des Pays de l'Adour"
-repository-code: "https://github.com/NawfalRAZOUK7/Mini-E-Commerce"
+  - family-names: Razouk
+    given-names: Nawfal
+    email: nawfalrazouk7@gmail.com
+    affiliation: Université de Pau et des Pays de l'Adour
+repository-code: https://github.com/NawfalRAZOUK7/Mini-E-Commerce
 license: MIT
-version: "1.0.0"
+version: 1.0.0
 keywords:
   - e-commerce
   - devops
