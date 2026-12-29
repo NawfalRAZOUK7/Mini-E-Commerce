@@ -1,0 +1,63 @@
+# Load test (#110): k6 on the whole stack of docker compose, started by hand
+# (Actions > Load test > Run workflow). A run that misses a goal fails:
+# p95 < 500 ms, failed requests < 1 %, checks > 99 % (tools/k6/shop.js).
+# The table of the results goes in the summary of the run; on a computer, the
+# same test fills the "Load test (k6)" dashboard of Grafana (docs/runbook.md).
+
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      vus:
+        description: Visitors browsing the catalog at the same time (at the peak)
+        type: number
+        default: 20
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test
+  cancel-in-progress: false
+
+jobs:
+  k6:
+    name: k6 (catalog, login, checkout)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Every service: the metrics of k6 go to Prometheus, like on a computer
+      - name: Start the stack
+        uses: ./.github/actions/start-stack
+        with:
+          build: 'true'
+
+      # The image of k6 runs as its own user: it must be able to write the results
+      - name: Folder of the results
+        run: mkdir -p tools/k6/results && chmod 777 tools/k6/results
+
+      - name: Load test (k6)
+        env:
+          K6_VUS: ${{ inputs.vus }}
+        run: docker compose --profile load run --rm k6
+
+      - name: Table of the results in the summary
+        if: always()
+        run: cat tools/k6/results/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: k6-results
+          path: tools/k6/results
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Logs of the stack (on failure)
+        if: failure()
+        uses: ./.github/actions/stack-logs
