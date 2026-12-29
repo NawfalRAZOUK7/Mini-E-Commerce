@@ -1,0 +1,22 @@
+# Labels of a pull request from the folders it changes (#221), read by pr-labels.yml.
+backend:
+  - changed-files:
+      - any-glob-to-any-file: 'backend/**'
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: 'frontend/**'
+database:
+  - changed-files:
+      - any-glob-to-any-file: 'db/**'
+docker:
+  - changed-files:
+      - any-glob-to-any-file: ['docker/**', 'docker-compose*.yml', '**/Dockerfile']
+ci:
+  - changed-files:
+      - any-glob-to-any-file: ['.github/**', 'scripts/ci/**']
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ['docs/**', '*.md']
+tools:
+  - changed-files:
+      - any-glob-to-any-file: 'tools/**'
