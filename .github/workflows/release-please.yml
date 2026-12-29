@@ -1,0 +1,59 @@
+# Releases (#115): on every push to main, release-please reads the Conventional Commits since
+# the last release and keeps one pull request "chore(main): release X.Y.Z" up to date, with the
+# next version and the CHANGELOG.md. Merging that pull request creates the tag and the GitHub
+# release, which starts "Release images" (release.yml).
+#
+# Needs the secret RELEASE_GITHUB_ECOMMERCE: a fine-grained personal access token limited to
+# this repository (Contents, Pull requests and Issues: read and write). With the GITHUB_TOKEN,
+# GitHub would start no workflow on the release pull request (no "CI OK", so no merge) nor on
+# the release (no images). See docs/runbook.md, "Releases".
+
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+
+# One run at a time, none cancelled: each one sees the commits of the one before
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-please:
+    name: Release pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the token
+        env:
+          TOKEN: ${{ secrets.RELEASE_GITHUB_ECOMMERCE }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Secret RELEASE_GITHUB_ECOMMERCE is not set (docs/runbook.md, Releases)"
+            exit 1
+          fi
+
+      - name: Release Please
+        id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.RELEASE_GITHUB_ECOMMERCE }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Summary
+        env:
+          CREATED: ${{ steps.release.outputs.release_created }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          PR: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).number }}
+        run: |
+          if [ "$CREATED" = "true" ]; then
+            echo "### Release $TAG created: Release images builds and pushes the images" >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$PR" ]; then
+            echo "### Release pull request #$PR is up to date" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Nothing to release since the last version" >> "$GITHUB_STEP_SUMMARY"
+          fi
