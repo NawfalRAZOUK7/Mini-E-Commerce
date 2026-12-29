@@ -87,7 +87,7 @@ export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
 
   /**
-   * US4 - simulated checkout. Everything happens in ONE transaction:
+   * US11 - simulated checkout. Everything happens in ONE transaction:
    * either every order is created and paid and every stock is decreased, or nothing changes.
    * BR13: the cart is split into one order per association, in the order of the cart.
    * BR15: the whole cart is charged once, after the stock check; a declined card (402)
@@ -132,7 +132,7 @@ export class OrdersService {
       for (const { productId, variantId, quantity } of lines) {
         const product = productsById.get(productId);
 
-        // Unknown, or deactivated since it was added to the cart (UC6, flow 3b)
+        // Unknown, or deactivated since it was added to the cart (UC4, flow 4b)
         if (!product) {
           throw new NotFoundException(`Product ${productId} is not available`);
         }
@@ -147,7 +147,7 @@ export class OrdersService {
           ? `${product.name} (${variant.label})`
           : product.name;
         const available = variant ? variant.stock : product.stock;
-        // Not enough stock: the whole checkout is rejected (UC6, flow 3a)
+        // Not enough stock: the whole checkout is rejected (UC4, flow 4a)
         if (available < quantity) {
           throw new ConflictException(
             `Not enough stock for "${name}" (requested ${quantity}, available ${available})`,
@@ -236,7 +236,7 @@ export class OrdersService {
     });
   }
 
-  /** US8 + BR10: only the orders of this customer, newest first. */
+  /** US12 + BR10: only the orders of this customer, newest first. */
   async findForUser(userId: number): Promise<OrderResponse[]> {
     const orders = await this.orders.find({
       where: { userId },
@@ -276,7 +276,7 @@ export class OrdersService {
   }
 
   /**
-   * US9: orders with their customer, newest first.
+   * US26: orders with their customer, newest first.
    * An admin sees every order, a manager those of their association (BR12).
    */
   async findForStaff(actor: Actor): Promise<AdminOrderResponse[]> {

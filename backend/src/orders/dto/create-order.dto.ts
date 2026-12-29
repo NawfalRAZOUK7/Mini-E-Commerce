@@ -30,7 +30,7 @@ export class OrderItemDto {
 }
 
 /**
- * Body of POST /api/orders (US4): the content of the local cart and a payment token.
+ * Body of POST /api/orders (US11): the content of the local cart and a payment token.
  * No prices (BR3: the server reads them) and no card data (BR5): the browser turns the
  * card into a token of the simulated gateway. Any extra field is rejected with 400
  * by the global ValidationPipe.

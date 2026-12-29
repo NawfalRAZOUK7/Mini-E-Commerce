@@ -316,8 +316,8 @@ the commits since the last release (`feat` raises the minor version, `fix` the p
 
    | Image | Tags |
    |---|---|
-   | `ghcr.io/nawfalrazouk7/mini-ecommerce-backend` | `0.8.0`, `0.8`, `latest` |
-   | `ghcr.io/nawfalrazouk7/mini-ecommerce-frontend` | `0.8.0`, `0.8`, `latest` |
+   | `ghcr.io/nawfalrazouk7/mini-ecommerce-backend` | `1.0.0`, `1.0`, `latest` |
+   | `ghcr.io/nawfalrazouk7/mini-ecommerce-frontend` | `1.0.0`, `1.0`, `latest` |
 
    A pre-release never moves `latest`. Follow it with `gh run watch`.
 
@@ -341,7 +341,7 @@ GitHub does not start any for what the `GITHUB_TOKEN` creates, so release-please
 3. When it expires, the run "Release Please" fails with a 401: create a new one the same way.
 
 If the run failed for a temporary reason, publish the same tag again:
-`gh workflow run release.yml -f tag=v0.8.0`.
+`gh workflow run release.yml -f tag=v1.0.0`.
 
 ### Run a release
 
@@ -349,11 +349,11 @@ The `.env` and the volumes stay the same; only the two images change. Make a bac
 
 ```powershell
 docker compose exec backup bash /scripts/backup.sh
-$env:APP_VERSION = "0.8.0"
+$env:APP_VERSION = "1.0.0"
 docker compose -f docker-compose.yml -f docker-compose.release.yml up -d
 ```
 
-(bash: `export APP_VERSION=0.8.0`.) The backend applies the migrations of the new version when it
+(bash: `export APP_VERSION=1.0.0`.) The backend applies the migrations of the new version when it
 starts. Check `http://localhost:3000/api/docs`: the version is shown next to the title.
 
 ### Go back to the previous version

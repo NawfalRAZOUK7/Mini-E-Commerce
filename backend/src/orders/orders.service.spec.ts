@@ -306,7 +306,7 @@ describe('OrdersService', () => {
     });
   });
 
-  describe('checkout (US4)', () => {
+  describe('checkout (US11)', () => {
     it('computes the total from the database prices (BR3) and freezes them in the lines (BR7)', async () => {
       const [order] = await service.checkout(2, {
         paymentToken: 'tok_visa',
@@ -476,7 +476,7 @@ describe('OrdersService', () => {
       expect(manager.save).not.toHaveBeenCalled();
     });
 
-    it('rejects a deactivated product with 404 (UC6, flow 3b)', async () => {
+    it('rejects a deactivated product with 404 (UC4, flow 4b)', async () => {
       await expect(
         service.checkout(2, {
           paymentToken: 'tok_visa',
@@ -521,7 +521,7 @@ describe('OrdersService', () => {
     });
   });
 
-  describe('findForUser (US8)', () => {
+  describe('findForUser (US12)', () => {
     it("only asks for the customer's own orders, newest first (BR10)", async () => {
       ordersRepository.find.mockResolvedValue([]);
 

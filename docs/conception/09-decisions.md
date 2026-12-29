@@ -6,8 +6,8 @@ Short records of the main choices, so they can be explained during the defense.
 
 - **Context**: the subject only requires admin product management; customer login isn't listed.
 - **Decision**: customers have accounts; checkout requires login.
-- **Why**: a real shop links orders to a buyer, and it enables order history (US8). It also gives more meaningful tests (auth, roles).
-- **Trade-off**: more work than the minimal MVP, so must-haves (US1–US5) are delivered first.
+- **Why**: a real shop links orders to a buyer, and it enables order history (US12). It also gives more meaningful tests (auth, roles).
+- **Trade-off**: more work than the minimal MVP, so the stories of the subject (US1, US3, US5, US11, US25) are delivered first.
 
 ### D2 — Cart stored in the browser
 

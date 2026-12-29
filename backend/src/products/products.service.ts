@@ -155,7 +155,7 @@ export class ProductsService {
     });
   }
 
-  /** US2: an unknown or deactivated product is "not found" for the public. */
+  /** US3: an unknown or deactivated product is "not found" for the public. */
   async findActiveById(id: number): Promise<Product> {
     const product = await this.products.findOne({
       where: { id, isActive: true, association: { isActive: true } },
@@ -191,7 +191,7 @@ export class ProductsService {
     return product;
   }
 
-  /** US5: a new product is active straight away. */
+  /** US19, US25: a new product is active straight away. */
   async create(dto: CreateProductDto, actor: Actor): Promise<Product> {
     const associationId = this.targetAssociation(dto.associationId, actor);
     await this.assertAssociation(associationId);

@@ -1,52 +1,52 @@
 @startuml use-cases
+' General use case diagram: one use case per main function, the details are in 02-use-cases.md
 left to right direction
 skinparam shadowing false
 skinparam dpi 160
 skinparam defaultFontName Arial
+skinparam monochrome true
 skinparam actorStyle default
 skinparam packageStyle rectangle
 skinparam usecase {
-  BackgroundColor #EEF2FF
-  BorderColor #4F46E5
+  BackgroundColor white
+  BorderColor black
 }
 skinparam rectangle {
-  BorderColor #333333
-  BackgroundColor #FFFFFF
+  BackgroundColor white
+  BorderColor black
 }
 
 actor "Visitor" as V
 actor "Customer" as C
-actor "Admin" as A
-
+actor "Association\nmanager" as M
+actor "Administrator" as A
+actor "Email\nservice" as E <<system>>
 C -up-|> V
+A -up-|> M
 
 rectangle "Mini E-Commerce" {
-  usecase "UC1\nBrowse catalog" as UC1
-  usecase "UC2\nView product details" as UC2
-  usecase "UC3\nManage local cart" as UC3
-  usecase "UC4\nRegister" as UC4
-  usecase "UC5\nLog in" as UC5
-  usecase "UC6\nSimulated checkout" as UC6
-  usecase "UC7\nView my orders" as UC7
-  usecase "UC8\nManage products" as UC8
-  usecase "UC9\nView all orders" as UC9
+  usecase "UC1\nBrowse the catalog\nand the associations" as UC1
+  usecase "UC2\nManage the cart" as UC2
+  usecase "UC3\nRegister and log in" as UC3
+  usecase "UC4\nPlace an order" as UC4
+  usecase "UC5\nFollow the orders\nand pick one up" as UC5
+  usecase "UC6\nManage the account\nand its data" as UC6
+  usecase "UC7\nManage the products" as UC7
+  usecase "UC8\nPrepare and hand over\nthe orders" as UC8
+  usecase "UC9\nSee the dashboard" as UC9
+  usecase "UC10\nManage the associations\nand the roles" as UC10
 }
 
 V -- UC1
 V -- UC2
 V -- UC3
-V -- UC4
-V -- UC5
-
+C -- UC4
+C -- UC5
 C -- UC6
-C -- UC7
-
-UC5 -- A
-UC8 -- A
-UC9 -- A
-
-note bottom of UC6
-  Precondition: logged in
-  (UC6, UC7, UC8, UC9)
-end note
+UC7 -- M
+UC8 -- M
+UC9 -- M
+UC10 -- A
+UC5 -- E
+UC8 -- E
 @enduml
