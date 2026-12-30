@@ -14,6 +14,7 @@ import { buildDataSourceOptions } from './database/database.config';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { OrdersModule } from './orders/orders.module';
 import { FavoritesModule } from './favorites/favorites.module';
+import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
 import { ProductsModule } from './products/products.module';
 import { StatsModule } from './stats/stats.module';
 import { StockAlertsModule } from './stock-alerts/stock-alerts.module';
@@ -41,6 +42,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
     UsersModule,
     AuthModule,
+    FeatureFlagsModule,
     AssociationsModule,
     CategoriesModule,
     ProductsModule,
