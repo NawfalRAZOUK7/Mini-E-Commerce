@@ -142,13 +142,32 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 | product_id | INT | PK (with user_id), FK → products.id, ON DELETE CASCADE, indexed |
 | created_at | DATETIME | NOT NULL; the row is removed once the email is sent (BR21, #125) |
 
+### `feature_flags`
+
+| Column | Type | Constraints |
+|---|---|---|
+| key | VARCHAR(60) | PK; the name used in the code (`promo-codes`, `membership`…) |
+| description | VARCHAR(255) | NOT NULL; shown on the admin page |
+| enabled | BOOLEAN | NOT NULL, default `false`; seeded off (#205) |
+| updated_at | DATETIME | NOT NULL |
+
+### `feature_flag_associations`
+
+| Column | Type | Constraints |
+|---|---|---|
+| flag_key | VARCHAR(60) | PK (with association_id), FK → feature_flags.key, ON DELETE CASCADE |
+| association_id | INT | PK (with flag_key), FK → associations.id, ON DELETE CASCADE, indexed |
+
+A flag that is on with no row here is on for everyone; with rows, only for the shops of these
+associations (#205).
+
 ## Migrations and seeds
 
 | | Location | Content |
 |---|---|---|
 | Entities | `backend/src/{associations,categories,users,products,orders,payments}/*.entity.ts` (variants: `products/product-variant.entity.ts`) | The model above, as TypeORM classes |
 | Migrations | `db/migrations/` | Generated from the entities (`npm run migration:generate`), reviewed, then committed |
-| Seeds | `db/seeds/` | 6 associations, 5 categories (clothes, goodies, stationery, food, tickets), 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations and the categories (the gala and the welcome party are tickets, #123), one of them out of stock; sizes S to XL for the sweat and the T-shirt (#118) |
+| Seeds | `db/seeds/` | The feature flags of v1.1.0 to v1.3.0, all off (#205); 6 associations, 5 categories (clothes, goodies, stationery, food, tickets), 1 admin and 1 manager account (bcrypt-hashed passwords), 10 sample products spread over the associations and the categories (the gala and the welcome party are tickets, #123), one of them out of stock; sizes S to XL for the sweat and the T-shirt (#118) |
 
 - `synchronize` is disabled: the schema only changes through migrations (D4).
 - Seeds are **idempotent**: an existing association (same slug), user (same email) or product (same name) is skipped; an existing sample product is moved to its association.
