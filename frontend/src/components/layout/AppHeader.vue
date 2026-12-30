@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppLogo from '@/components/AppLogo.vue'
@@ -21,8 +21,38 @@ watch(
   () => route.fullPath,
   () => {
     menuOpen.value = false
+    manageOpen.value = false
   },
 )
+
+/**
+ * #237: the admin pages used less often sit in a "Gestion" menu, so the links of
+ * the admin fit on one line.
+ */
+const MANAGE_PAGES = [
+  { name: 'admin-associations', label: 'Associations' },
+  { name: 'admin-users', label: 'Utilisateurs' },
+  { name: 'admin-features', label: 'Fonctionnalités' },
+] as const
+const manageOpen = ref(false)
+const manage = ref<HTMLElement | null>(null)
+const manageToggle = ref<HTMLButtonElement | null>(null)
+const inManage = computed(() => MANAGE_PAGES.some((page) => page.name === route.name))
+
+function closeManage(): void {
+  if (!manageOpen.value) return
+  manageOpen.value = false
+  manageToggle.value?.focus()
+}
+
+/** A click outside the "Gestion" menu closes it. */
+function onDocumentClick(event: MouseEvent): void {
+  if (manageOpen.value && !manage.value?.contains(event.target as Node)) {
+    manageOpen.value = false
+  }
+}
+onMounted(() => document.addEventListener('click', onDocumentClick))
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 
 async function logout(): Promise<void> {
   auth.logout()
@@ -112,10 +142,45 @@ async function logout(): Promise<void> {
             >
             <RouterLink :to="{ name: 'admin-products' }" class="nav__link">Produits</RouterLink>
             <RouterLink :to="{ name: 'admin-orders' }" class="nav__link">Commandes</RouterLink>
-            <RouterLink :to="{ name: 'admin-associations' }" class="nav__link">
-              Associations
-            </RouterLink>
-            <RouterLink :to="{ name: 'admin-users' }" class="nav__link">Utilisateurs</RouterLink>
+            <div ref="manage" class="dropdown" @keydown.esc="closeManage">
+              <button
+                ref="manageToggle"
+                type="button"
+                class="nav__link dropdown__toggle"
+                :class="{ 'router-link-active': inManage }"
+                :aria-expanded="manageOpen"
+                aria-controls="manage-menu"
+                @click="manageOpen = !manageOpen"
+              >
+                Gestion
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+              <div
+                id="manage-menu"
+                class="dropdown__panel"
+                :class="{ 'dropdown__panel--open': manageOpen }"
+              >
+                <RouterLink
+                  v-for="page in MANAGE_PAGES"
+                  :key="page.name"
+                  :to="{ name: page.name }"
+                  class="nav__link"
+                >
+                  {{ page.label }}
+                </RouterLink>
+              </div>
+            </div>
           </template>
           <template v-else-if="isManager">
             <RouterLink :to="{ name: 'manager-dashboard' }" class="nav__link"
@@ -221,6 +286,44 @@ async function logout(): Promise<void> {
   font-weight: 600;
 }
 
+.dropdown {
+  position: relative;
+}
+
+.dropdown__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dropdown__toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.dropdown__panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 12rem;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.dropdown__panel--open {
+  display: flex;
+}
+
 .account {
   display: flex;
   align-items: center;
@@ -298,8 +401,22 @@ a.account__name.router-link-active {
   line-height: 1.4rem;
 }
 
+/* Between tablets and laptops the links of the admin need a little less room */
+@media (min-width: 960px) and (max-width: 1199px) {
+  .nav__link {
+    padding: 10px 10px;
+  }
+}
+
+/* ... and below 1100 px the logo alone stands for the name (it keeps its aria-label) */
+@media (min-width: 960px) and (max-width: 1099px) {
+  .brand__name {
+    display: none;
+  }
+}
+
 /* Small screens: the links fold into a menu opened by the burger button */
-@media (max-width: 899px) {
+@media (max-width: 959px) {
   .brand {
     margin-right: auto;
   }
@@ -340,6 +457,20 @@ a.account__name.router-link-active {
 
   .account__name {
     text-align: center;
+  }
+
+  /* In the burger menu the "Gestion" links are listed with the others */
+  .dropdown__toggle {
+    display: none;
+  }
+
+  .dropdown__panel {
+    display: flex;
+    position: static;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
   }
 }
 </style>

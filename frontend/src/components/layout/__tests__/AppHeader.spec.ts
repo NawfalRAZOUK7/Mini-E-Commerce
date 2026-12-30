@@ -25,6 +25,7 @@ const ROUTE_NAMES = [
   'admin-orders',
   'admin-associations',
   'admin-users',
+  'admin-features',
   'manager-dashboard',
   'manager-products',
   'manager-orders',
@@ -96,9 +97,39 @@ describe('AppHeader', () => {
     expect(wrapper.text()).toContain('Produits')
     expect(wrapper.text()).toContain('Commandes')
     expect(wrapper.get('a[href="/admin-dashboard"]').text()).toBe('Tableau de bord')
+    // #237: the feature flags
+    expect(wrapper.get('a[href="/admin-features"]').text()).toBe('Fonctionnalités')
     expect(wrapper.text()).not.toContain('Panier')
     // The admin gets the back office page of the associations, not the public one
     expect(wrapper.find('a[href="/associations"]').exists()).toBe(false)
+  })
+
+  it('opens and closes the "Gestion" menu of the admin (#237)', async () => {
+    const { wrapper, router } = await mountHeader({ ...customer, role: 'ADMIN' })
+    const toggle = wrapper.get('button[aria-controls="manage-menu"]')
+    const panel = wrapper.get('#manage-menu')
+
+    expect(toggle.text()).toBe('Gestion')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(panel.findAll('a').map((link) => link.text())).toEqual([
+      'Associations',
+      'Utilisateurs',
+      'Fonctionnalités',
+    ])
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(panel.classes()).toContain('dropdown__panel--open')
+
+    await wrapper.get('.dropdown').trigger('keydown', { key: 'Escape' })
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+
+    // On one of its pages, the menu is closed and "Gestion" is shown as the current section
+    await toggle.trigger('click')
+    await router.push('/admin-features')
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.classes()).toContain('router-link-active')
   })
 
   it('shows the manager links instead of the cart and the orders', async () => {
