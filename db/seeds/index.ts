@@ -2,6 +2,7 @@ import type { Seed } from '../types';
 import { adminSeed } from './admin.seed';
 import { associationsSeed } from './associations.seed';
 import { categoriesSeed } from './categories.seed';
+import { featureFlagsSeed } from './feature-flags.seed';
 import { managerSeed } from './manager.seed';
 import { productsSeed } from './products.seed';
 import { variantsSeed } from './variants.seed';
@@ -17,4 +18,5 @@ export const seeds: Seed[] = [
   managerSeed,
   productsSeed,
   variantsSeed,
+  featureFlagsSeed,
 ];
