@@ -1,9 +1,12 @@
 import { api, requestFile, upload } from './http'
 import type {
   AdminAssociation,
+  AdminFeature,
   AdminOrder,
   AdminUser,
   AssociationInput,
+  FeatureChange,
+  FeatureState,
   ManagedProduct,
   ManagedVariant,
   Order,
@@ -111,4 +114,19 @@ export function updateUserRole(
     role,
     ...(associationId === null ? {} : { associationId }),
   })
+}
+
+/** GET /api/features/manage (#237): every feature flag, on or off. */
+export function fetchAdminFeatures(): Promise<AdminFeature[]> {
+  return api.get<AdminFeature[]>('/features/manage')
+}
+
+/** GET /api/features/changes (#237): the last 50 changes, newest first. */
+export function fetchFeatureChanges(): Promise<FeatureChange[]> {
+  return api.get<FeatureChange[]>('/features/changes')
+}
+
+/** PATCH /api/features/:key (#237): on or off, for everyone (null) or some associations. */
+export function updateFeature(key: string, state: FeatureState): Promise<AdminFeature> {
+  return api.patch<AdminFeature>(`/features/${encodeURIComponent(key)}`, state)
 }
