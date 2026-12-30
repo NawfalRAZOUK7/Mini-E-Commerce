@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.1.0](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/compare/v1.0.1...v1.1.0) (2026-12-30)
+
+
+### Features
+
+* **api:** @Feature() decorator, a route of a feature that is off answers 404 ([#236](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/236)) ([15d2947](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/15d2947808cbb478b3a3479719ba72e446c337ea))
+* **api:** admin routes GET /features/manage, PATCH /features/:key, GET /features/changes ([#237](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/237)) ([cb90da8](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/cb90da86227feebf4144e45373b6c7e648b42d52))
+* **api:** change a feature flag in one transaction with its log line ([#237](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/237)) ([91791aa](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/91791aa002e99d3019064df2bb2d4f505ad455e5))
+* **api:** feature flags service, on for everyone or for some associations, kept 10 s in memory ([#236](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/236)) ([5d31879](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/5d3187999c12713350f3233fa03e1e009f2ab22f))
+* **api:** GET /api/features, the features that are on ([#236](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/236)) ([936c4f5](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/936c4f5cb31eb78909e65d1f4b953b2db638e865))
+* **db:** feature_flag_changes table, who changed a flag and how ([#237](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/237)) ([22e77a3](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/22e77a3059830f263f0ce775a274b5bd3fddff5c))
+* **db:** feature_flags and feature_flag_associations tables ([#236](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/236)) ([3cf13fa](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/3cf13faf6c09eb3311c66585535644b751b3610e))
+* **db:** seed the flags of v1.1.0 to v1.3.0, all off ([#236](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/236)) ([c489c7b](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/c489c7b7c9c4ab6d929e214a7891dae6c2d176e3))
+* **front:** admin page Fonctionnalités, switch a flag and see the last changes ([#237](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/237)) ([380d642](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/380d642543001f0768eb3a5bbc1382c99e599c66))
+* **front:** Gestion menu with Associations, Utilisateurs and Fonctionnalités, the admin links fit on one line ([#237](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/237)) ([c5dc424](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/c5dc42448646dc7c74ba583fe7c556b7f2d5a0bf))
+
+
+### Documentation
+
+* **decisions:** D44, up to date branches instead of a merge queue ([1be2fca](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/1be2fcaf4e32621dfe11a879a19ca7158fa2b53c))
+* feature flag changes in the data model, the ERD and the API contract ([#237](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/237)) ([eb0142f](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/eb0142f193cf782f689d591fdb694081a325ec11))
+* feature flags in the data model, the ERD and the API contract ([#236](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/236)) ([fd8361c](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/fd8361c969a356b8f0425bada8229d7d3f663642))
+* up to date branches in the contributing guide, the README and the runbook ([8fc488d](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/8fc488dac5598cc59c9350fd72f1ae77538f3a16))
+* workflow lint and pull request labels in the README, the contributing guide and D45 ([4c05c66](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/4c05c66fb5d1dbe72954ee62d6426d881c61743d))
+
+
+### Tests
+
+* **api:** admin page of the feature flags on a real database ([#237](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/237)) ([b157205](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/b157205dfa92f2420e2fb7d80f0426649feadbdc))
+* **api:** feature flags on a real database ([#236](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/issues/236)) ([b258554](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/b2585542ee87c445f9b17fda014c88170a4d363e))
+
+
+### CI/CD
+
+* **audit:** lint the workflows and the composite actions with actionlint and zizmor ([8e10ce7](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/8e10ce7e74c587910131c1d0eb87dc2a84460dd5))
+* bring the auto-merge pull requests up to date after each push to main ([b2cf3cb](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/b2cf3cbe955ebac97924ab1daa7dce7370c15dec))
+* labels of the pull requests from the folders they change ([d9406d7](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/d9406d75e9e69dc58012aa7e3796e00602ef562d))
+* workflow that labels each pull request, with its size ([8f6e406](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/8f6e406bc91129a6aa6baee18f3931d302b62c6e))
+* zizmor configuration, the two checked writes to GITHUB_ENV and GITHUB_PATH ([b1c83fd](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/commit/b1c83fddbacec507bfd5591f6d3e9daccaf1e2bc))
+
 ## [1.0.1](https://github.com/NawfalRAZOUK7/Mini-E-Commerce/compare/v1.0.0...v1.0.1) (2026-12-29)
 
 
