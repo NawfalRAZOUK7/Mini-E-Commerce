@@ -161,6 +161,19 @@ Source: [`diagrams/erd.mmd`](diagrams/erd.mmd)
 A flag that is on with no row here is on for everyone; with rows, only for the shops of these
 associations (#205).
 
+### `feature_flag_changes`
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | INT | PK, auto-increment |
+| flag_key | VARCHAR(60) | FK → feature_flags.key, ON DELETE CASCADE, indexed |
+| user_id | INT | NULL, FK → users.id, ON DELETE SET NULL, indexed; the admin who saved |
+| enabled_before, enabled_after | BOOLEAN | NOT NULL |
+| associations_before, associations_after | VARCHAR(255) | NULL = everyone, else the ids as `1,4` |
+| created_at | DATETIME | NOT NULL |
+
+One row per change saved on the admin page (#237); a save that changes nothing writes no row.
+
 ## Migrations and seeds
 
 | | Location | Content |
