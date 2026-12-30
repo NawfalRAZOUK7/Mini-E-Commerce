@@ -30,6 +30,9 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | POST | `/associations` | Admin | Create an association (409 if the name or the slug is taken) | 201 |
 | PATCH | `/associations/:id` | Admin | Update it; `isActive: false` hides it and its products (BR11) | 200 |
 | GET | `/categories` | Public | Every category in the order of its `position`, each with `productCount` (its products on sale, in active associations, #122) | 200 |
+| GET | `/features/manage` | Admin | Every feature flag, on or off: `{ key, description, enabled, associationIds, updatedAt }` (#237) | 200 |
+| PATCH | `/features/:key` | Admin | `{ enabled, associationIds? }`: `null` or absent for everyone, else 1 to 40 different association ids; logged with the admin (#237) | 200 / 400 unknown association / 404 unknown flag |
+| GET | `/features/changes` | Admin | The last 50 changes, newest first: `{ key, before, after, by, at }` (#237) | 200 |
 | GET | `/users` | Admin | Every account with its role and association | 200 |
 | PATCH | `/users/:id/role` | Admin | `{ role, associationId? }`; a manager needs an active association (BR11); never my own role (400) | 200 |
 | GET | `/products` | Public | One page of the active products of active associations, each with its `association` (id, name, slug, initials), its `category` (id, name, slug, or `null`), its active `variants` (id, label, priceDelta, stock), its `type` (`ITEM` or `TICKET`) and its `event` (`startsAt`, `place`, or `null`). Tickets of events that have started are left out (BR20). Optional `?q=` (words in the name or description), `?association=<slug>`, `?category=<slug>`, `?sort=name\|price_asc\|price_desc\|newest`, `?page=` (from 1), `?limit=` (1–100, default 100). The body is an array; the number of matching products is in the `X-Total-Count` header. 400 for an invalid or unknown parameter | 200 |

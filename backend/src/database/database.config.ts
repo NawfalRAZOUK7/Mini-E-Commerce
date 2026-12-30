@@ -4,6 +4,7 @@ import { Association } from '../associations/association.entity';
 import { Category } from '../categories/category.entity';
 import { Favorite } from '../favorites/favorite.entity';
 import { FeatureFlagAssociation } from '../feature-flags/feature-flag-association.entity';
+import { FeatureFlagChange } from '../feature-flags/feature-flag-change.entity';
 import { FeatureFlag } from '../feature-flags/feature-flag.entity';
 import { OrderItem } from '../orders/order-item.entity';
 import { Order } from '../orders/order.entity';
@@ -45,6 +46,7 @@ export const ENTITIES: NonNullable<DataSourceOptions['entities']> = [
   StockAlert,
   FeatureFlag,
   FeatureFlagAssociation,
+  FeatureFlagChange,
 ];
 
 export function buildDataSourceOptions(

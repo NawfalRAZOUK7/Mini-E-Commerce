@@ -15,6 +15,8 @@ erDiagram
     PRODUCTS ||--o{ STOCK_ALERTS : "is awaited by"
     FEATURE_FLAGS ||--o{ FEATURE_FLAG_ASSOCIATIONS : "is limited to"
     ASSOCIATIONS ||--o{ FEATURE_FLAG_ASSOCIATIONS : "has"
+    FEATURE_FLAGS ||--o{ FEATURE_FLAG_CHANGES : "is logged in"
+    USERS |o--o{ FEATURE_FLAG_CHANGES : saves
 
     USERS {
         int id PK
@@ -123,4 +125,14 @@ erDiagram
     FEATURE_FLAG_ASSOCIATIONS {
         varchar flag_key PK,FK
         int association_id PK,FK
+    }
+    FEATURE_FLAG_CHANGES {
+        int id PK
+        varchar flag_key FK
+        int user_id FK "nullable"
+        boolean enabled_before
+        boolean enabled_after
+        varchar associations_before "null: everyone"
+        varchar associations_after "null: everyone"
+        datetime created_at
     }

@@ -115,6 +115,13 @@ const router = createRouter({
       component: () => import('@/views/admin/AdminUsersView.vue'),
       meta: { roles: ['ADMIN'] },
     },
+    // #237: switch a feature on or off, for everyone or some associations
+    {
+      path: '/admin/features',
+      name: 'admin-features',
+      component: () => import('@/views/admin/AdminFeaturesView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
 
     // Association managers: same pages, limited to their association (BR12)
     { path: '/manager', redirect: { name: 'manager-dashboard' } },

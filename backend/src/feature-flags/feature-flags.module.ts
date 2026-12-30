@@ -1,7 +1,10 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FeatureFlagAssociation } from './feature-flag-association.entity';
+import { FeatureFlagChange } from './feature-flag-change.entity';
 import { FeatureFlag } from './feature-flag.entity';
+import { FeatureFlagsAdminController } from './feature-flags-admin.controller';
+import { FeatureFlagsAdminService } from './feature-flags-admin.service';
 import { FeatureFlagsController } from './feature-flags.controller';
 import { FeatureFlagsService } from './feature-flags.service';
 import { FeatureGuard } from './feature.guard';
@@ -12,9 +15,15 @@ import { FeatureGuard } from './feature.guard';
  */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([FeatureFlag, FeatureFlagAssociation])],
-  controllers: [FeatureFlagsController],
-  providers: [FeatureFlagsService, FeatureGuard],
+  imports: [
+    TypeOrmModule.forFeature([
+      FeatureFlag,
+      FeatureFlagAssociation,
+      FeatureFlagChange,
+    ]),
+  ],
+  controllers: [FeatureFlagsController, FeatureFlagsAdminController],
+  providers: [FeatureFlagsService, FeatureFlagsAdminService, FeatureGuard],
   exports: [FeatureFlagsService, FeatureGuard],
 })
 export class FeatureFlagsModule {}

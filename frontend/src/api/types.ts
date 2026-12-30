@@ -199,3 +199,30 @@ export interface ApiErrorBody {
   message: string | string[]
   error?: string
 }
+
+/** GET /api/features/manage (admin, #237): every feature flag, on or off. */
+export interface AdminFeature {
+  key: string
+  description: string
+  enabled: boolean
+  /** null: for everyone once on. */
+  associationIds: number[] | null
+  updatedAt: string
+}
+
+/** The state of a flag before or after a change. */
+export interface FeatureState {
+  enabled: boolean
+  associationIds: number[] | null
+}
+
+/** GET /api/features/changes (admin, #237): newest first. */
+export interface FeatureChange {
+  id: number
+  key: string
+  before: FeatureState
+  after: FeatureState
+  /** null once the account of that admin is gone. */
+  by: { id: number; firstName: string; lastName: string } | null
+  at: string
+}
