@@ -13,6 +13,8 @@ erDiagram
     PRODUCTS ||--o{ FAVORITES : "is kept in"
     USERS ||--o{ STOCK_ALERTS : "waits with"
     PRODUCTS ||--o{ STOCK_ALERTS : "is awaited by"
+    FEATURE_FLAGS ||--o{ FEATURE_FLAG_ASSOCIATIONS : "is limited to"
+    ASSOCIATIONS ||--o{ FEATURE_FLAG_ASSOCIATIONS : "has"
 
     USERS {
         int id PK
@@ -111,4 +113,14 @@ erDiagram
         enum status "PAID or REFUNDED"
         datetime created_at
         datetime refunded_at
+    }
+    FEATURE_FLAGS {
+        varchar key PK
+        varchar description
+        boolean enabled "off by default"
+        datetime updated_at
+    }
+    FEATURE_FLAG_ASSOCIATIONS {
+        varchar flag_key PK,FK
+        int association_id PK,FK
     }

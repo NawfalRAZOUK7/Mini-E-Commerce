@@ -21,6 +21,7 @@ The interactive documentation will be generated with Swagger (`/api/docs`) durin
 | GET | `/stock-alerts` | Customer | Ids of the products I wait for (BR21, #125) | 200 |
 | PUT | `/stock-alerts/:productId` | Customer | An email once when this product out of stock is back; 404 not on sale, 409 in stock | 204 |
 | DELETE | `/stock-alerts/:productId` | Customer | I do not wait for it any more | 204 |
+| GET | `/features` | Public | The features that are on, `[{ key, associationIds }]`: `associationIds` is `null` when the feature is on for everyone. A route of a feature that is off answers 404 (#205) | 200 |
 | GET | `/account/export` | Logged in | My data as a JSON file (`mes-donnees.json`): account and orders, never the password hash (BR17) | 200 |
 | DELETE | `/account` | Customer | Delete my account `{ password }`: anonymised, orders kept. 400 wrong password, 403 staff account, 409 order CONFIRMED or READY (BR17) | 204 |
 | GET | `/associations` | Public | List active associations, each with `productCount` (its products on sale, #121) | 200 |
